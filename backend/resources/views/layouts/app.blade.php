@@ -58,6 +58,7 @@
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
         <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /></noscript>
         <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script defer src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
     @endif
 
     <style>
@@ -164,7 +165,7 @@
                     $isOperatorRoute = request()->routeIs('operator.*');
                     $isBupatiRoute = request()->routeIs('bupati.*');
                     $isPetugasRoute = request()->routeIs('petugas.*');
-                    $currentQueryTab = request()->get('tab', $isAdminRoute ? 'overview' : ($isOperatorRoute ? 'ready' : ($isBupatiRoute ? 'executive' : ($isPetugasRoute ? 'spatial' : ''))));
+                    $currentQueryTab = request()->get('tab', $isAdminRoute ? 'complaints-list' : ($isOperatorRoute ? 'ready' : ($isBupatiRoute ? 'executive' : ($isPetugasRoute ? 'spatial' : ''))));
                 @endphp
                 <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto">
                     <div class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
@@ -184,7 +185,6 @@
                         // Satu daftar menu panel admin. Kepala Daerah memakai daftar yang sama
                         // persis, hanya tanpa Log Aktivitas & Pengaturan Sistem.
                         $menuPanelAdmin = [
-                            ['tab' => 'overview', 'label' => 'Dashboard Admin', 'icon' => 'layout-dashboard'],
                             ['tab' => 'users-management', 'label' => 'Kelola Akun & Pengguna', 'icon' => 'users'],
                             ['tab' => 'complaints-list', 'label' => 'Daftar Aduan', 'icon' => 'layers'],
                             ['tab' => 'teams-management', 'label' => 'Regu & Tugas', 'icon' => 'hard-hat'],

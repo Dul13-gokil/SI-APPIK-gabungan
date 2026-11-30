@@ -187,6 +187,37 @@
                 </div>
             </div>
 
+            <!-- 4.5. Estimasi Teknis Kebutuhan Material (Dinas PUPR) -->
+            <div id="landingModalMaterialBox" class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-2.5">
+                <div class="flex items-center justify-between text-xs font-bold text-amber-900">
+                    <span class="flex items-center gap-1.5">
+                        <i data-lucide="calculator" class="w-4 h-4 text-amber-600"></i>
+                        <span>Estimasi Kebutuhan Material (Dinas PUPR)</span>
+                    </span>
+                    <span id="landingModalMaterialUrgency" class="text-[10px] text-white bg-amber-600 px-2.5 py-0.5 rounded-full font-bold">
+                        Standar Bina Marga
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                    <div class="p-2.5 rounded-xl bg-white border border-amber-100">
+                        <span class="text-[10px] text-[#64748B] block font-semibold">Estimasi Luas:</span>
+                        <span id="landingModalMaterialArea" class="font-bold text-[#0F172A]">-</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-amber-100">
+                        <span class="text-[10px] text-[#64748B] block font-semibold">Kebutuhan Aspal:</span>
+                        <span id="landingModalMaterialTons" class="font-bold text-amber-900">-</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-amber-100 col-span-2 sm:col-span-1">
+                        <span class="text-[10px] text-[#64748B] block font-semibold">Kemasan Cold-Mix:</span>
+                        <span id="landingModalMaterialSacks" class="font-bold text-[#0F172A]">-</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-amber-100 col-span-2 sm:col-span-3">
+                        <span class="text-[10px] text-[#64748B] block font-semibold">Rekomendasi Penanganan Teknis:</span>
+                        <div id="landingModalMaterialMethod" class="font-medium text-[11px] text-[#334155] mt-0.5">-</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 5. Deskripsi Kondisi Kerusakan -->
             <div class="space-y-1.5">
                 <h4 class="text-[11px] font-bold text-[#475569] uppercase tracking-wider flex items-center gap-1.5">
@@ -467,6 +498,32 @@
         // 10. Deskripsi
         const descEl = document.getElementById('landingModalDescription');
         if (descEl) descEl.innerText = item.description || 'Tidak ada catatan deskripsi tambahan.';
+
+        // 10.5. Estimasi Teknis Kebutuhan Material (Dinas PUPR)
+        const materialBox = document.getElementById('landingModalMaterialBox');
+        if (materialBox) {
+            const est = item.technical_estimation || {
+                estimated_area_sqm: isMajor ? 120.0 : 1.2,
+                asphalt_tons: isMajor ? 13.8 : 0.14,
+                asphalt_kg: isMajor ? 13800 : 140,
+                cold_mix_sacks: isMajor ? 552 : 6,
+                recommended_material: isMajor ? 'Hot Mix AC-WC (Asphalt Concrete)' : 'Cold Mix Patching Asphalt',
+                handling_method: isMajor ? 'Penambalan Berkala Sepanjang Ruas (Spot Patching)' : 'Penambalan Standar (Cutting + Pemadatan Stamper)',
+                urgency: (item.severity_level >= 4) ? 'Darurat (SPK 24 Jam)' : 'Standar Bina Marga'
+            };
+
+            const areaEl = document.getElementById('landingModalMaterialArea');
+            const tonsEl = document.getElementById('landingModalMaterialTons');
+            const sacksEl = document.getElementById('landingModalMaterialSacks');
+            const methodEl = document.getElementById('landingModalMaterialMethod');
+            const urgencyEl = document.getElementById('landingModalMaterialUrgency');
+
+            if (areaEl) areaEl.innerText = '± ' + (est.estimated_area_sqm || 0) + ' m²';
+            if (tonsEl) tonsEl.innerText = (est.asphalt_tons >= 1) ? (est.asphalt_tons + ' Ton') : (est.asphalt_kg + ' Kg');
+            if (sacksEl) sacksEl.innerText = (est.cold_mix_sacks || 0) + ' Karung (@25kg)';
+            if (methodEl) methodEl.innerText = (est.recommended_material || '') + ' — ' + (est.handling_method || '');
+            if (urgencyEl) urgencyEl.innerText = est.urgency || 'Standar Bina Marga';
+        }
 
         // Buka modal (Render ikon hanya di dalam modal agar instan tanpa lag)
         modal.classList.remove('hidden');

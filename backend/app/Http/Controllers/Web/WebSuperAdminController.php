@@ -30,6 +30,7 @@ class WebSuperAdminController extends Controller
         $waitingComplaints = $inScope()->where('status', 'WAITING_VERIFICATION')->count();
         $completionRate = $totalComplaints > 0 ? round(($completedComplaints / $totalComplaints) * 100, 1) : 0;
 
+        // Dipakai partial laporan kinerja (tab Reporting), bukan lagi strip KPI admin.
         $summary = [
             'referred'             => $referredComplaints,
             'total'                => $totalComplaints,
@@ -50,7 +51,12 @@ class WebSuperAdminController extends Controller
             'total_field_workers'  => User::where('role', 'PETUGAS')->count(),
         ];
 
-        $activeTab = $request->get('tab', 'overview');
+        $activeTab = $request->get('tab', 'complaints-list');
+
+        // Tab ringkasan dan arsip sudah dihapus; tautan lama diarahkan ke daftar aduan.
+        if (in_array($activeTab, ['overview', 'archive'], true)) {
+            $activeTab = 'complaints-list';
+        }
 
         // Daftar Aduan memuat seluruh status, termasuk yang selesai dan ditolak, sehingga
         // tab "Arsip Aduan" dan "Aduan Ditolak" tidak lagi diperlukan sebagai halaman terpisah.
@@ -309,11 +315,10 @@ class WebSuperAdminController extends Controller
         $hasSuperAdmin = User::whereIn('role', ['SUPERADMIN', 'ADMIN'])->exists();
 
         return view('admin.dashboard', compact(
-            'summary', 'complaints', 'users', 'categories', 'departments', 
+            'summary', 'complaints', 'users', 'categories', 'departments',
             'activeTab', 'regions', 'districtStats', 'mapPoints', 'complaintsDetailMap',
             'teams', 'dispatchMode', 'availableOfficers', 'unassignedOfficers', 'districts',
-            'avgPerformance', 'allComplaintsForReport', 'hasBupati', 'hasSuperAdmin',
-            'archivedComplaints', 'adminRejectedComplaints'
+            'avgPerformance', 'allComplaintsForReport', 'hasBupati', 'hasSuperAdmin'
         ));
     }
 

@@ -65,6 +65,7 @@ class Complaint extends Model
         'severity_level',
         'severity_text',
         'severity_badge_label',
+        'technical_estimation',
     ];
 
     protected static function booted(): void
@@ -82,6 +83,11 @@ class Complaint extends Model
     public function rating(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(ComplaintRating::class);
+    }
+
+    public function getTechnicalEstimationAttribute(): array
+    {
+        return app(\App\Domain\Complaints\Services\MaterialEstimationService::class)->estimate($this);
     }
 
     public function getSeverityLevelAttribute(): int

@@ -79,6 +79,7 @@ class ComplaintResource extends JsonResource
             'damage_type_label' => ($this->damage_type === 'major') ? 'Kerusakan Ruas Panjang / Parah' : 'Kerusakan Titik / Ringan',
             'road_length' => $this->road_length,
             'road_condition' => $this->road_condition,
+            'technical_estimation' => $this->technical_estimation,
             'end_latitude' => $this->end_latitude ? (float) $this->end_latitude : null,
             'end_longitude' => $this->end_longitude ? (float) $this->end_longitude : null,
             'route_coordinates' => $this->route_coordinates,

@@ -1762,7 +1762,12 @@
                 })
                 .catch(err => console.log('Gagal memuat polygon batas Kabupaten:', err));
 
+            window.__roleMarkerLayers = window.__roleMarkerLayers || {};
+            if (!window.__roleMarkerLayers['operator']) {
+                window.__roleMarkerLayers['operator'] = L.featureGroup().addTo(window.opMap);
+            }
             const points = @json($mapPoints ?? []);
+            window.operatorComplaintsList = points;
             if (points && points.length > 0) {
                 const bounds = [];
                 points.forEach(p => {
@@ -1865,7 +1870,12 @@
                             iconAnchor: [13, 13]
                         });
 
-                        const marker = L.marker([lat, lng], { icon: customPinIcon }).addTo(window.opMap);
+                        const marker = L.marker([lat, lng], { icon: customPinIcon });
+                        if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                            window.__roleMarkerLayers['operator'].addLayer(marker);
+                        } else {
+                            marker.addTo(window.opMap);
+                        }
 
                         // Render Polyline untuk Kerusakan Ruas Panjang / Parah (Major)
                         if (p.damage_type === 'major' && p.end_latitude && p.end_longitude) {
@@ -1879,7 +1889,12 @@
                                 opacity: 0.85,
                                 dashArray: '6, 8',
                                 lineCap: 'round'
-                            }).addTo(window.opMap);
+                            });
+                            if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                                window.__roleMarkerLayers['operator'].addLayer(polyline);
+                            } else {
+                                polyline.addTo(window.opMap);
+                            }
 
                             polyline.bindTooltip(`Ruas Jalan: ${p.road_length || 'Panjang'} • ${statusText}`, {
                                 direction: 'top',
@@ -1960,6 +1975,125 @@
         }
     }
 
+    // Live Auto-Update & Sound Alert untuk Peta Operator
+    let lastKnownComplaintId = null;
+    let liveSyncInterval = null;
+
+    function startOperatorLiveSync() {
+        if (liveSyncInterval) clearInterval(liveSyncInterval);
+
+        if (window.operatorComplaintsList && window.operatorComplaintsList.length > 0) {
+            lastKnownComplaintId = Math.max(...window.operatorComplaintsList.map(c => c.id || 0));
+        }
+
+        liveSyncInterval = setInterval(async () => {
+            try {
+                const res = await fetch('/api/v1/dashboard/live-check');
+                if (!res.ok) return;
+                const json = await res.json();
+                const data = json.data;
+                if (!data) return;
+
+                if (lastKnownComplaintId !== null && data.latest_id && data.latest_id > lastKnownComplaintId) {
+                    lastKnownComplaintId = data.latest_id;
+                    playNotificationBeep();
+                    showOperatorLiveToast(data.latest_code, data.latest_title);
+                    refreshOperatorMapPoints();
+                } else if (lastKnownComplaintId === null && data.latest_id) {
+                    lastKnownComplaintId = data.latest_id;
+                }
+            } catch (_) {}
+        }, 10000);
+    }
+
+    function playNotificationBeep() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+            osc.frequency.setValueAtTime(880.00, ctx.currentTime + 0.12);
+
+            gain.gain.setValueAtTime(0.18, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start();
+            osc.stop(ctx.currentTime + 0.35);
+        } catch (_) {}
+    }
+
+    function showOperatorLiveToast(code, title) {
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-6 right-6 z-[999999] max-w-sm p-4 rounded-2xl bg-[#0F172A] text-white shadow-2xl border border-blue-500/40 flex items-start gap-3 animate-bounce';
+        toast.innerHTML = `
+            <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center shrink-0">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-white"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-mono font-bold text-blue-400">#${code || 'ADUAN'}</span>
+                    <span class="text-[10px] text-slate-400">Baru Saja</span>
+                </div>
+                <p class="text-xs font-bold text-white truncate mt-0.5">${title || 'Aduan Baru Masuk dari Warga'}</p>
+                <span class="text-[10px] text-emerald-400 font-medium block">Peta diperbarui otomatis</span>
+            </div>
+        `;
+        document.body.appendChild(toast);
+        if (window.lucide) lucide.createIcons({ root: toast });
+        setTimeout(() => toast.remove(), 6000);
+    }
+
+    async function refreshOperatorMapPoints() {
+        if (!window.opMap) return;
+        try {
+            const res = await fetch('/api/v1/dashboard/map');
+            if (!res.ok) return;
+            const json = await res.json();
+            const newPoints = json.data || [];
+            if (!Array.isArray(newPoints)) return;
+
+            window.mapPoints = newPoints;
+            window.operatorComplaintsList = newPoints;
+
+            if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                window.__roleMarkerLayers['operator'].clearLayers();
+            }
+
+            // Re-render markers with new data
+            newPoints.forEach(p => {
+                const lat = parseFloat(p.latitude);
+                const lng = parseFloat(p.longitude);
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    let color = (p.status === 'COMPLETED' || p.status === 'CLOSED') ? '#10B981' : (p.status === 'DISPATCHED' ? '#2563EB' : '#F59E0B');
+                    const pinIcon = L.divIcon({
+                        className: 'custom-pin',
+                        html: `<div style="background-color:${color};width:26px;height:26px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.35);"></div>`,
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13]
+                    });
+                    const m = L.marker([lat, lng], { icon: pinIcon });
+                    if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                        window.__roleMarkerLayers['operator'].addLayer(m);
+                    }
+                }
+            });
+
+            if (window.__roleIsHeatmap && window.__roleIsHeatmap['operator']) {
+                window.__roleIsHeatmap['operator'] = false;
+                if (typeof toggleRoleHeatmap === 'function') {
+                    toggleRoleHeatmap('operator');
+                }
+            }
+        } catch (_) {}
+    }
+
     // Auto-inisialisasi saat halaman pertama dibuka
     document.addEventListener('DOMContentLoaded', function() {
         const currentTab = '{{ $activeTab }}';
@@ -1971,6 +2105,7 @@
         if (currentTab === 'monitoring') {
             setTimeout(() => { initExecutiveMonitoringCharts(); }, 150);
         }
+        startOperatorLiveSync();
     });
 
     function openOperatorModal(id) {

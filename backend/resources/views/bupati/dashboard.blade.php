@@ -844,6 +844,10 @@
         if (!mapEl) return;
 
         bupatiMapInstance = L.map('bupatiMap', { scrollWheelZoom: true }).setView([-3.50601, 120.88780], 12);
+        window.bupatiMap = bupatiMapInstance;
+        window.__roleMarkerLayers = window.__roleMarkerLayers || {};
+        window.__roleMarkerLayers['bupati'] = L.featureGroup().addTo(bupatiMapInstance);
+        window.bupatiComplaintsList = bupatiPoints;
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '© OpenStreetMap | GIS Kabupaten'
@@ -968,7 +972,12 @@
                         iconAnchor: [13, 13]
                     });
 
-                    const marker = L.marker([lat, lng], { icon: customPinIcon }).addTo(bupatiMapInstance);
+                    const marker = L.marker([lat, lng], { icon: customPinIcon });
+                    if (window.__roleMarkerLayers && window.__roleMarkerLayers['bupati']) {
+                        window.__roleMarkerLayers['bupati'].addLayer(marker);
+                    } else {
+                        marker.addTo(bupatiMapInstance);
+                    }
 
                     // Render Polyline untuk Kerusakan Ruas Panjang / Parah (Major)
                     if (p.damage_type === 'major' && p.end_latitude && p.end_longitude) {
@@ -982,7 +991,12 @@
                             opacity: 0.85,
                             dashArray: '6, 8',
                             lineCap: 'round'
-                        }).addTo(bupatiMapInstance);
+                        });
+                        if (window.__roleMarkerLayers && window.__roleMarkerLayers['bupati']) {
+                            window.__roleMarkerLayers['bupati'].addLayer(polyline);
+                        } else {
+                            polyline.addTo(bupatiMapInstance);
+                        }
 
                         polyline.bindTooltip(`Ruas Jalan: ${p.road_length || 'Panjang'} • ${statusText}`, {
                             direction: 'top',

@@ -42,6 +42,7 @@ Route::prefix('v1')->group(function () {
     // Dashboard Executive & GIS Maps
     Route::get('/dashboard/summary',     [DashboardController::class, 'summary']);
     Route::get('/dashboard/map',         [DashboardController::class, 'map']);
+    Route::get('/dashboard/live-check',  [DashboardController::class, 'liveCheck']);
     Route::get('/dashboard/performance', [DashboardController::class, 'performance']);
 
     // AI Chatbot Assistant (Public Access, Rate Limited 30 req/min)

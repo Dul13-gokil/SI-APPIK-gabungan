@@ -43,8 +43,10 @@ return new class extends Migration
             $table->index('parent_complaint_id');
         });
 
-        // Add PostGIS spatial Point column & GiST index on PostgreSQL
-        if (DB::connection()->getDriverName() === 'pgsql') {
+        // Add PostGIS spatial Point column & GiST index on PostgreSQL.
+        // Hanya bila ekstensi tersedia; postgres:17-alpine tidak membawanya.
+        if (DB::connection()->getDriverName() === 'pgsql'
+            && DB::selectOne("SELECT 1 FROM pg_extension WHERE extname = 'postgis'") !== null) {
             DB::statement('ALTER TABLE complaints ADD COLUMN geom geometry(Point, 4326);');
             DB::statement('CREATE INDEX IF NOT EXISTS complaints_geom_gist ON complaints USING GIST (geom);');
         }

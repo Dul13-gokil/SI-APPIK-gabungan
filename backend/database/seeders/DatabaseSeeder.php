@@ -109,5 +109,19 @@ class DatabaseSeeder extends Seeder
             'type' => 'json',
             'description' => 'Bobot kalkulasi skor prioritas',
         ]);
+
+        // 6. Akun Super Admin pertama. firstOrCreate supaya db:seed ulang tidak
+        // menimpa sandi yang sudah diganti pemiliknya.
+        User::firstOrCreate(
+            ['email' => 'superadmin@gmail.com'],
+            [
+                'name' => 'Super Admin',
+                'password' => Hash::make('password'),
+                'role' => 'SUPERADMIN',
+                'is_active' => true,
+                'email_verified_at' => now(),
+                'must_change_password' => false,
+            ],
+        );
     }
 }

@@ -117,6 +117,53 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Worker antrean Laravel (pemrosesan email, notifikasi, dan tugas latar belakang asinkron).
+  worker:
+    image: si-appik-app:latest
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90", "--verbose"]
+    environment:
+      APP_NAME: "Aduan Infrastruktur Kolaka Utara"
+      APP_ENV: ${APP_ENV:-production}
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_TIMEZONE: Asia/Makassar
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: id
+      APP_FAKER_LOCALE: id_ID
+
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-sik}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: public
+      LOG_CHANNEL: stack
+      LOG_STACK: "single,stderr"
+
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_FROM_ADDRESS: "no-reply@kabupaten.go.id"
+      MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
+
+      AI_PYTHON_BINARY: /usr/bin/python3
+      AI_CV_PROVIDER: opencv
+      DUPLICATE_RADIUS_M: 100
+      UPLOAD_MAX_MB: 10
+    volumes:
+      - app-storage:/var/www/html/storage/app
+      - geojson-data:/var/www/html/public/geojson
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
   # Konektor Cloudflare Tunnel: ikut naik setiap `docker compose up -d`, tidak perlu
   # --profile. TUNNEL_TOKEN wajib ada di .env root; tanpa token container ini akan
   # berhenti sendiri dengan pesan galat yang jelas (lebih baik daripada diam-diam mati).

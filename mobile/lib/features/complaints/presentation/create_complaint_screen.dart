@@ -15,6 +15,7 @@ import '../../../core/media/media_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/data/kolaka_utara_boundary.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/app_map_tile_layer.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../../shared/widgets/v2_toast.dart';
 import 'complaint_detail_screen.dart';
@@ -1587,10 +1588,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                   },
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.kabupaten.aduan',
-                  ),
+                  const AppMapTileLayer(),
                   PolygonLayer(
                     polygons: [
                       Polygon(

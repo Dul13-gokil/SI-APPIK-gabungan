@@ -13,12 +13,19 @@
                 <i data-lucide="map-pin" class="w-4 h-4 text-[#2563EB] shrink-0"></i>
                 <span>{{ $mapTitle ?? 'Peta Spasial 15 Kecamatan' }}</span>
             </h3>
-            <div class="flex items-center gap-2.5 text-[11px] font-semibold text-[#475569] overflow-x-auto whitespace-nowrap pb-0.5 sm:pb-0">
-                <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span> Verifikasi</span>
-                <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#2563EB]"></span> Ditugaskan</span>
-                <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> Dikerjakan</span>
-                <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> Selesai</span>
-                <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#DC2626]"></span> Ditolak</span>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="{{ $prefix }}HeatmapToggleBtn" onclick="toggleRoleHeatmap('{{ $prefix }}')"
+                    class="px-2.5 py-1 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] text-[#0F172A] hover:text-[#2563EB] flex items-center gap-1.5 transition cursor-pointer shadow-xs">
+                    <i data-lucide="flame" class="w-3.5 h-3.5 text-orange-500"></i>
+                    <span id="{{ $prefix }}HeatmapBtnText">Mode Heatmap</span>
+                </button>
+                <div class="flex items-center gap-2.5 text-[11px] font-semibold text-[#475569] overflow-x-auto whitespace-nowrap pb-0.5 sm:pb-0">
+                    <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span> Verifikasi</span>
+                    <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#2563EB]"></span> Ditugaskan</span>
+                    <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> Dikerjakan</span>
+                    <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> Selesai</span>
+                    <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full bg-[#DC2626]"></span> Ditolak</span>
+                </div>
             </div>
         </div>
 
@@ -169,5 +176,83 @@
         });
         const countEl = document.getElementById(`${prefix}RegionVisibleCount`);
         if (countEl) countEl.textContent = visible;
+    }
+
+    // Heatmap Layer Control untuk Web GIS
+    window.__roleHeatLayers = window.__roleHeatLayers || {};
+    window.__roleMarkerLayers = window.__roleMarkerLayers || {};
+    window.__roleIsHeatmap = window.__roleIsHeatmap || {};
+
+    function toggleRoleHeatmap(prefix) {
+        const map = (prefix === 'operator' && window.opMap)
+            || (prefix === 'bupati' && window.bupatiMap)
+            || (prefix === 'petugas' && window.petugasMap)
+            || window[prefix + 'Map'];
+        if (!map) {
+            console.warn('Peta belum siap untuk:', prefix);
+            return;
+        }
+
+        if (typeof L === 'undefined' || typeof L.heatLayer !== 'function') {
+            console.warn('Pustaka Leaflet.heat sedang diunduh...');
+            return;
+        }
+
+        const isHeat = !!window.__roleIsHeatmap[prefix];
+        const btnText = document.getElementById(prefix + 'HeatmapBtnText');
+
+        if (!isHeat) {
+            // Sembunyikan layer marker pin biasa
+            if (window.__roleMarkerLayers[prefix]) {
+                map.removeLayer(window.__roleMarkerLayers[prefix]);
+            }
+
+            // Bangun layer panas jika belum dibuat
+            if (!window.__roleHeatLayers[prefix]) {
+                const points = (prefix === 'operator' ? (window.operatorComplaintsList || window.mapPoints) : null)
+                    || window[prefix + 'ComplaintsList']
+                    || window.mapPoints
+                    || [];
+                const heatData = [];
+                points.forEach(p => {
+                    const lat = parseFloat(p.latitude);
+                    const lng = parseFloat(p.longitude);
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        let intensity = ((p.severity_level || 3) / 5.0) * 0.75 + 0.25;
+                        if (p.damage_type === 'major') intensity = 1.0;
+                        heatData.push([lat, lng, intensity]);
+                    }
+                });
+
+                window.__roleHeatLayers[prefix] = L.heatLayer(heatData, {
+                    radius: 30,
+                    blur: 18,
+                    maxZoom: 16,
+                    gradient: {
+                        0.2: '#3B82F6',
+                        0.4: '#10B981',
+                        0.6: '#F59E0B',
+                        0.8: '#EF4444',
+                        1.0: '#991B1B'
+                    }
+                });
+            }
+
+            map.addLayer(window.__roleHeatLayers[prefix]);
+            window.__roleIsHeatmap[prefix] = true;
+            if (btnText) btnText.textContent = 'Mode Pin Normal';
+        } else {
+            // Matikan Heatmap, kembalikan ke layer pin marker
+            if (window.__roleHeatLayers[prefix]) {
+                map.removeLayer(window.__roleHeatLayers[prefix]);
+            }
+            if (window.__roleMarkerLayers[prefix]) {
+                map.addLayer(window.__roleMarkerLayers[prefix]);
+            }
+            window.__roleIsHeatmap[prefix] = false;
+            if (btnText) btnText.textContent = 'Mode Heatmap';
+        }
+
+        if (window.lucide) lucide.createIcons();
     }
 </script>

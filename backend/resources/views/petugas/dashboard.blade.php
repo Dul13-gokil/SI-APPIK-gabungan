@@ -914,6 +914,10 @@
 
         try {
             petugasMapInstance = L.map('petugasMap', { scrollWheelZoom: true }).setView([-3.5020, 120.8850], 13);
+            window.petugasMap = petugasMapInstance;
+            window.__roleMarkerLayers = window.__roleMarkerLayers || {};
+            window.__roleMarkerLayers['petugas'] = L.featureGroup().addTo(petugasMapInstance);
+            window.petugasComplaintsList = @json($mapPoints ?? []);
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '© OpenStreetMap | GIS Kabupaten'
@@ -1042,7 +1046,12 @@
                             iconAnchor: [13, 13]
                         });
 
-                        const marker = L.marker([lat, lng], { icon: customPinIcon }).addTo(petugasMapInstance);
+                        const marker = L.marker([lat, lng], { icon: customPinIcon });
+                        if (window.__roleMarkerLayers && window.__roleMarkerLayers['petugas']) {
+                            window.__roleMarkerLayers['petugas'].addLayer(marker);
+                        } else {
+                            marker.addTo(petugasMapInstance);
+                        }
 
                         // Render Polyline untuk Kerusakan Ruas Panjang / Parah (Major)
                         if (p.damage_type === 'major' && p.end_latitude && p.end_longitude) {
@@ -1056,7 +1065,12 @@
                                 opacity: 0.85,
                                 dashArray: '6, 8',
                                 lineCap: 'round'
-                            }).addTo(petugasMapInstance);
+                            });
+                            if (window.__roleMarkerLayers && window.__roleMarkerLayers['petugas']) {
+                                window.__roleMarkerLayers['petugas'].addLayer(polyline);
+                            } else {
+                                polyline.addTo(petugasMapInstance);
+                            }
 
                             polyline.bindTooltip(`Ruas Jalan: ${p.road_length || 'Panjang'} • ${statusText}`, {
                                 direction: 'top',

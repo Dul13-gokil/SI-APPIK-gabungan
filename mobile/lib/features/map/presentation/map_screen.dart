@@ -6,6 +6,7 @@ import '../../../core/auth/auth_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/data/kolaka_utara_boundary.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/app_map_tile_layer.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../complaints/presentation/complaint_detail_screen.dart';
 
@@ -287,10 +288,7 @@ class _MapScreenState extends State<MapScreen> {
               maxZoom: 18.0,
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.kabupaten.aduan',
-              ),
+              const AppMapTileLayer(),
               // Garis Batas Wilayah Administratif Resmi Kabupaten (OpenStreetMap Polygon)
               PolygonLayer(
                 polygons: [

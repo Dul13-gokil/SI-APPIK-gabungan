@@ -344,6 +344,32 @@
         const descEl = document.getElementById('sharedModalDescription');
         if (descEl) descEl.innerText = item.description || 'Tidak ada deskripsi rinci.';
 
+        // 13. Estimasi Teknis Kebutuhan Material (Dinas PUPR)
+        const materialBox = document.getElementById('sharedModalMaterialBox') || document.getElementById('admModalMaterialBox');
+        if (materialBox) {
+            const est = item.technical_estimation || {
+                estimated_area_sqm: item.damage_type === 'major' ? 120.0 : 1.2,
+                asphalt_tons: item.damage_type === 'major' ? 13.8 : 0.14,
+                asphalt_kg: item.damage_type === 'major' ? 13800 : 140,
+                cold_mix_sacks: item.damage_type === 'major' ? 552 : 6,
+                recommended_material: item.damage_type === 'major' ? 'Hot Mix AC-WC (Asphalt Concrete)' : 'Cold Mix Patching Asphalt',
+                handling_method: item.damage_type === 'major' ? 'Penambalan Berkala Sepanjang Ruas (Spot Patching)' : 'Penambalan Standar (Cutting + Pemadatan Stamper)',
+                urgency: (item.severity_level >= 4) ? 'Darurat (SPK 24 Jam)' : 'Standar Bina Marga'
+            };
+
+            const areaEl = document.getElementById('sharedModalMaterialArea') || document.getElementById('admModalMaterialArea');
+            const tonsEl = document.getElementById('sharedModalMaterialTons') || document.getElementById('admModalMaterialTons');
+            const sacksEl = document.getElementById('sharedModalMaterialSacks') || document.getElementById('admModalMaterialSacks');
+            const methodEl = document.getElementById('sharedModalMaterialMethod') || document.getElementById('admModalMaterialMethod');
+            const urgencyEl = document.getElementById('sharedModalMaterialUrgency') || document.getElementById('admModalMaterialUrgency');
+
+            if (areaEl) areaEl.innerText = '± ' + (est.estimated_area_sqm || 0) + ' m²';
+            if (tonsEl) tonsEl.innerText = (est.asphalt_tons >= 1) ? (est.asphalt_tons + ' Ton') : (est.asphalt_kg + ' Kg');
+            if (sacksEl) sacksEl.innerText = (est.cold_mix_sacks || 0) + ' Karung (@25kg)';
+            if (methodEl) methodEl.innerText = (est.recommended_material || '') + ' — ' + (est.handling_method || '');
+            if (urgencyEl) urgencyEl.innerText = est.urgency || 'Standar Bina Marga';
+        }
+
         // Buka Modal & Render Lucide Icons
         modal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');

@@ -21,6 +21,31 @@ class DashboardController extends Controller
     }
 
     /**
+     * Polling live-sync ringan untuk dashboard Operator, Monitoring, dan Command Center.
+     */
+    public function liveCheck(Request $request): JsonResponse
+    {
+        $latest = Complaint::select(['id', 'updated_at', 'status', 'public_code', 'title'])
+            ->latest('updated_at')
+            ->first();
+
+        $counts = Complaint::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+
+        return ApiResponse::success([
+            'latest_id' => $latest?->id,
+            'latest_code' => $latest?->public_code,
+            'latest_title' => $latest?->title,
+            'latest_status' => $latest?->status,
+            'last_updated' => $latest?->updated_at?->toIso8601String(),
+            'counts' => $counts,
+            'total' => array_sum($counts),
+        ]);
+    }
+
+    /**
      * KPI & Ringkasan Metrik (Makro Kabupaten atau Personal Warga).
      */
     public function summary(Request $request): JsonResponse
@@ -168,6 +193,7 @@ class DashboardController extends Controller
                 'assignee_name' => $officerName,
                 'officer_phone' => $officerPhone,
                 'assignee_phone' => $officerPhone,
+                'technical_estimation' => $p->technical_estimation,
                 'department_name' => $departmentName,
                 'team_name' => $disp?->team?->name ?? null,
                 'team_code' => $disp?->team?->code ?? null,

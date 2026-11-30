@@ -7,10 +7,6 @@
 @php
     $todayStr = \Carbon\Carbon::now('Asia/Makassar')->locale('id')->isoFormat('dddd, D MMMM Y • HH:mm:ss') . ' WITA';
     $tabMeta = [
-        'overview' => [
-            'title' => 'Dashboard Ringkasan Super Admin',
-            'subtitle' => 'Pantau kesehatan server, laporan masuk terbaru, dan akses cepat pengelolaan sistem.',
-        ],
         'users-management' => [
             'title' => 'Kelola Akun & Daftar Pengguna',
             'subtitle' => 'Daftarkan akun baru; perbarui nama, email, nomor HP, dan kata sandi lewat tombol pada daftar pengguna.',
@@ -35,13 +31,9 @@
             'title' => 'Laporan Kinerja & Rekapitulasi Eksekutif',
             'subtitle' => 'Ringkasan capaian penanganan aduan, sebaran kategori kerusakan, dan cetak laporan resmi.',
         ],
-        'archive' => [
-            'title' => 'Arsip Resmi Pengaduan & Rekam Jejak Pelayanan',
-            'subtitle' => 'Daftar laporan berstatus Selesai, Dibatalkan Warga, dan Ditolak oleh Operator.',
-        ],
 
     ];
-    $currentMeta = $tabMeta[$activeTab] ?? $tabMeta['overview'];
+    $currentMeta = $tabMeta[$activeTab] ?? $tabMeta['complaints-list'];
 @endphp
 
 <div class="py-4 sm:py-6 space-y-5">
@@ -61,256 +53,6 @@
                 <i data-lucide="clock" class="w-4 h-4 text-[#2563EB]"></i>
                 <span class="live-wita-clock">{{ $todayStr }}</span>
             </span>
-        </div>
-    </div>
-
-    <!-- 2. KPI SUMMARY CARDS (Disembunyikan pada tab Kelola Akun agar fokus & bersih sesuai FigCraft 1647) -->
-    <div id="adminKpiSummaryGrid" class="{{ in_array($activeTab, ['users-management', 'users-list']) ? 'hidden ' : '' }}grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-[#E2E8F0] border border-[#E2E8F0] rounded-xl overflow-hidden">
-        <!-- 1. Total Aduan -->
-        <div class="bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
-            <span class="text-[11px] sm:text-xs font-semibold text-[#475569] leading-tight">Total Aduan</span>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-2xl sm:text-[26px] font-bold text-[#0F172A] leading-none tabular-nums">
-                    {{ $summary['total_complaints'] ?? 0 }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Laporan masuk{{ ($summary['referred'] ?? 0) > 0 ? ' · ' . $summary['referred'] . ' diteruskan' : '' }}</span>
-            </div>
-        </div>
-
-        <!-- 2. Menunggu -->
-        <div class="bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
-            <span class="text-[11px] sm:text-xs font-semibold text-[#475569] leading-tight">Baru Masuk</span>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-2xl sm:text-[26px] font-bold text-[#0F172A] leading-none tabular-nums">
-                    {{ $summary['pending_verification'] ?? 0 }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Menunggu pemeriksaan AI</span>
-            </div>
-        </div>
-
-        <!-- 3. Ditugaskan -->
-        <div class="bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
-            <span class="text-[11px] sm:text-xs font-semibold text-[#475569] leading-tight">Ditugaskan</span>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-2xl sm:text-[26px] font-bold text-[#0F172A] leading-none tabular-nums">
-                    {{ $summary['dispatched_count'] ?? 0 }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Ke regu lapangan</span>
-            </div>
-        </div>
-
-        <!-- 4. Dikerjakan -->
-        <div class="bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
-            <span class="text-[11px] sm:text-xs font-semibold text-[#475569] leading-tight">Dikerjakan</span>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-2xl sm:text-[26px] font-bold text-[#0F172A] leading-none tabular-nums">
-                    {{ $summary['in_progress_count'] ?? 0 }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Sedang ditangani</span>
-            </div>
-        </div>
-
-        <!-- 6. Selesai -->
-        <div class="bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
-            <span class="text-[11px] sm:text-xs font-semibold text-[#475569] leading-tight">Selesai</span>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-2xl sm:text-[26px] font-bold text-[#0F172A] leading-none tabular-nums">
-                    {{ $summary['completed_count'] ?? 0 }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Tuntas diperbaiki</span>
-            </div>
-        </div>
-
-        <!-- 7. Total Tim -->
-        <div class="bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
-            <span class="text-[11px] sm:text-xs font-semibold text-[#475569] leading-tight">Total Tim</span>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-2xl sm:text-[26px] font-bold text-[#0F172A] leading-none tabular-nums">
-                    {{ ($summary['total_operators'] ?? 0) + ($summary['total_field_workers'] ?? 0) }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Operator &amp; Petugas</span>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- Tab Panel 0: Dashboard Ringkasan Super Admin (Clean & Ringkas) -->
-    @php
-        $dbConnected = false;
-        try {
-            \Illuminate\Support\Facades\DB::connection()->getPdo();
-            $dbConnected = true;
-        } catch (\Throwable $e) {
-            $dbConnected = false;
-        }
-        $storagePublicOk = is_dir(storage_path('app/public')) && is_writable(storage_path('app/public'));
-        $latestOverviewComplaints = $complaints->take(5);
-        $countBupati = $users->filter(fn($u) => in_array(strtoupper($u->role), ['BUPATI', 'KEPALA_DAERAH']))->count();
-        $countOperator = $users->filter(fn($u) => strtoupper($u->role) === 'OPERATOR')->count();
-        $countPetugas = $users->filter(fn($u) => strtoupper($u->role) === 'PETUGAS')->count();
-        $countWarga = $users->filter(fn($u) => strtoupper($u->role) === 'WARGA')->count();
-    @endphp
-    <div id="tabPanel-overview" class="admin-tab-panel {{ $activeTab === 'overview' ? '' : 'hidden' }} space-y-5">
-        <!-- Kesehatan Server & Infrastruktur Sistem (Palet Tenang & Seragam) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs flex items-center justify-between gap-3">
-                <div class="space-y-1 min-w-0">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                        <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                        Server Web &amp; API
-                    </div>
-                    <p class="text-sm font-bold text-[#0F172A]">Online</p>
-                    <p class="text-[11px] text-[#64748B]">Laravel {{ app()->version() }} &bull; PHP {{ PHP_VERSION }}</p>
-                </div>
-                <div class="w-9 h-9 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
-                    <i data-lucide="server" class="w-4 h-4"></i>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs flex items-center justify-between gap-3">
-                <div class="space-y-1 min-w-0">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                        <span class="w-2 h-2 rounded-full {{ $dbConnected ? 'bg-[#10B981]' : 'bg-[#EF4444]' }}"></span>
-                        Database PostgreSQL
-                    </div>
-                    <p class="text-sm font-bold text-[#0F172A]">{{ $dbConnected ? 'Terhubung (sik)' : 'Terputus' }}</p>
-                    <p class="text-[11px] text-[#64748B]">{{ $users->count() }} akun &bull; {{ $summary['total'] ?? 0 }} aduan</p>
-                </div>
-                <div class="w-9 h-9 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
-                    <i data-lucide="database" class="w-4 h-4"></i>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs flex items-center justify-between gap-3">
-                <div class="space-y-1 min-w-0">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                        <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                        AI Deteksi YOLOv8
-                    </div>
-                    <p class="text-sm font-bold text-[#0F172A]">Siap Analisis</p>
-                    <p class="text-[11px] text-[#64748B]">Jalan, Jembatan &amp; PJU</p>
-                </div>
-                <div class="w-9 h-9 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
-                    <i data-lucide="cpu" class="w-4 h-4"></i>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs flex items-center justify-between gap-3">
-                <div class="space-y-1 min-w-0">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                        <span class="w-2 h-2 rounded-full {{ $storagePublicOk ? 'bg-[#10B981]' : 'bg-[#F59E0B]' }}"></span>
-                        Penyimpanan Media
-                    </div>
-                    <p class="text-sm font-bold text-[#0F172A]">{{ $storagePublicOk ? 'Aktif & Writable' : 'Periksa Izin' }}</p>
-                    <p class="text-[11px] text-[#64748B]">Foto laporan &amp; hasil kerja</p>
-                </div>
-                <div class="w-9 h-9 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
-                    <i data-lucide="hard-drive" class="w-4 h-4"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- Grid Konten Overview: Laporan Terbaru & Ringkasan Akun / Sistem -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <!-- Kiri (7 Kolom): Laporan Masuk Terbaru -->
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden flex flex-col">
-                <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
-                    <h2 class="font-outfit font-bold text-sm sm:text-base text-[#0F172A]">Laporan Pengaduan Terbaru</h2>
-                    <button type="button" onclick="switchAdminTab('complaints-list')" class="px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] text-xs font-bold transition shrink-0">
-                        Lihat Semua
-                    </button>
-                </div>
-                <div class="divide-y divide-slate-100">
-                    @forelse($latestOverviewComplaints as $ovItem)
-                        @php
-                            $st = $ovItem->status;
-                            $stBadge = match($st) {
-                                'SUBMITTED' => ['label' => 'VERIFIKASI', 'cls' => 'bg-red-50 text-[#EF4444] border-red-200'],
-                                'VERIFIED', 'DISPATCHED' => ['label' => 'DITUGASKAN', 'cls' => 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]'],
-                                'IN_PROGRESS', 'WAITING_VERIFICATION', 'REVISION_REQUIRED' => ['label' => 'DIKERJAKAN', 'cls' => 'bg-amber-50 text-[#D97706] border-amber-200'],
-                                'COMPLETED', 'CLOSED' => ['label' => 'SELESAI', 'cls' => 'bg-emerald-50 text-[#10B981] border-emerald-200'],
-                                'REJECTED' => ['label' => 'DITOLAK', 'cls' => 'bg-red-50 text-[#DC2626] border-red-200'],
-                                default => ['label' => $st, 'cls' => 'bg-slate-50 text-slate-600 border-slate-200'],
-                            };
-                        @endphp
-                        <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] transition">
-                            <div class="min-w-0 flex-1 space-y-0.5">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-[11px] font-bold text-[#0F172A]">#{{ $ovItem->ticket_number ?? $ovItem->id }}</span>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $stBadge['cls'] }}">{{ $stBadge['label'] }}</span>
-                                    <span class="text-[11px] text-[#64748B]">{{ $ovItem->created_at?->timezone('Asia/Makassar')->format('d M Y, H:i') }} WITA</span>
-                                </div>
-                                <p class="text-xs font-bold text-[#0F172A] truncate">{{ $ovItem->title ?? ($ovItem->category->name ?? 'Laporan Infrastruktur') }}</p>
-                                <p class="text-[11px] text-[#64748B] truncate">{{ $ovItem->address_detail ?? 'Kabupaten' }}</p>
-                            </div>
-                            <button type="button" onclick="switchAdminTab('complaints-list')" title="Tinjau Laporan" aria-label="Tinjau Laporan" class="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#2563EB] hover:bg-[#EFF6FF] text-[#475569] hover:text-[#2563EB] inline-flex items-center justify-center transition shrink-0">
-                                <i data-lucide="eye" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    @empty
-                        <div class="px-5 py-10 text-center">
-                            <p class="text-xs font-semibold text-[#0F172A]">Belum ada laporan masuk</p>
-                            <p class="text-[11px] text-[#64748B] mt-1 leading-snug">
-                                Laporan warga dari aplikasi mobile akan muncul di sini begitu terkirim.
-                                Data lama bisa Anda pulihkan dari menu Pengaturan Sistem.
-                            </p>
-                        </div>
-                    @endforelse
-                </div>
-            </div>
-
-            <!-- Kanan (5 Kolom): Ringkasan Akun & Regu + Status Keamanan -->
-            <div class="lg:col-span-5 space-y-5">
-                <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-3.5">
-                    <div class="flex items-center justify-between">
-                        <h2 class="font-outfit font-bold text-sm sm:text-base text-[#0F172A]">Komposisi Akun &amp; Regu</h2>
-                        <span class="text-[11px] font-bold text-[#2563EB]">{{ $users->count() }} Total</span>
-                    </div>
-                    <div class="divide-y divide-slate-100 text-xs">
-                        <div class="py-2 flex items-center justify-between">
-                            <span class="text-[#475569]">Kepala Daerah</span>
-                            <span class="font-bold text-[#0F172A]">{{ $countBupati }} akun</span>
-                        </div>
-                        <div class="py-2 flex items-center justify-between">
-                            <span class="text-[#475569]">Operator PUPR</span>
-                            <span class="font-bold text-[#0F172A]">{{ $countOperator }} akun</span>
-                        </div>
-                        <div class="py-2 flex items-center justify-between">
-                            <span class="text-[#475569]">Pengawas Lapangan</span>
-                            <span class="font-bold text-[#0F172A]">{{ $countPetugas }} akun</span>
-                        </div>
-                        <div class="py-2 flex items-center justify-between">
-                            <span class="text-[#475569]">Warga Masyarakat</span>
-                            <span class="font-bold text-[#0F172A]">{{ $countWarga }} akun</span>
-                        </div>
-                        <div class="py-2 flex items-center justify-between">
-                            <span class="text-[#475569]">Regu Lapangan Aktif</span>
-                            <span class="font-bold text-[#2563EB]">{{ $teams->count() }} regu</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="font-outfit font-bold text-sm text-[#0F172A]">Keamanan &amp; Kebijakan</h3>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#10B981] border border-[#A7F3D0]">AKTIF</span>
-                    </div>
-                    <ul class="space-y-2 text-xs text-[#475569]">
-                        <li class="flex items-center justify-between">
-                            <span>Autentikasi &amp; RBAC</span>
-                            <span class="font-semibold text-[#0F172A]">Sanctum + Role Guard</span>
-                        </li>
-                        <li class="flex items-center justify-between">
-                            <span>Mode Penugasan</span>
-                            <span class="font-semibold text-[#0F172A]">{{ $dispatchMode ?? 'HYBRID' }}</span>
-                        </li>
-                        <li class="flex items-center justify-between">
-                            <span>Cakupan Wilayah</span>
-                            <span class="font-semibold text-[#0F172A]">{{ $regions->count() }} Kecamatan</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -1675,256 +1417,6 @@
         @include('partials.executive_monitoring_reporting')
     </div>
 
-    <!-- Tab Panel 6B: Arsip Aduan Resmi (Selesai, Dibatalkan Warga, Ditolak Operator — Bukan Admin) -->
-    <div id="tabPanel-archive" class="admin-tab-panel {{ $activeTab === 'archive' ? '' : 'hidden' }}">
-        <div class="card-white rounded-2xl p-5 sm:p-6 bg-white border border-[#E2E8F0] shadow-xs space-y-4">
-            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 shrink-0">
-                    <div class="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] flex items-center justify-center shrink-0">
-                        <i data-lucide="archive" class="w-4 h-4"></i>
-                    </div>
-                    <h3 class="font-outfit font-bold text-sm sm:text-base text-[#0F172A]">Arsip Aduan</h3>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2 flex-1 xl:justify-end">
-                    <div class="relative flex-1 min-w-[160px] sm:max-w-xs">
-                        <i data-lucide="search" class="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input type="text" id="adminArchiveSearchInput" oninput="filterAdminArchive()"
-                            placeholder="Cari kode, pelapor, atau lokasi..."
-                            class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition">
-                    </div>
-
-                    <select id="adminArchiveCategorySelect" onchange="filterAdminArchive()"
-                        class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition shrink-0">
-                        <option value="ALL">Kategori: Semua</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                        @endforeach
-                    </select>
-
-                    <select id="adminArchiveTypeSelect" onchange="filterAdminArchive()"
-                        class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition shrink-0">
-                        <option value="ALL">Tipe: Semua</option>
-                        <option value="minor">Ringan</option>
-                        <option value="major">Berat</option>
-                    </select>
-
-                    <select id="adminArchiveStatusSelect" onchange="filterAdminArchive()"
-                        class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition shrink-0">
-                        <option value="ALL">Status: Semua</option>
-                        <option value="COMPLETED">Selesai</option>
-                        <option value="CANCELLED">Dibatalkan</option>
-                        <option value="REJECTED">Ditolak</option>
-                    </select>
-
-                    <button type="button" id="adminArchiveResetBtn" onclick="resetAdminArchiveFilters()"
-                        class="hidden px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-1 shrink-0 cursor-pointer">
-                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                        <span>Reset</span>
-                    </button>
-
-                    <div class="inline-flex items-center p-0.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] shrink-0" role="group" aria-label="Tata letak arsip">
-                        <button type="button" id="adminArchiveLayoutBtn-list" onclick="setAdminArchiveLayout('list')"
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer bg-[#2563EB] text-white">
-                            <i data-lucide="list" class="w-3.5 h-3.5"></i>
-                            <span>Daftar</span>
-                        </button>
-                        <button type="button" id="adminArchiveLayoutBtn-grid" onclick="setAdminArchiveLayout('grid')"
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer text-[#475569] hover:text-[#0F172A]">
-                            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
-                            <span>Petak</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            @if($archivedComplaints->isEmpty())
-                <div class="rounded-2xl p-10 text-center border border-[#E2E8F0] bg-[#F8FAFC] space-y-2">
-                    <div class="w-10 h-10 rounded-full bg-blue-50 text-[#2563EB] flex items-center justify-center mx-auto">
-                        <i data-lucide="archive" class="w-5 h-5"></i>
-                    </div>
-                    <h4 class="font-bold text-sm text-[#0F172A]">Belum Ada Arsip Aduan</h4>
-                    <p class="text-xs text-[#64748B]">Laporan berstatus Selesai, Dibatalkan Warga, dan Ditolak oleh Operator akan tercatat di sini.</p>
-                </div>
-            @else
-                @include('partials.role_complaints_table', [
-                    'wrapId' => 'adminTableWrap-archive',
-                    'rowClass' => 'admin-archive-row',
-                    'items' => $archivedComplaints,
-                    'mode' => 'admin-archive',
-                    'detailFn' => 'openAdminDetailModal',
-                    'hidden' => false
-                ])
-
-                <div id="adminArchiveGridWrap" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
-                    @foreach($archivedComplaints as $ac)
-                        @php
-                            $acSt = $ac->status?->value ?? $ac->status;
-                            $acLabel = match($acSt) {
-                                'COMPLETED', 'CLOSED' => 'SELESAI',
-                                'CANCELLED' => 'DIBATALKAN',
-                                'REJECTED' => 'DITOLAK',
-                                default => $acSt,
-                            };
-                            $acBadge = match($acSt) {
-                                'COMPLETED', 'CLOSED' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                                'CANCELLED' => 'bg-slate-100 text-slate-600 border-slate-200',
-                                default => 'bg-red-50 text-red-700 border-red-200',
-                            };
-                            $acSearch = strtolower(($ac->public_code ?? '') . ' ' . ($ac->title ?? '') . ' ' . ($ac->address ?? '') . ' ' . ($ac->citizen?->name ?? $ac->user?->name ?? ''));
-                        @endphp
-                        <div onclick="openAdminDetailModal({{ $ac->id }})"
-                            class="admin-archive-grid-card rounded-2xl p-4 bg-white border border-[#E2E8F0] hover:border-[#2563EB] transition cursor-pointer space-y-2.5"
-                            data-category="{{ $ac->category_id ?? '' }}"
-                            data-damage-type="{{ $ac->damage_type ?? 'minor' }}"
-                            data-search="{{ $acSearch }}"
-                            data-status="{{ $acSt }}">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-mono font-bold text-xs text-[#0F172A]">#{{ $ac->public_code }}</span>
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $acBadge }}">{{ $acLabel }}</span>
-                            </div>
-                            <h4 class="font-outfit font-bold text-sm text-[#0F172A] line-clamp-1">{{ $ac->title }}</h4>
-                            <p class="text-xs text-[#475569] line-clamp-1">{{ $ac->address }}</p>
-                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] text-[11px] text-[#64748B]">
-                                <span class="truncate">{{ $ac->category?->name ?? 'Umum' }}</span>
-                                <span class="shrink-0">{{ $ac->created_at?->diffForHumans() }}</span>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div id="adminArchiveEmptyNotice" class="hidden rounded-2xl p-8 text-center text-[#64748B] text-xs bg-[#F8FAFC] border border-[#E2E8F0]">
-                    Tidak ada arsip aduan yang cocok dengan filter pencarian.
-                </div>
-
-                <!-- Pagination Bar Arsip Aduan (5 / 10 / 50 per halaman, default 10) -->
-                <div id="adminArchivePaginationBar" class="rounded-2xl bg-white border border-[#E2E8F0] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div class="flex flex-wrap items-center gap-3 text-[#475569]">
-                        <div class="flex items-center gap-2">
-                            <span class="font-medium">Tampilkan:</span>
-                            <select id="adminArchivePageSizeSelect" onchange="changeAdminArchivePageSize(this.value)" aria-label="Jumlah arsip laporan per halaman"
-                                class="text-xs font-semibold rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] px-2.5 py-1.5 focus:outline-none focus:border-[#2563EB] cursor-pointer">
-                                <option value="5">5 laporan</option>
-                                <option value="10" selected>10 laporan</option>
-                                <option value="50">50 laporan</option>
-                            </select>
-                        </div>
-                        <span id="adminArchivePageInfo" class="font-medium">Menampilkan 0–0 dari 0 laporan</span>
-                    </div>
-                    <div id="adminArchivePageControls" class="flex items-center gap-1.5 flex-wrap"></div>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <script>
-        function changeAdminArchivePageSize(size) {
-            if (typeof adminPaginationState !== 'undefined' && adminPaginationState.adminArchive) {
-                adminPaginationState.adminArchive.size = parseInt(size, 10) || 10;
-                adminPaginationState.adminArchive.page = 1;
-            }
-            filterAdminArchive(true);
-        }
-
-        function goAdminArchivePage(page) {
-            if (typeof adminPaginationState !== 'undefined' && adminPaginationState.adminArchive) {
-                adminPaginationState.adminArchive.page = page;
-            }
-            filterAdminArchive(true);
-        }
-
-        function filterAdminArchive(keepPage = false) {
-            const q = (document.getElementById('adminArchiveSearchInput')?.value || '').trim().toLowerCase();
-            const cat = document.getElementById('adminArchiveCategorySelect')?.value || 'ALL';
-            const type = document.getElementById('adminArchiveTypeSelect')?.value || 'ALL';
-            const st = document.getElementById('adminArchiveStatusSelect')?.value || 'ALL';
-            const resetBtn = document.getElementById('adminArchiveResetBtn');
-            if (resetBtn) {
-                resetBtn.classList.toggle('hidden', q === '' && cat === 'ALL' && type === 'ALL' && st === 'ALL');
-            }
-            if (!keepPage && typeof adminPaginationState !== 'undefined' && adminPaginationState.adminArchive) {
-                adminPaginationState.adminArchive.page = 1;
-            }
-            const matchEl = (el) => {
-                const elSearch = (el.dataset.search || '').toLowerCase();
-                const elCat = el.dataset.category || '';
-                const elType = el.dataset.damageType || 'minor';
-                const elStatus = el.dataset.status || '';
-                const okSearch = !q || elSearch.includes(q);
-                const okCat = cat === 'ALL' || elCat === cat;
-                const okType = type === 'ALL' || elType === type;
-                const okStatus = st === 'ALL'
-                    || (st === 'COMPLETED' && (elStatus === 'COMPLETED' || elStatus === 'CLOSED'))
-                    || elStatus === st;
-                return okSearch && okCat && okType && okStatus;
-            };
-            const rows = Array.from(document.querySelectorAll('.admin-archive-row'));
-            const cards = Array.from(document.querySelectorAll('.admin-archive-grid-card'));
-            const matchedRows = [];
-            const matchedCards = [];
-
-            rows.forEach((row, idx) => {
-                const show = matchEl(row);
-                const card = cards[idx];
-                row.classList.remove('hidden');
-                if (card) card.classList.remove('hidden');
-                if (show) {
-                    matchedRows.push(row);
-                    if (card) matchedCards.push(card);
-                } else {
-                    row.style.display = 'none';
-                    if (card) card.style.display = 'none';
-                }
-            });
-
-            if (typeof renderPagination === 'function' && typeof adminPaginationState !== 'undefined' && adminPaginationState.adminArchive) {
-                renderPagination('adminArchive', matchedRows, 'adminArchivePageInfo', 'adminArchivePageControls', 'laporan', 'goAdminArchivePage');
-                matchedCards.forEach((card, i) => {
-                    card.style.display = matchedRows[i] ? matchedRows[i].style.display : 'none';
-                });
-            } else {
-                matchedRows.forEach(r => r.style.display = '');
-                matchedCards.forEach(c => c.style.display = '');
-            }
-
-            const visibleCount = matchedRows.length;
-            const emptyEl = document.getElementById('adminArchiveEmptyNotice');
-            const tableWrap = document.getElementById('adminTableWrap-archive');
-            const gridWrap = document.getElementById('adminArchiveGridWrap');
-            const isGrid = document.getElementById('adminArchiveLayoutBtn-grid')?.classList.contains('bg-[#2563EB]');
-            if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
-            if (tableWrap) tableWrap.classList.toggle('hidden', visibleCount === 0 || isGrid);
-            if (gridWrap) gridWrap.classList.toggle('hidden', visibleCount === 0 || !isGrid);
-        }
-
-        function resetAdminArchiveFilters() {
-            const s = document.getElementById('adminArchiveSearchInput'); if (s) s.value = '';
-            const c = document.getElementById('adminArchiveCategorySelect'); if (c) c.value = 'ALL';
-            const t = document.getElementById('adminArchiveTypeSelect'); if (t) t.value = 'ALL';
-            const st = document.getElementById('adminArchiveStatusSelect'); if (st) st.value = 'ALL';
-            filterAdminArchive();
-        }
-
-        function setAdminArchiveLayout(mode) {
-            const tableWrap = document.getElementById('adminTableWrap-archive');
-            const gridWrap = document.getElementById('adminArchiveGridWrap');
-            const btnList = document.getElementById('adminArchiveLayoutBtn-list');
-            const btnGrid = document.getElementById('adminArchiveLayoutBtn-grid');
-            if (tableWrap) tableWrap.classList.toggle('hidden', mode === 'grid');
-            if (gridWrap) gridWrap.classList.toggle('hidden', mode !== 'grid');
-            if (btnList && btnGrid) {
-                btnList.className = mode === 'list'
-                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer bg-[#2563EB] text-white'
-                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer text-[#475569] hover:text-[#0F172A]';
-                btnGrid.className = mode === 'grid'
-                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer bg-[#2563EB] text-white'
-                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer text-[#475569] hover:text-[#0F172A]';
-            }
-        }
-    </script>
-
-    <!-- Tab Panel 7: Arsip Pengaduan Ditolak oleh Super Admin (Seragam Daftar Aduan & Daftar Pengguna) -->
-
 @push('modals')
     <!-- MODAL TOLAK LAPORAN RESMI (PENGGANTI HARD DELETE — WAJIB ALASAN & PERNYATAAN) -->
     <div id="rejectComplaintAdminModal" class="fixed inset-0 z-[99999] hidden items-center justify-center p-4 bg-slate-900/65 transition-opacity duration-200">
@@ -2699,10 +2191,6 @@
 
 <script>
     const adminMeta = {
-        'overview': {
-            title: 'Dashboard Ringkasan Super Admin',
-            subtitle: 'Pantau kesehatan server, laporan masuk terbaru, dan akses cepat pengelolaan sistem.'
-        },
         'users-management': {
             title: 'Kelola Akun & Daftar Pengguna',
             subtitle: 'Daftarkan akun baru; perbarui nama, email, nomor HP, dan kata sandi lewat tombol pada daftar pengguna.'
@@ -2727,10 +2215,6 @@
             title: 'Laporan Kinerja & Rekapitulasi Eksekutif',
             subtitle: 'Ringkasan capaian penanganan aduan, sebaran kategori kerusakan, dan cetak laporan resmi.'
         },
-        'archive': {
-            title: 'Arsip Resmi Pengaduan & Rekam Jejak Pelayanan',
-            subtitle: 'Daftar laporan berstatus Selesai, Dibatalkan Warga, dan Ditolak oleh Operator.'
-        },
     };
 
     function switchAdminTab(tabId) {
@@ -2740,10 +2224,6 @@
         });
 
         // 2. Tampilkan tab panel tujuan (gabungkan users-management & users-list)
-        const kpiGrid = document.getElementById('adminKpiSummaryGrid');
-        if (kpiGrid) {
-            kpiGrid.classList.toggle('hidden', tabId === 'users-management' || tabId === 'users-list');
-        }
         if (tabId === 'users-management' || tabId === 'users-list') {
             const p1 = document.getElementById('tabPanel-users-management');
             const p2 = document.getElementById('tabPanel-users-list');
@@ -2815,7 +2295,6 @@
         users: { page: 1, size: 10 },
         complaints: { page: 1, size: 10 },
         teams: { page: 1, size: 5 },
-        adminArchive: { page: 1, size: 10 },
     };
 
     function renderPagination(key, matchedRows, infoId, controlsId, unitLabel, onPageChange) {
