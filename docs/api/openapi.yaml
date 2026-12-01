@@ -187,36 +187,6 @@ paths:
         '200':
           description: Urutan peristiwa status laporan
 
-  /complaints/{id}/verify:
-    post:
-      summary: Verifikasi Administratif Laporan (Admin)
-      tags: [Complaints Workflow]
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [decision]
-              properties:
-                decision:
-                  type: string
-                  enum: [VERIFIED, REJECTED]
-                notes:
-                  type: string
-                corrected_category_id:
-                  type: integer
-      responses:
-        '200':
-          description: Hasil verifikasi dicatat
-
   /complaints/{id}/dispositions:
     post:
       summary: Disposisi Laporan ke Dinas/Petugas

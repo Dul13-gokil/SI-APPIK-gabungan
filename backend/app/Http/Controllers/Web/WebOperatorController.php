@@ -155,7 +155,12 @@ class WebOperatorController extends Controller
 
         // Agregasi Sebaran Pengaduan per Wilayah Kecamatan & Desa (Kabupaten)
         $regionsDb = \App\Models\Region::orderBy('district')->get();
-        $allComplaintsForStats = Complaint::all();
+        // Pakai koleksi yang sudah dimuat di atas; jangan query seluruh tabel dua kali.
+        $allComplaintsForStats = $allComplaintsForReport;
+        // strtolower() dipanggil sekali per aduan, bukan 15x (sekali per kecamatan).
+        $statAddressLower = $allComplaintsForStats->mapWithKeys(
+            fn ($c) => [$c->id => strtolower((string) $c->address)]
+        );
 
         $districtStats = [];
         foreach ($regionsDb as $r) {
@@ -171,7 +176,7 @@ class WebOperatorController extends Controller
             $rejectedDistrict = 0;
 
             foreach ($allComplaintsForStats as $cmp) {
-                $addr = strtolower($cmp->address ?? '');
+                $addr = $statAddressLower[$cmp->id] ?? '';
                 if ($cmp->region_id === $r->id || str_contains($addr, $distName) || str_contains($addr, $villName)) {
                     $totalDistrict++;
                     if (in_array($cmp->status, ['COMPLETED', 'CLOSED'], true)) {
@@ -185,7 +190,7 @@ class WebOperatorController extends Controller
                     } elseif ($cmp->status === 'REJECTED') {
                         $rejectedDistrict++;
                     } else {
-                        $pendingDistrict++; // SUBMITTED, VERIFICATION, VERIFIED
+                        $pendingDistrict++; // SUBMITTED, VERIFIED
                     }
                 }
             }

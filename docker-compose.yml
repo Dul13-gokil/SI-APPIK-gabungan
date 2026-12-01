@@ -64,9 +64,6 @@ services:
 
       # Python di image Debian bernama python3, bukan python.
       AI_PYTHON_BINARY: /usr/bin/python3
-      AI_CV_PROVIDER: opencv
-      DUPLICATE_RADIUS_M: 100
-      UPLOAD_MAX_MB: 10
     volumes:
       # Foto aduan & bukti pengerjaan bertahan walau container dibuat ulang.
       - app-storage:/var/www/html/storage/app
@@ -110,7 +107,6 @@ services:
       QUEUE_CONNECTION: database
       FILESYSTEM_DISK: public
       AI_PYTHON_BINARY: /usr/bin/python3
-      AI_CV_PROVIDER: opencv
     volumes:
       # Berbagi folder storage & GeoJSON agar hasil impor jalan langsung terbaca aplikasi.
       - app-storage:/var/www/html/storage/app
@@ -160,9 +156,6 @@ services:
       MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
 
       AI_PYTHON_BINARY: /usr/bin/python3
-      AI_CV_PROVIDER: opencv
-      DUPLICATE_RADIUS_M: 100
-      UPLOAD_MAX_MB: 10
     volumes:
       - app-storage:/var/www/html/storage/app
       - geojson-data:/var/www/html/public/geojson

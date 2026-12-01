@@ -95,7 +95,6 @@ Route::prefix('v1')->group(function () {
 
         // F. Alur Kerja Administratif (Khusus Operator Verifikasi & Super Admin)
         Route::middleware('role:OPERATOR,SUPERADMIN,ADMIN')->group(function () {
-            Route::post('/complaints/{id}/verify',              [WorkflowController::class, 'verify'])->whereNumber('id');
             Route::post('/complaints/{id}/dispositions',        [WorkflowController::class, 'disposition'])->whereNumber('id');
             Route::post('/complaints/{id}/merge',               [WorkflowController::class, 'merge'])->whereNumber('id');
         });

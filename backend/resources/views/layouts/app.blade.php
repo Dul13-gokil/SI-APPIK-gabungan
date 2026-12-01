@@ -193,7 +193,12 @@
                             ['url' => route('admin.activity'), 'label' => 'Log Aktivitas', 'icon' => 'scroll-text', 'active' => 'admin.activity', 'khusus_super_admin' => true],
                             ['url' => route('admin.settings'), 'label' => 'Pengaturan Sistem', 'icon' => 'settings', 'active' => 'admin.settings', 'khusus_super_admin' => true],
                         ];
-                        $menuKepalaDaerah = array_values(array_filter($menuPanelAdmin, fn ($i) => empty($i['khusus_super_admin'])));
+                        // Manajemen akun hanya untuk Super Admin/Admin; Kepala Daerah & Dinas
+                        // tidak boleh melihat menu yang aksinya pasti 403.
+                        $menuKepalaDaerah = array_values(array_filter(
+                            $menuPanelAdmin,
+                            fn ($i) => empty($i['khusus_super_admin']) && ($i['tab'] ?? null) !== 'users-management'
+                        ));
                         $menuSuperAdmin = array_values(array_filter($menuPanelAdmin, fn ($i) => empty($i['khusus_super_admin']) || auth()->user()->isSuperAdmin()));
                     @endphp
 

@@ -58,6 +58,12 @@ class WebSuperAdminController extends Controller
             $activeTab = 'complaints-list';
         }
 
+        // Kepala Daerah/Dinas tidak boleh membuka tab manajemen akun (aksinya 403).
+        if (! in_array(strtoupper((string) auth()->user()?->role), ['SUPERADMIN', 'ADMIN'], true)
+            && in_array($activeTab, ['users-management', 'users-list'], true)) {
+            $activeTab = 'complaints-list';
+        }
+
         // Daftar Aduan memuat seluruh status, termasuk yang selesai dan ditolak, sehingga
         // tab "Arsip Aduan" dan "Aduan Ditolak" tidak lagi diperlukan sebagai halaman terpisah.
         $query = Complaint::withoutGlobalScope('excludeAdminRejected')
