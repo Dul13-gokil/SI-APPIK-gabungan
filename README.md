@@ -15,7 +15,7 @@ peta serta layar pantau.
 ## Mulai cepat
 
 ```bash
-cp .env.production.example .env   # produksi; isi APP_KEY, DB_PASSWORD
+# buat .env di root (daftar kunci: docs/DOCKER-DEPLOY.md bagian 3.3), isi APP_KEY & DB_PASSWORD
 docker compose up -d
 docker compose exec app php artisan migrate --seed
 ```

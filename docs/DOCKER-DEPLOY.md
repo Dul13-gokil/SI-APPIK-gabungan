@@ -150,16 +150,48 @@ cd SI-APPIK-gabungan
 
 ### 3.3 Buat berkas .env produksi
 
-```bash
-cp .env.production.example .env
-# hasilkan kunci aplikasi
-echo "APP_KEY=base64:$(openssl rand -base64 32)"
-# hasilkan kata sandi database
-echo "DB_PASSWORD=$(openssl rand -base64 24)"
+Repo sengaja tidak menyimpan template `.env` apa pun: satu-satunya berkas konfigurasi adalah
+`.env` di root repo (sudah masuk `.gitignore`). Buat berkas itu dengan isi berikut:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://aduan.aispektra.com
+APP_PORT=8080
+APP_BIND=127.0.0.1
+APP_KEY=
+
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5433
+DB_DATABASE=sik
+DB_USERNAME=postgres
+DB_PASSWORD=
+
+MAIL_MAILER=log
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_ENCRYPTION=
+MAIL_FROM_ADDRESS=no-reply@kabupaten.go.id
+MAIL_FROM_NAME="Aduan Infrastruktur Kolaka Utara"
+
+TUNNEL_TOKEN=
 ```
 
-Buka `nano .env`, tempel kedua nilai di atas, dan isi `APP_URL=https://aduan.aispektra.com`.
-Simpan `DB_PASSWORD` di password manager: nilai ini juga dipakai saat memulihkan cadangan.
+Lalu isi dua nilai:
+
+```bash
+# APP_KEY
+echo "base64:$(openssl rand -base64 32)"
+# DB_PASSWORD
+echo "$(openssl rand -base64 24)"
+```
+
+`APP_BIND=127.0.0.1` untuk VPS di belakang Caddy; pakai `0.0.0.0` bila PC ini yang dilayani
+Cloudflare Tunnel. Simpan `DB_PASSWORD` di password manager karena nilainya juga dipakai saat
+memulihkan cadangan.
 
 ### 3.4 Jalankan layanan
 
