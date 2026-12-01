@@ -165,8 +165,14 @@ Simpan `DB_PASSWORD` di password manager: nilai ini juga dipakai saat memulihkan
 
 ```bash
 docker compose build            # membangun app dan scheduler
-docker compose up -d
+docker compose up -d            # app, db, worker, scheduler
 docker compose ps               # app dan db harus "healthy"
+
+# Akun pertama dibuat otomatis saat tabel users masih kosong (entrypoint menjalankan
+# db:seed sekali). Login awal: superadmin@gmail.com / password, lalu ganti sandi.
+
+# Khusus PC yang melayani domain lewat Cloudflare Tunnel (butuh TUNNEL_TOKEN di .env):
+docker compose --profile tunnel up -d
 curl -s -o /dev/null -w "%{http_code}
 " http://127.0.0.1:8080/up   # harus 200
 ```

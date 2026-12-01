@@ -166,10 +166,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Konektor Cloudflare Tunnel: ikut naik setiap `docker compose up -d`, tidak perlu
-  # --profile. TUNNEL_TOKEN wajib ada di .env root; tanpa token container ini akan
-  # berhenti sendiri dengan pesan galat yang jelas (lebih baik daripada diam-diam mati).
+  # Konektor Cloudflare Tunnel untuk PC yang melayani domain publik. Service ini
+  # opt-in (profile "tunnel") karena tanpa TUNNEL_TOKEN ia hanya akan restart terus.
   tunnel:
+    # Opt-in: `docker compose up -d` tidak menyalakan tunnel, karena tanpa
+    # TUNNEL_TOKEN container ini langsung exit dan restart terus. Nyalakan dengan:
+    #   docker compose --profile tunnel up -d
+    profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     # QUIC (UDP 7844) sering diblokir jaringan kantor/ISP; HTTP/2 lewat TCP lebih tahan.
     command: tunnel --no-autoupdate --protocol http2 run

@@ -53,6 +53,13 @@ php artisan optimize || true
 echo "Menjalankan migrasi database..."
 php artisan migrate --force || true
 
+# Akun pertama: seed HANYA bila tabel users masih kosong, sehingga data yang sudah
+# ada tidak pernah tertimpa walau container restart berkali-kali.
+if [ "$(PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -U "$DB_USERNAME" -d "$DB_DATABASE" -tAc 'select count(*) from users' 2>/dev/null)" = "0" ]; then
+    echo "Database kosong: membuat akun awal (db:seed)..."
+    php artisan db:seed --force || true
+fi
+
 # Perintah artisan di atas berjalan sebagai root dan bisa membuat storage/logs/laravel.log
 # milik root. Akibatnya Apache (www-data) gagal menulis log dan error produksi tidak tercatat.
 # Pastikan kepemilikan dikembalikan sebelum Apache dijalankan.
