@@ -9,6 +9,7 @@ use App\Models\Complaint;
 use App\Models\ComplaintStatusHistory;
 use App\Models\Notification;
 use App\Models\SystemSetting;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -95,51 +96,53 @@ class CompletionValidationService
             return 'REVISION_REQUIRED';
         }
 
-        $complaint->update([
-            'status'                    => 'COMPLETED',
-            'completion_verified_by_ai' => true,
-        ]);
+        DB::transaction(function () use ($complaint, $actorId, $score) {
+            $complaint->update([
+                'status'                    => 'COMPLETED',
+                'completion_verified_by_ai' => true,
+            ]);
 
-        $complaint->latestDisposition?->update(['status' => 'COMPLETED']);
-        if ($complaint->latestDisposition) {
-            $complaint->latestDisposition->status = 'COMPLETED';
-        }
+            $complaint->latestDisposition?->update(['status' => 'COMPLETED']);
+            if ($complaint->latestDisposition) {
+                $complaint->latestDisposition->status = 'COMPLETED';
+            }
 
-        // Fitur "log aktivitas" Super Admin perlu jejak validasi AI, bukan hanya riwayat status.
-        AuditLog::create([
-            'actor_id'    => $actorId,
-            'action'      => 'COMPLETION_VALIDATED_BY_AI',
-            'entity_type' => Complaint::class,
-            'entity_id'   => $complaint->id,
-            'before_json' => ['status' => 'WAITING_VERIFICATION'],
-            'after_json'  => [
-                'status'          => 'COMPLETED',
-                'ai_score'        => $score,
-                'threshold'       => $this->threshold(),
-                'radius_m'        => $complaint->radius_m,
-                'photo_in_radius' => true,
-            ],
-            'ip'          => request()->ip(),
-        ]);
+            // Fitur "log aktivitas" Super Admin perlu jejak validasi AI, bukan hanya riwayat status.
+            AuditLog::create([
+                'actor_id'    => $actorId,
+                'action'      => 'COMPLETION_VALIDATED_BY_AI',
+                'entity_type' => Complaint::class,
+                'entity_id'   => $complaint->id,
+                'before_json' => ['status' => 'WAITING_VERIFICATION'],
+                'after_json'  => [
+                    'status'          => 'COMPLETED',
+                    'ai_score'        => $score,
+                    'threshold'       => $this->threshold(),
+                    'radius_m'        => $complaint->radius_m,
+                    'photo_in_radius' => true,
+                ],
+                'ip'          => request()->ip(),
+            ]);
 
-        ComplaintStatusHistory::create([
-            'complaint_id' => $complaint->id,
-            'from_status'  => 'WAITING_VERIFICATION',
-            'to_status'    => 'COMPLETED',
-            'note'         => 'Divalidasi otomatis: foto bukti berada dalam radius aduan dan AI tidak lagi mendeteksi kerusakan.',
-            'changed_by'   => $actorId,
-        ]);
-
-        Notification::create([
-            'user_id'   => $complaint->user_id,
-            'type'      => 'COMPLAINT_COMPLETED',
-            'title'     => 'Laporan Selesai (Validasi AI)',
-            'body'      => "Laporan #{$complaint->public_code} dinyatakan selesai setelah foto hasil kerja lolos pemeriksaan AI.",
-            'data_json' => [
+            ComplaintStatusHistory::create([
                 'complaint_id' => $complaint->id,
-                'public_code'  => $complaint->public_code,
-            ],
-        ]);
+                'from_status'  => 'WAITING_VERIFICATION',
+                'to_status'    => 'COMPLETED',
+                'note'         => 'Divalidasi otomatis: foto bukti berada dalam radius aduan dan AI tidak lagi mendeteksi kerusakan.',
+                'changed_by'   => $actorId,
+            ]);
+
+            Notification::create([
+                'user_id'   => $complaint->user_id,
+                'type'      => 'COMPLAINT_COMPLETED',
+                'title'     => 'Laporan Selesai (Validasi AI)',
+                'body'      => "Laporan #{$complaint->public_code} dinyatakan selesai setelah foto hasil kerja lolos pemeriksaan AI.",
+                'data_json' => [
+                    'complaint_id' => $complaint->id,
+                    'public_code'  => $complaint->public_code,
+                ],
+            ]);
+        });
 
         return 'COMPLETED';
     }
@@ -167,40 +170,42 @@ class CompletionValidationService
      */
     private function markRevision(Complaint $complaint, ?int $actorId, string $reason): void
     {
-        $complaint->update([
-            'status'                    => 'REVISION_REQUIRED',
-            'completion_verified_by_ai' => false,
-        ]);
-
-        $complaint->latestDisposition?->update(['status' => 'REVISION_REQUIRED']);
-
-        ComplaintStatusHistory::create([
-            'complaint_id' => $complaint->id,
-            'from_status'  => 'WAITING_VERIFICATION',
-            'to_status'    => 'REVISION_REQUIRED',
-            'note'         => 'Dikembalikan otomatis oleh sistem: ' . $reason,
-            'changed_by'   => $actorId,
-        ]);
-
-        AuditLog::create([
-            'actor_id'    => $actorId,
-            'action'      => 'COMPLETION_REJECTED_BY_AI',
-            'entity_type' => Complaint::class,
-            'entity_id'   => $complaint->id,
-            'before_json' => ['status' => 'WAITING_VERIFICATION'],
-            'after_json'  => ['status' => 'REVISION_REQUIRED', 'reason' => $reason],
-            'ip'          => request()->ip(),
-        ]);
-
-        $workerId = $complaint->latestDisposition?->assigned_to;
-        if ($workerId) {
-            Notification::create([
-                'user_id'   => $workerId,
-                'type'      => 'TASK_REVISION_REQUIRED',
-                'title'     => 'Perbaikan Perlu Diulang',
-                'body'      => "Laporan #{$complaint->public_code}: {$reason}",
-                'data_json' => ['complaint_id' => $complaint->id],
+        DB::transaction(function () use ($complaint, $actorId, $reason) {
+            $complaint->update([
+                'status'                    => 'REVISION_REQUIRED',
+                'completion_verified_by_ai' => false,
             ]);
-        }
+
+            $complaint->latestDisposition?->update(['status' => 'REVISION_REQUIRED']);
+
+            ComplaintStatusHistory::create([
+                'complaint_id' => $complaint->id,
+                'from_status'  => 'WAITING_VERIFICATION',
+                'to_status'    => 'REVISION_REQUIRED',
+                'note'         => 'Dikembalikan otomatis oleh sistem: ' . $reason,
+                'changed_by'   => $actorId,
+            ]);
+
+            AuditLog::create([
+                'actor_id'    => $actorId,
+                'action'      => 'COMPLETION_REJECTED_BY_AI',
+                'entity_type' => Complaint::class,
+                'entity_id'   => $complaint->id,
+                'before_json' => ['status' => 'WAITING_VERIFICATION'],
+                'after_json'  => ['status' => 'REVISION_REQUIRED', 'reason' => $reason],
+                'ip'          => request()->ip(),
+            ]);
+
+            $workerId = $complaint->latestDisposition?->assigned_to;
+            if ($workerId) {
+                Notification::create([
+                    'user_id'   => $workerId,
+                    'type'      => 'TASK_REVISION_REQUIRED',
+                    'title'     => 'Perbaikan Perlu Diulang',
+                    'body'      => "Laporan #{$complaint->public_code}: {$reason}",
+                    'data_json' => ['complaint_id' => $complaint->id],
+                ]);
+            }
+        });
     }
 }

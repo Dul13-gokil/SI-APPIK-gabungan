@@ -55,6 +55,13 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $worker, $oldStatus, $newStatus, $ip) {
+            // Kunci baris regu supaya dua start-work paralel tidak sama-sama lolos cek kuota
+            // (pengecekan di luar transaksi hanya membaca hitungan yang sama).
+            if ($teamId = $worker?->currentTeam()?->id) {
+                Team::whereKey($teamId)->lockForUpdate()->first();
+                $this->authorizer->assertCanStart($worker, $complaint);
+            }
+
             $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             $workerName = $worker?->name ?? 'Pengawas Lapangan';

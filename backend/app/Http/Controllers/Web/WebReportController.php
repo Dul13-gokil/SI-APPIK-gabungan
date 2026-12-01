@@ -116,6 +116,22 @@ class WebReportController extends Controller
             'rating',
         ])->findOrFail($id);
 
+        // Aturan 4.3 (anti-BOLA): petugas/pengawas hanya boleh mencetak BAP tugasnya sendiri/regunya.
+        $user = auth()->user();
+        if ($user && in_array(strtoupper((string) $user->role), ['PETUGAS', 'PENGAWAS'], true)) {
+            $teamIds = $user->teams()->pluck('teams.id')->all();
+            $isAssigned = \App\Models\Disposition::where('complaint_id', $complaint->id)
+                ->where(function ($q) use ($user, $teamIds) {
+                    $q->where('assigned_to', $user->id);
+                    if (! empty($teamIds)) {
+                        $q->orWhereIn('team_id', $teamIds);
+                    }
+                })
+                ->exists();
+
+            abort_unless($isAssigned, 403, 'Anda tidak memiliki akses ke Berita Acara laporan ini.');
+        }
+
         $beforePhotos = $complaint->photos->where('type', 'evidence_before')->values();
         $afterPhotos  = $complaint->photos->where('type', 'resolution_after')->values();
 
