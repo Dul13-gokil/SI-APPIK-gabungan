@@ -8,7 +8,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/auth/auth_service.dart';
-import '../../../core/config/app_config.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/road_routing_service.dart';
 import '../../../core/media/media_service.dart';
@@ -330,13 +329,9 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     if (!mounted) return;
     setState(() => _isGeocodingAddress = true);
     try {
-      final dio = Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 4),
-      ));
-
-      final url = '${AppConfig.baseUrl}/reverse-geocode';
-      final res = await dio.get(url, queryParameters: {'lat': lat, 'lon': lon});
+      // Pakai ApiClient bersama, bukan AppConfig.baseUrl: base URL bisa diarahkan
+      // ke server lain lewat pengaturan profil, dan interceptor mengikuti nilai itu.
+      final res = await _apiClient.dio.get('/reverse-geocode', queryParameters: {'lat': lat, 'lon': lon});
 
       if (res.statusCode == 200 && res.data != null && mounted) {
         final data = res.data['data'] as Map<String, dynamic>?;

@@ -206,7 +206,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
   }
 
   List<ComplaintModel> get _filteredTasks {
-    var list = _tasks.where((t) => !['SUBMITTED', 'VERIFICATION'].contains(t.status)).toList();
+    var list = _tasks.where((t) => !['SUBMITTED'].contains(t.status)).toList();
     if (_taskScope == 'MY') {
       list = list.where((t) {
         // Tab Tugas Regu Saya: hanya laporan yang sudah diambil/dikerjakan oleh regu saya atau akun saya

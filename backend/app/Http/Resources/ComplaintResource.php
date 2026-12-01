@@ -106,6 +106,8 @@ class ComplaintResource extends JsonResource
             'reporter_phone' => $displayPhone,
             'is_anonymous' => (bool) $this->is_anonymous,
             'supports_count' => $this->supports()->count(),
+            // Mobile memakai ini untuk status tombol dukung; tanpa ini tombol selalu "belum didukung".
+            'has_supported'  => $user ? $this->supports()->where('user_id', $user->id)->exists() : false,
             'rating' => $this->rating ? [
                 'rating'     => (int) $this->rating->rating,
                 'comment'    => $this->rating->comment,

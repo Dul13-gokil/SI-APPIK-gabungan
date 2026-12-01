@@ -29,7 +29,7 @@ class WebOperatorController extends Controller
 
         // 1. Antrean Verifikasi Laporan Masuk
         $pendingVerification = Complaint::with(['category', 'user', 'citizen', 'photos', 'aiAssessments'])
-            ->whereIn('status', ['SUBMITTED', 'VERIFICATION'])
+            ->whereIn('status', ['SUBMITTED'])
             ->latest()
             ->get();
 
@@ -71,7 +71,7 @@ class WebOperatorController extends Controller
         $completedCount = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $dispatchedCount = Complaint::where('status', 'DISPATCHED')->count();
         $inProgressCount = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
-        $pendingCount = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION'])->count();
+        $pendingCount = Complaint::whereIn('status', ['SUBMITTED'])->count();
         $rejectedCount = Complaint::where('status', 'REJECTED')->count();
         $completionRate = $total > 0 ? round(($completedCount / $total) * 100, 1) : 0;
 
@@ -282,7 +282,7 @@ class WebOperatorController extends Controller
         $newStatus = 'DISPATCHED';
 
         // Guard: pastikan complaint masih dalam status yang bisa di-dispatch
-        $allowedFromStatuses = ['SUBMITTED', 'VERIFICATION', 'VERIFIED'];
+        $allowedFromStatuses = ['SUBMITTED', 'VERIFIED'];
         if (!in_array($oldStatus, $allowedFromStatuses, true)) {
             $statusLabel = match($oldStatus) {
                 'DISPATCHED'           => 'sudah ditugaskan ke petugas',
@@ -333,33 +333,6 @@ class WebOperatorController extends Controller
 
         return redirect()->route('operator.dashboard', ['tab' => 'archive'])
             ->with('success', "Laporan #{$complaint->public_code} berhasil ditolak dan dipindahkan ke Arsip.");
-    }
-
-    /**
-     * Operator melakukan validasi akhir setelah pengawas lapangan menyelesaikan pekerjaan.
-     */
-    public function validateCompletion(Request $request, int $id): RedirectResponse
-    {
-        $validated = $request->validate([
-            'decision' => 'required|in:COMPLETED,REVISION_REQUIRED',
-            'notes'    => 'nullable|string',
-        ]);
-
-        $complaint = Complaint::findOrFail($id);
-
-        app(WorkflowService::class)->decideCompletion(
-            $complaint,
-            auth()->user(),
-            $validated['decision'],
-            $validated['notes'] ?? null,
-            $request->ip()
-        );
-
-        $msg = $validated['decision'] === 'COMPLETED'
-            ? "Laporan #{$complaint->public_code} berhasil divalidasi dan dinyatakan SELESAI!"
-            : "Laporan #{$complaint->public_code} dikembalikan ke Pengawas Lapangan untuk REVISI.";
-
-        return back()->with('success', $msg);
     }
 
     /**

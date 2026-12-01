@@ -55,7 +55,7 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $worker, $oldStatus, $newStatus, $ip) {
-            $complaint->update(['status' => $newStatus]);
+            $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             $workerName = $worker?->name ?? 'Pengawas Lapangan';
             $workerTeam = $worker?->currentTeam();
@@ -103,7 +103,7 @@ class WorkflowService
      * Pengawas lapangan menyelesaikan pekerjaan dan mengunggah bukti.
      *
      * @param  array<int, UploadedFile>  $photos
-     * @return bool  true bila AI menyatakan pekerjaan langsung selesai.
+     * @return string  status akhir: COMPLETED, REVISION_REQUIRED, atau WAITING_VERIFICATION.
      */
     public function finishWork(
         Complaint $complaint,
@@ -113,7 +113,7 @@ class WorkflowService
         ?float $latitude,
         ?float $longitude,
         ?string $ip = null
-    ): bool {
+    ): string {
         $oldStatus = $complaint->status;
         $newStatus = 'WAITING_VERIFICATION';
 
@@ -126,7 +126,7 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $worker, $photos, $note, $latitude, $longitude, $oldStatus, $newStatus, $ip) {
-            $complaint->update(['status' => $newStatus]);
+            $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             if ($complaint->latestDisposition) {
                 $complaint->latestDisposition->update(['status' => 'WAITING_VERIFICATION']);
@@ -227,7 +227,7 @@ class WorkflowService
         $deadline ??= now()->addDays(3);
 
         DB::transaction(function () use ($complaint, $actor, $departmentId, $teamId, $assignedTo, $instruction, $deadline, $oldStatus, $newStatus, $ip) {
-            $complaint->update(['status' => $newStatus]);
+            $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             $team = $teamId ? Team::with('members.user')->find($teamId) : null;
             $assignee = $assignedTo ?? $team?->leader_id;
@@ -313,7 +313,7 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $actor, $reason, $oldStatus, $newStatus, $ip) {
-            $complaint->update(['status' => $newStatus]);
+            $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             ComplaintStatusHistory::create([
                 'complaint_id' => $complaint->id,
@@ -364,8 +364,7 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $actor, $authority, $target, $reason, $oldStatus, $newStatus, $ip) {
-            $complaint->update([
-                'status'      => $newStatus,
+            $this->applyStatus($complaint, $oldStatus, $newStatus, [
                 'authority'   => $authority,
                 'referred_to' => $target,
                 'referred_at' => now(),
@@ -409,7 +408,7 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $actor, $decision, $notes, $oldStatus, $newStatus, $ip) {
-            $complaint->update(['status' => $newStatus]);
+            $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             $complaint->latestDisposition?->update([
                 'status' => $newStatus === 'COMPLETED' ? 'COMPLETED' : 'REVISION_REQUIRED',
@@ -497,6 +496,25 @@ class WorkflowService
         }
 
         return $photos;
+    }
+
+    /**
+     * Ubah status hanya bila kolom status di database masih sama dengan yang dibaca.
+     * Dua request paralel (klik ganda) tidak boleh menulis transisi yang sama dua kali.
+     */
+    private function applyStatus(Complaint $complaint, string $from, string $to, array $extra = []): void
+    {
+        $affected = Complaint::whereKey($complaint->getKey())
+            ->where('status', $from)
+            ->update(['status' => $to] + $extra);
+
+        if ($affected === 0) {
+            $actual = (string) Complaint::whereKey($complaint->getKey())->value('status');
+
+            throw new InvalidStatusTransitionException(
+                "Status laporan sudah berubah menjadi {$actual}. Muat ulang data sebelum mencoba lagi."
+            );
+        }
     }
 
     private function notifyOwner(Complaint $complaint, string $type, string $title, string $body): void

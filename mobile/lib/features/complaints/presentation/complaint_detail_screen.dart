@@ -368,7 +368,6 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     if (rawStatus == null) return 'Pembaruan Status';
     switch (rawStatus.toUpperCase()) {
       case 'SUBMITTED':
-      case 'VERIFICATION':
         return 'Tahap Verifikasi';
       case 'VERIFIED':
         return 'Laporan Terverifikasi';
@@ -474,7 +473,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
 
           // ─── 8. BATAS WAKTU PENGERJAAN (SLA) (Di Bawah Lokasi Kerusakan) ───
           // Catatan: Pada tahap Verifikasi / Draft / Ditolak / Dibatalkan, penugasan teknis belum diterbitkan sehingga belum ada batas waktu pengerjaan
-          if (!const {'SUBMITTED', 'VERIFICATION', 'VERIFIED', 'DRAFT', 'REJECTED', 'CANCELLED'}.contains(c.status.toUpperCase())) ...[
+          if (!const {'SUBMITTED', 'VERIFIED', 'REJECTED', 'CANCELLED'}.contains(c.status.toUpperCase())) ...[
             _buildDeadlineCard(c),
             const SizedBox(height: 12),
           ],
@@ -1321,7 +1320,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
   /// Batas Waktu Pengerjaan (SLA) - Ditaruh di Bawah Section Lokasi Kerusakan
   Widget _buildDeadlineCard(ComplaintModel c) {
     // Sesuai aturan alur bisnis, laporan berstatus verifikasi belum diterbitkan penugasan resmi / waktu pengerjaan
-    if (c.status == 'SUBMITTED' || c.status == 'VERIFICATION' || c.status == 'VERIFIED' || c.status == 'DRAFT' || c.status == 'REJECTED') {
+    if (c.status == 'SUBMITTED' || c.status == 'VERIFIED' || c.status == 'REJECTED') {
       return const SizedBox.shrink();
     }
 

@@ -30,7 +30,7 @@
         $rDone = $allReports->whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $summary = [
             'total'                => $rTotal,
-            'pending'              => $allReports->whereIn('status', ['SUBMITTED', 'VERIFICATION', 'VERIFIED'])->count(),
+            'pending'              => $allReports->whereIn('status', ['SUBMITTED', 'VERIFIED'])->count(),
             'dispatched'           => $allReports->where('status', 'DISPATCHED')->count(),
             'in_progress'          => $allReports->whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count(),
             'waiting_verification' => $allReports->where('status', 'WAITING_VERIFICATION')->count(),

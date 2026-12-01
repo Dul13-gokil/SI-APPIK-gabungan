@@ -34,9 +34,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/complaints',                           [ComplaintController::class, 'index']);
     Route::get('/complaints/nearby-duplicates',         [ComplaintController::class, 'nearbyDuplicates']);
     Route::post('/complaints',                          [ComplaintController::class, 'store'])->middleware('throttle:complaint-create'); // Mendukung Warga Login & Anonim (Rate Limited)
-    Route::get('/complaints/{id}',                      [ComplaintController::class, 'show']);
-    Route::get('/complaints/{id}/timeline',             [ComplaintController::class, 'timeline']);
-    Route::get('/complaints/{id}/duplicate-candidates', [ComplaintController::class, 'duplicateCandidates']);
+    Route::get('/complaints/{id}',                      [ComplaintController::class, 'show'])->whereNumber('id');
+    Route::get('/complaints/{id}/timeline',             [ComplaintController::class, 'timeline'])->whereNumber('id');
+    Route::get('/complaints/{id}/duplicate-candidates', [ComplaintController::class, 'duplicateCandidates'])->whereNumber('id');
     Route::get('/reverse-geocode',                      [ComplaintController::class, 'reverseGeocode'])->middleware('throttle:reverse-geocode');
 
     // Dashboard Executive & GIS Maps
@@ -68,11 +68,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
 
         // B. Laporan Khusus Warga Login (BOLA/IDOR Protected)
-        Route::post('/complaints/{id}/cancel',       [ComplaintController::class, 'cancel']);
-    Route::post('/complaints/{id}/rating',       [ComplaintController::class, 'storeRating']);
-    Route::delete('/complaints/{id}',            [ComplaintController::class, 'destroy']);
-        Route::post('/complaints/{id}/supports',   [ComplaintController::class, 'toggleSupport']);
-        Route::delete('/complaints/{id}/supports', [ComplaintController::class, 'toggleSupport']);
+        Route::post('/complaints/{id}/cancel',       [ComplaintController::class, 'cancel'])->whereNumber('id');
+    Route::post('/complaints/{id}/rating',       [ComplaintController::class, 'storeRating'])->whereNumber('id');
+    Route::delete('/complaints/{id}',            [ComplaintController::class, 'destroy'])->whereNumber('id');
+        Route::post('/complaints/{id}/supports',   [ComplaintController::class, 'toggleSupport'])->whereNumber('id');
+        Route::delete('/complaints/{id}/supports', [ComplaintController::class, 'toggleSupport'])->whereNumber('id');
         Route::get('/my-complaints',               [ComplaintController::class, 'myComplaints']);
 
         // C. Notifikasi Pengguna (Strictly scoped to auth user_id)
@@ -88,21 +88,23 @@ Route::prefix('v1')->group(function () {
 
         // E. Alur Kerja Lapangan (Khusus Petugas Teknis Lapangan)
         Route::middleware('role:PETUGAS,PENGAWAS,SUPERADMIN,ADMIN')->group(function () {
-            Route::post('/complaints/{id}/start-work',  [WorkflowController::class, 'startWork']);
-            Route::post('/complaints/{id}/finish-work', [WorkflowController::class, 'finishWork']);
-            Route::post('/complaints/{id}/resolution',  [WorkflowController::class, 'submitResolution']);
+            Route::post('/complaints/{id}/start-work',  [WorkflowController::class, 'startWork'])->whereNumber('id');
+            Route::post('/complaints/{id}/finish-work', [WorkflowController::class, 'finishWork'])->whereNumber('id');
+            Route::post('/complaints/{id}/resolution',  [WorkflowController::class, 'submitResolution'])->whereNumber('id');
         });
 
         // F. Alur Kerja Administratif (Khusus Operator Verifikasi & Super Admin)
         Route::middleware('role:OPERATOR,SUPERADMIN,ADMIN')->group(function () {
-            Route::post('/complaints/{id}/verify',              [WorkflowController::class, 'verify']);
-            Route::post('/complaints/{id}/dispositions',        [WorkflowController::class, 'disposition']);
-            Route::post('/complaints/{id}/validate-resolution', [WorkflowController::class, 'validateResolution']);
-            Route::post('/complaints/{id}/merge',               [WorkflowController::class, 'merge']);
+            Route::post('/complaints/{id}/verify',              [WorkflowController::class, 'verify'])->whereNumber('id');
+            Route::post('/complaints/{id}/dispositions',        [WorkflowController::class, 'disposition'])->whereNumber('id');
+            Route::post('/complaints/{id}/merge',               [WorkflowController::class, 'merge'])->whereNumber('id');
         });
 
         // G. Mutasi Status State Machine Terkendali
+        // Petugas/pengawas sengaja tidak diberi akses: mutasi administratif (verifikasi,
+        // disposisi, buka kembali laporan ditolak) hanya lewat portal operator. Tanpa ini
+        // petugas bisa men-disposisi laporannya sendiri dan membangkitkan laporan REJECTED.
         Route::post('/complaints/{id}/status', [WorkflowController::class, 'updateStatus'])
-            ->middleware('role:OPERATOR,PETUGAS,PENGAWAS,SUPERADMIN,ADMIN');
+            ->whereNumber('id')->middleware('role:OPERATOR,SUPERADMIN,ADMIN');
     });
 });

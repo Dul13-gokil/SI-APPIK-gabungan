@@ -35,12 +35,13 @@ stateDiagram-v2
     DISPATCHED --> IN_PROGRESS: petugas mulai kerja
     DISPATCHED --> WAITING_VERIFICATION: petugas kirim bukti
     IN_PROGRESS --> WAITING_VERIFICATION: petugas kirim bukti
-    WAITING_VERIFICATION --> COMPLETED: operator validasi
-    WAITING_VERIFICATION --> REVISION_REQUIRED: operator minta revisi
+    WAITING_VERIFICATION --> COMPLETED: AI validasi (foto bersih)
+    WAITING_VERIFICATION --> REVISION_REQUIRED: AI masih deteksi kerusakan
+    WAITING_VERIFICATION --> WAITING_VERIFICATION: AI mati -> antre operator
     REVISION_REQUIRED --> IN_PROGRESS: petugas kerjakan ulang
     REVISION_REQUIRED --> WAITING_VERIFICATION: petugas kirim ulang bukti
-    COMPLETED --> CLOSED
-    REJECTED --> SUBMITTED: dibuka kembali (tidak ada tombol UI)
+    COMPLETED --> CLOSED: arsip otomatis 14 hari
+    REJECTED --> SUBMITTED: dibuka kembali (operator/admin)
     CLOSED --> [*]
     CANCELLED --> [*]
 ```
@@ -51,7 +52,8 @@ Catatan penting:
 - `DISPATCHED -> WAITING_VERIFICATION` diizinkan, sehingga petugas bisa menyelesaikan tugas tanpa pernah berstatus `IN_PROGRESS`.
 - `CANCELLED` tidak tercantum di AGENTS.md tetapi dipakai kode.
 - Super Admin menolak permanen tanpa lewat state machine: status apa pun selain `REJECTED`/`CANCELLED`/`CLOSED` -> `REJECTED` dengan `rejected_by_superadmin = true`, lalu disembunyikan dari semua query publik oleh global scope (`Complaint.php:64`).
-- Merge duplikat juga menembus state machine: laporan anak langsung `CLOSED` dengan `parent_complaint_id` (`WorkflowController::merge`).
+- Merge duplikat menutup laporan anak ke `CLOSED` dengan `parent_complaint_id`, dan sekarang divalidasi lewat `ComplaintStateMachine::validateMerge()` (laporan yang sudah `CLOSED`/`CANCELLED` tidak bisa digabung lagi).
+- `DRAFT` dan `VERIFICATION` sudah dihapus; `SUBMITTED` hanya muncul saat laporan yang ditolak dibuka kembali oleh `OPERATOR`/`SUPERADMIN`/`ADMIN`.
 
 ---
 
@@ -171,7 +173,7 @@ Murni baca: ringkasan status, peta maksimal 150 titik, semua laporan + arsip, ki
 
 ### 4.7 Publik (landing)
 
-Statistik status + kategori (cache 60 detik), peta Leaflet, daftar laporan tanpa `REJECTED`/`DRAFT`/`CANCELLED`, telepon disensor, pencarian kode tiket, modal detail. Tidak ada formulir pelaporan di web.
+Statistik status + kategori (cache 60 detik), peta Leaflet, daftar laporan tanpa `REJECTED`/`CANCELLED`, telepon disensor, pencarian kode tiket, modal detail. Tidak ada formulir pelaporan di web.
 
 ---
 

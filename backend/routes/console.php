@@ -20,3 +20,9 @@ Schedule::command('db:backup --keep=7')
     ->dailyAt('01:00')
     ->timezone('Asia/Makassar')
     ->withoutOverlapping();
+
+// Arsip laporan: COMPLETED lebih dari 14 hari dipindah ke CLOSED (keputusan rapat).
+Schedule::command('complaints:auto-close --days=14')
+    ->dailyAt('03:00')
+    ->timezone('Asia/Makassar')
+    ->withoutOverlapping();

@@ -50,9 +50,9 @@ class ComplaintController extends Controller
         $userId = $user?->id;
 
         // Laporan publik (Semua Laporan): Tampilkan seluruh laporan aktif dan tuntas se-kabupaten
-        // (Verifikasi, Ditugaskan, Dikerjakan, Validasi Mutu, hingga Selesai). Sembunyikan REJECTED, DRAFT, dan CANCELLED.
+        // (Verifikasi, Ditugaskan, Dikerjakan, Validasi Mutu, hingga Selesai). Sembunyikan REJECTED dan CANCELLED.
         $query = Complaint::with(['category', 'user', 'photos'])
-            ->whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED']);
+            ->whereNotIn('status', ['REJECTED', 'CANCELLED']);
 
         if ($request->filled('status')) {
             if ($request->status === 'ARCHIVED' || $request->status === 'COMPLETED') {
@@ -70,7 +70,8 @@ class ComplaintController extends Controller
             $query->where('region_id', $request->region_id);
         }
 
-        $perPage    = $request->integer('per_page', 15);
+        // Batas atas: klien publik tidak boleh meminta seluruh tabel sekaligus.
+        $perPage    = min(200, max(1, $request->integer('per_page', 15)));
         $complaints = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return ApiResponse::success([
@@ -113,7 +114,7 @@ class ComplaintController extends Controller
             $query->whereIn('status', ['COMPLETED', 'CLOSED']);
         }
 
-        $perPage    = $request->integer('per_page', 20);
+        $perPage    = min(200, max(1, $request->integer('per_page', 20)));
         $complaints = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return ApiResponse::success([
@@ -169,7 +170,7 @@ class ComplaintController extends Controller
 
         // Hitung total seluruh aduan riil di Kabupaten (termasuk verifikasi)
         $totalActual = Complaint::count();
-        $verificationActual = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION'])->count();
+        $verificationActual = Complaint::whereIn('status', ['SUBMITTED'])->count();
         $dispatchedActual = Complaint::where('status', 'DISPATCHED')->count();
         $inProgressActual = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
         $waitingVerificationActual = Complaint::where('status', 'WAITING_VERIFICATION')->count();
@@ -193,28 +194,31 @@ class ComplaintController extends Controller
         $scope = $request->input('scope', 'all');
         $statusFilter = $request->input('status');
 
+        // Chip "Dikerjakan" mencakup tugas revisi (Aturan 3): IN_PROGRESS + REVISION_REQUIRED.
+        $statusGroup = $statusFilter === 'IN_PROGRESS' ? ['IN_PROGRESS', 'REVISION_REQUIRED'] : null;
+
         if ($scope === 'my') {
             // Khusus tugas yang sudah diambil / dikerjakan oleh petugas ini / regunya (tanpa DISPATCHED)
             $query->whereIn('id', $myComplaintIds)
-                  ->whereNotIn('status', ['SUBMITTED', 'VERIFICATION', 'DISPATCHED']);
+                  ->whereNotIn('status', ['SUBMITTED', 'DISPATCHED']);
             if ($statusFilter === 'COMPLETED') {
                 $query->whereIn('status', ['COMPLETED', 'CLOSED']);
             } elseif ($request->filled('status') && $statusFilter !== 'ALL') {
-                $query->where('status', $statusFilter);
+                $query->whereIn('status', $statusGroup ?? [$statusFilter]);
             }
         } else {
             // scope == 'all' (Semua Tugas Lapangan se-Kabupaten)
             if ($statusFilter === 'COMPLETED') {
                 $query->whereIn('status', ['COMPLETED', 'CLOSED']);
             } elseif ($request->filled('status') && $statusFilter !== 'ALL') {
-                $query->where('status', $statusFilter);
+                $query->whereIn('status', $statusGroup ?? [$statusFilter]);
             } else {
                 // Semua tugas lapangan: DISPATCHED, IN_PROGRESS, WAITING_VERIFICATION, REVISION_REQUIRED, COMPLETED
                 $query->whereIn('status', ['DISPATCHED', 'IN_PROGRESS', 'WAITING_VERIFICATION', 'REVISION_REQUIRED', 'COMPLETED', 'CLOSED']);
             }
         }
 
-        $perPage    = $request->integer('per_page', 20);
+        $perPage    = min(200, max(1, $request->integer('per_page', 20)));
         $complaints = $query->orderBy('updated_at', 'desc')->paginate($perPage);
 
         return ApiResponse::success([
@@ -227,6 +231,7 @@ class ComplaintController extends Controller
                 'in_progress_count'          => $inProgressActual,
                 'waiting_verification_count' => $waitingVerificationActual,
                 'completed_count'            => $completedActual,
+                'my_active_tasks_count'      => $myActiveInProgressCount,
                 'dispatch_mode'              => \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID'),
                 'my_team'                    => $currentTeam ? [
                     'id'                => $currentTeam->id,
@@ -292,6 +297,29 @@ class ComplaintController extends Controller
         ]);
 
         $damageType = $validated['damage_type'] ?? 'minor';
+
+        if ($damageType === 'major') {
+            // Aturan 1.3: ruas panjang wajib punya titik akhir + estimasi panjang + rute.
+            $request->validate([
+                'end_latitude'      => 'required|numeric|between:-90,90',
+                'end_longitude'     => 'required|numeric|between:-180,180',
+                'road_length'       => 'required|string|max:100',
+                'route_coordinates' => 'required',
+            ], [
+                'end_latitude.required'      => 'Kerusakan ruas panjang wajib menyertakan titik akhir (lintang).',
+                'end_longitude.required'     => 'Kerusakan ruas panjang wajib menyertakan titik akhir (bujur).',
+                'road_length.required'       => 'Kerusakan ruas panjang wajib menyertakan estimasi panjang ruas.',
+                'route_coordinates.required' => 'Kerusakan ruas panjang wajib menyertakan rute polyline.',
+            ]);
+
+            $route = $request->input('route_coordinates');
+            if (is_string($route)) {
+                $route = json_decode($route, true);
+            }
+            if (!is_array($route) || count($route) < 2) {
+                return ApiResponse::error('Rute ruas panjang minimal terdiri dari 2 titik koordinat.', 422);
+            }
+        }
 
         // Tipe laporan Kerusakan Ruas Panjang / Parah khusus hanya untuk Jalan & Jembatan (Category ID 1)
         if ($damageType === 'major') {
@@ -513,7 +541,6 @@ class ComplaintController extends Controller
                     'complaint_id' => $complaint->id,
                     'storage_key'  => $path,
                     'url'          => null, // Di-resolve dinamis di ComplaintResource
-                    'caption'      => 'Foto Bukti ' . ($index + 1),
                     'type'         => 'evidence_before',
                     'mime'         => $photo->getClientMimeType(),
                     'size'         => $photo->getSize(),
@@ -753,7 +780,7 @@ class ComplaintController extends Controller
         }
 
         $candidates = Complaint::with(['category', 'photos'])
-            ->whereNotIn('status', ['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED', 'DRAFT'])
+            ->whereNotIn('status', ['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED'])
             ->when($categoryId, fn ($q) => $q->where('category_id', (int) $categoryId))
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')

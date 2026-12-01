@@ -68,6 +68,23 @@ class Complaint extends Model
         'technical_estimation',
     ];
 
+    /** Label bentuk kerusakan; dipakai modal petugas/bupati/admin. */
+    public function getDamageTypeLabelAttribute(): string
+    {
+        return $this->damage_type === 'major'
+            ? 'Kerusakan Ruas Panjang / Parah'
+            : 'Kerusakan Titik / Ringan';
+    }
+
+    /** Ringkasan kebutuhan material; dipakai kotak estimasi perbaikan di modal.
+     *  Nama historis `ai_repair_estimate` dipertahankan agar view tidak perlu diubah. */
+    public function getAiRepairEstimateAttribute(): ?string
+    {
+        $est = $this->technical_estimation;
+
+        return is_array($est) ? ($est['formatted_summary'] ?? null) : null;
+    }
+
     protected static function booted(): void
     {
         static::addGlobalScope('excludeAdminRejected', function (\Illuminate\Database\Eloquent\Builder $builder) {

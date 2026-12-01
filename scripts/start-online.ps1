@@ -29,7 +29,7 @@ Write-Host "[2/3] Mengaktifkan Tailscale Funnel ke port 8000..." -ForegroundColo
 tailscale funnel --yes --bg 8000
 
 # 3. Sinkronkan ke app_config.dart untuk mobile Flutter
-$appConfigFile = Join-Path $PSScriptRoot "mobile\lib\core\config\app_config.dart"
+$appConfigFile = Join-Path $repoRoot "mobile\lib\core\config\app_config.dart"
 if (Test-Path $appConfigFile) {
     $content = Get-Content $appConfigFile -Raw
     $content = [regex]::Replace($content, "defaultBaseUrl\s*=\s*'[^']+'", "defaultBaseUrl = '$funnelUrl'")

@@ -8,11 +8,8 @@ class StatusBadge extends StatelessWidget {
 
   Color _getStatusColor() {
     switch (status.toUpperCase()) {
-      case 'DRAFT':
       case 'SUBMITTED':
         return AppColors.statusSubmitted;
-      case 'VERIFICATION':
-        return AppColors.statusVerification;
       case 'VERIFIED':
       case 'DISPATCHED':
         return AppColors.statusDispatched;
@@ -38,10 +35,7 @@ class StatusBadge extends StatelessWidget {
 
   String _getStatusLabel() {
     switch (status.toUpperCase()) {
-      case 'DRAFT':
-        return 'Draf';
       case 'SUBMITTED':
-      case 'VERIFICATION':
         return 'Verifikasi';
       case 'VERIFIED':
         return 'Terverifikasi';

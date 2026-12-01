@@ -1,14 +1,16 @@
-# =====================================================================
-
-# Skrip ini ada di scripts/; akar repo satu tingkat di atasnya.
-$repoRoot = Split-Path -Parent $PSScriptRoot
-# connect-hp.ps1 - Otomatis Deteksi IP Tailscale HP & Hubungkan ADB
-# =====================================================================
 param(
     [string]$deviceIp = "",
     [int]$port = 5555,
     [switch]$run
 )
+
+# Skrip ini ada di scripts/; akar repo satu tingkat di atasnya.
+$repoRoot = Split-Path -Parent $PSScriptRoot
+
+# =====================================================================
+
+# connect-hp.ps1 - Otomatis Deteksi IP Tailscale HP & Hubungkan ADB
+# =====================================================================
 
 $ErrorActionPreference = "Continue"
 
@@ -65,7 +67,7 @@ try {
 
 # 2. Sinkronkan URL Tailscale Funnel Permanen ke file app_config.dart
 $funnelDomain = "https://dul-1378.tail09bd7a.ts.net"
-$appConfigFile = Join-Path $PSScriptRoot "mobile\lib\core\config\app_config.dart"
+$appConfigFile = Join-Path $repoRoot "mobile\lib\core\config\app_config.dart"
 if (Test-Path $appConfigFile) {
     $configContent = Get-Content $appConfigFile -Raw
     if (-not ($configContent -match [regex]::Escape($funnelDomain))) {

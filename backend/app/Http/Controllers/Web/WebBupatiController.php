@@ -16,7 +16,7 @@ class WebBupatiController extends Controller
         $completed = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $inProgress = Complaint::where('status', 'IN_PROGRESS')->count();
         $dispatched = Complaint::where('status', 'DISPATCHED')->count();
-        $pending = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION', 'VERIFIED'])->count();
+        $pending = Complaint::whereIn('status', ['SUBMITTED', 'VERIFIED'])->count();
         $rejected = Complaint::where('status', 'REJECTED')->count();
         $waitingVerification = Complaint::where('status', 'WAITING_VERIFICATION')->count();
 

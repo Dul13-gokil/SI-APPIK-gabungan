@@ -68,8 +68,8 @@ class DashboardController extends Controller
                 ]);
             }
         } else {
-            // Publik: Hanya hitung laporan yang valid (non-REJECTED & non-DRAFT)
-            $query->whereNotIn('status', ['REJECTED', 'DRAFT']);
+            // Publik: Hanya hitung laporan yang valid (non-REJECTED)
+            $query->whereNotIn('status', ['REJECTED']);
         }
 
         $total = (clone $query)->count();
@@ -88,8 +88,8 @@ class DashboardController extends Controller
             'status_breakdown' => $byStatus,
             'priority_breakdown' => $byPriority,
             'critical_count' => $byPriority['CRITICAL'] ?? 0,
-            'verification_count' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFICATION'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
-            'pending_verification' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFICATION'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
+            'verification_count' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
+            'pending_verification' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
             'dispatched_count' => $byStatus['DISPATCHED'] ?? 0,
             'in_progress_count' => ($byStatus['IN_PROGRESS'] ?? 0) + ($byStatus['REVISION_REQUIRED'] ?? 0),
             'waiting_verification_count' => $byStatus['WAITING_VERIFICATION'] ?? 0,

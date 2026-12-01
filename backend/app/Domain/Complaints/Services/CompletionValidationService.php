@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\Storage;
  *     dan sudah ber-watermark waktu + koordinat.
  *  2. AI tidak lagi mendeteksi kerusakan pada foto tersebut.
  *
- * Lolos -> COMPLETED otomatis. Gagal -> REVISION_REQUIRED otomatis dan petugas diberi
- * tahu. Tidak ada lagi status yang menunggu validasi manual operator.
+ * Lolos -> COMPLETED otomatis. Kerusakan masih terdeteksi -> REVISION_REQUIRED.
+ * AI tidak bisa dijalankan -> WAITING_VERIFICATION (antrean operator), supaya petugas
+ * tidak terjebak mengunggah ulang hanya karena layanan AI mati.
  */
 class CompletionValidationService
 {
@@ -38,7 +39,8 @@ class CompletionValidationService
     /**
      * @return bool true bila laporan otomatis dinyatakan selesai oleh AI.
      */
-    public function validate(Complaint $complaint, ?int $actorId = null): bool
+    /** @return string COMPLETED | REVISION_REQUIRED | WAITING_VERIFICATION */
+    public function validate(Complaint $complaint, ?int $actorId = null): string
     {
         $paths = $complaint->photos()
             ->where('type', 'resolution_after')
@@ -51,23 +53,23 @@ class CompletionValidationService
         if (empty($paths)) {
             $this->markRevision($complaint, $actorId, 'foto bukti pengerjaan tidak ditemukan. Unggah ulang foto dari lokasi.');
 
-            return false;
+            return 'REVISION_REQUIRED';
         }
 
         try {
             $result = $this->aiService->classifyMultipleImages($paths);
         } catch (\Throwable $e) {
             Log::warning('Validasi AI hasil kerja gagal: ' . $e->getMessage());
-            $this->markRevision($complaint, $actorId, 'pemeriksaan AI gagal dijalankan. Unggah ulang bukti pengerjaan.');
+            $this->markAiUnavailable($complaint, $actorId, 'layanan AI gagal dijalankan.');
 
-            return false;
+            return 'WAITING_VERIFICATION';
         }
 
         $aiFallback = is_array($result) && (($result['category_label'] ?? '') === 'Foto Belum Terverifikasi');
         if (! is_array($result) || $aiFallback || ! isset($result['category_id'])) {
-            $this->markRevision($complaint, $actorId, 'foto hasil kerja belum dapat dinilai AI. Unggah ulang bukti pengerjaan.');
+            $this->markAiUnavailable($complaint, $actorId, 'foto hasil kerja belum dapat dinilai AI.');
 
-            return false;
+            return 'WAITING_VERIFICATION';
         }
 
         // Skor sederhana dan dapat dipertanggungjawabkan: kerusakan hilang = 1, masih ada = 0.
@@ -90,7 +92,7 @@ class CompletionValidationService
                 'AI masih mendeteksi kerusakan pada foto hasil kerja. Perbaiki lalu ambil ulang foto di lokasi.'
             );
 
-            return false;
+            return 'REVISION_REQUIRED';
         }
 
         $complaint->update([
@@ -139,7 +141,25 @@ class CompletionValidationService
             ],
         ]);
 
-        return true;
+        return 'COMPLETED';
+    }
+
+    /**
+     * AI tidak bisa memeriksa bukti (layanan mati / keluaran tidak terbaca).
+     * Status TIDAK diubah: laporan tetap WAITING_VERIFICATION dan menunggu operator.
+     * Hanya jejak audit yang ditulis karena tidak ada transisi status.
+     */
+    private function markAiUnavailable(Complaint $complaint, ?int $actorId, string $reason): void
+    {
+        AuditLog::create([
+            'actor_id'    => $actorId,
+            'action'      => 'COMPLETION_AI_UNAVAILABLE',
+            'entity_type' => Complaint::class,
+            'entity_id'   => $complaint->id,
+            'before_json' => ['status' => 'WAITING_VERIFICATION'],
+            'after_json'  => ['status' => 'WAITING_VERIFICATION', 'reason' => $reason],
+            'ip'          => request()->ip(),
+        ]);
     }
 
     /**

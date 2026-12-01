@@ -806,9 +806,9 @@
         let filtered = reportsData.filter(r => r.status !== 'REJECTED');
 
         if (currentStatusFilter === 'PROCESSING') {
-            filtered = filtered.filter(r => ['SUBMITTED', 'VERIFICATION', 'DISPATCHED', 'IN_PROGRESS', 'WAITING_VERIFICATION', 'REVISION_REQUIRED'].includes(r.status));
+            filtered = filtered.filter(r => ['SUBMITTED', 'DISPATCHED', 'IN_PROGRESS', 'WAITING_VERIFICATION', 'REVISION_REQUIRED'].includes(r.status));
         } else if (currentStatusFilter === 'SUBMITTED') {
-            filtered = filtered.filter(r => ['SUBMITTED', 'VERIFICATION'].includes(r.status));
+            filtered = filtered.filter(r => ['SUBMITTED'].includes(r.status));
         } else if (currentStatusFilter === 'DISPATCHED') {
             filtered = filtered.filter(r => r.status === 'DISPATCHED');
         } else if (currentStatusFilter === 'IN_HANDLING') {
@@ -1188,7 +1188,6 @@
                 case 'SUBMITTED':
                 case 'PENDING':
                 case 'VERIFIED':
-                case 'VERIFICATION':
                     return '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-[#EF4444] border border-red-200 shrink-0">Verifikasi</span>';
                 case 'DISPATCHED':
                     return '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] shrink-0">Ditugaskan</span>';

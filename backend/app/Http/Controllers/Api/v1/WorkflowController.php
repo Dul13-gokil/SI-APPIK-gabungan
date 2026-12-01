@@ -161,7 +161,7 @@ class WorkflowController extends Controller
 
         $complaint = Complaint::findOrFail($id);
 
-        $autoCompleted = app(WorkflowService::class)->finishWork(
+        $result = app(WorkflowService::class)->finishWork(
             $complaint,
             $request->user(),
             $validated['note'],
@@ -173,33 +173,12 @@ class WorkflowController extends Controller
 
         return ApiResponse::success(
             new ComplaintResource($complaint->fresh()),
-            $autoCompleted
-                ? 'Bukti diterima dan pekerjaan dinyatakan selesai otomatis oleh AI.'
-                : 'Bukti diterima, tetapi AI masih mendeteksi kerusakan. Perbaikan dikembalikan untuk diulang.'
+            match ($result) {
+                'COMPLETED'            => 'Bukti diterima dan pekerjaan dinyatakan selesai otomatis oleh AI.',
+                'WAITING_VERIFICATION' => 'Bukti diterima. AI tidak dapat memeriksa foto, laporan masuk antrean validasi operator.',
+                default                => 'Bukti diterima, tetapi AI masih mendeteksi kerusakan. Perbaikan dikembalikan untuk diulang.',
+            }
         );
-    }
-
-    /**
-     * Operator melakukan validasi akhir atas hasil kerja pengawas lapangan.
-     */
-    public function validateResolution(Request $request, int $id): JsonResponse
-    {
-        $validated = $request->validate([
-            'decision' => 'required|in:COMPLETED,REVISION_REQUIRED',
-            'notes'    => 'nullable|string',
-        ]);
-
-        $complaint = Complaint::findOrFail($id);
-
-        app(WorkflowService::class)->decideCompletion(
-            $complaint,
-            $request->user(),
-            $validated['decision'],
-            $validated['notes'] ?? null,
-            $request->ip()
-        );
-
-        return ApiResponse::success(new ComplaintResource($complaint->fresh()), 'Validasi akhir berhasil disimpan');
     }
 
     /**
@@ -259,13 +238,17 @@ class WorkflowController extends Controller
     public function merge(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
-            'parent_complaint_id' => 'required|exists:complaints,id|different:id',
+            // 'different:id' tidak melihat route param, jadi id diri sendiri harus dibandingkan eksplisit.
+            'parent_complaint_id' => ['required', 'integer', 'exists:complaints,id', 'not_in:' . $id],
             'note'                => 'nullable|string',
         ]);
 
         $complaint = Complaint::findOrFail($id);
         $parent    = Complaint::findOrFail($validated['parent_complaint_id']);
         $fromStatus = $complaint->status;
+
+        // Penggabungan menutup laporan, jadi tetap lewat state machine (Aturan 2.2).
+        ComplaintStateMachine::validateMerge($fromStatus);
 
         DB::transaction(function () use ($complaint, $parent, $validated, $request, $fromStatus) {
             $complaint->update([

@@ -319,9 +319,7 @@ class PerformanceMetricsService
     public static function statusLabelId(?string $status): string
     {
         return match (strtoupper((string) $status)) {
-            'DRAFT'                => 'Draf',
             'SUBMITTED'            => 'Menunggu Verifikasi',
-            'VERIFICATION'         => 'Dalam Verifikasi',
             'VERIFIED'             => 'Terverifikasi',
             'DISPATCHED'           => 'Ditugaskan',
             'IN_PROGRESS'          => 'Sedang Dikerjakan',

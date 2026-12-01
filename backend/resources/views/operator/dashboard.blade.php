@@ -2143,7 +2143,7 @@
         } else if (item.status === 'DISPATCHED') {
             statusLabel = 'DITUGASKAN';
             statusClass = 'bg-blue-50 text-[#2563EB] border-blue-200';
-        } else if (item.status === 'SUBMITTED' || item.status === 'VERIFICATION') {
+        } else if (item.status === 'SUBMITTED') {
             statusLabel = 'VERIFIKASI';
             statusClass = 'bg-red-50 text-red-700 border-red-200';
         } else if (item.status === 'REVISION_REQUIRED') {

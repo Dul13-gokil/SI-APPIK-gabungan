@@ -25,7 +25,7 @@ class WebSuperAdminController extends Controller
         $completedComplaints = $inScope()->whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $dispatchedComplaints = $inScope()->where('status', 'DISPATCHED')->count();
         $inProgressComplaints = $inScope()->whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
-        $pendingComplaints = $inScope()->whereIn('status', ['SUBMITTED', 'VERIFICATION'])->count();
+        $pendingComplaints = $inScope()->whereIn('status', ['SUBMITTED'])->count();
         $rejectedComplaints = $inScope()->where('status', 'REJECTED')->count();
         $waitingComplaints = $inScope()->where('status', 'WAITING_VERIFICATION')->count();
         $completionRate = $totalComplaints > 0 ? round(($completedComplaints / $totalComplaints) * 100, 1) : 0;
@@ -444,11 +444,16 @@ class WebSuperAdminController extends Controller
     {
         $user = User::findOrFail($id);
 
+        // Hanya Super Admin yang boleh mengelola akun Super Admin lain.
+        if (strtoupper((string) $user->role) === 'SUPERADMIN' && strtoupper((string) auth()->user()?->role) !== 'SUPERADMIN') {
+            return back()->with('error', 'Hanya Super Admin yang dapat mengelola akun Super Admin lain.');
+        }
+
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email,' . $user->id,
             'phone'    => 'nullable|string|max:20|unique:users,phone,' . $user->id,
-            'role'     => 'nullable|string',
+            'role'     => 'nullable|in:ADMIN,SUPERADMIN,KEPALA_DAERAH,BUPATI,OPERATOR,PETUGAS,PENGAWAS,DINAS,MONITORING,WARGA',
             'password' => ['nullable', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/[0-9]/'],
         ], [
             'phone.unique'   => 'Nomor handphone ini sudah terdaftar pada akun pengguna lain.',
@@ -692,6 +697,12 @@ class WebSuperAdminController extends Controller
     public function resetUserPassword(Request $request, int $id): RedirectResponse
     {
         $user = User::findOrFail($id);
+
+        // Hanya Super Admin yang boleh mereset sandi akun Super Admin lain.
+        if (strtoupper((string) $user->role) === 'SUPERADMIN' && strtoupper((string) auth()->user()?->role) !== 'SUPERADMIN') {
+            return back()->with('error', 'Hanya Super Admin yang dapat mereset sandi akun Super Admin lain.');
+        }
+
         $newPass = Str::password(10, symbols: false);
 
         $user->password = Hash::make($newPass);
@@ -709,7 +720,7 @@ class WebSuperAdminController extends Controller
         $mailSent = false;
         try {
             $changes = [
-                'Kata Sandi' => 'Direset ke sandi default ("password") melalui Quick Action oleh Super Administrator. Pengguna diwajibkan mengganti kata sandi saat masuk kembali.',
+                'Kata Sandi' => 'Direset ke sandi sementara oleh Super Administrator melalui Quick Action. Pengguna diwajibkan mengganti kata sandi saat masuk kembali.',
             ];
             $mailSent = app(\App\Services\SecurityMailService::class)->sendProfileUpdatedByAdminAlert(
                 $user, 

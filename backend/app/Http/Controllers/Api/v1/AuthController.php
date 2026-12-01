@@ -22,8 +22,11 @@ class AuthController extends Controller
         if ($bearer = $request->bearerToken()) {
             if (class_exists(\Laravel\Sanctum\PersonalAccessToken::class)) {
                 $pat = \Laravel\Sanctum\PersonalAccessToken::findToken($bearer);
-                if ($pat && $pat->tokenable instanceof User) {
-                    return $pat->tokenable;
+                // findToken() tidak memeriksa kedaluwarsa maupun status akun (beda dengan
+                // guard Sanctum), jadi pemeriksaan itu wajib diulang di sini.
+                $notExpired = !$pat || $pat->expires_at === null || $pat->expires_at->isFuture();
+                if ($pat && $notExpired && $pat->tokenable instanceof User) {
+                    return $pat->tokenable->is_active === false ? null : $pat->tokenable;
                 }
             }
         }

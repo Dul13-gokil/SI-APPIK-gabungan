@@ -126,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final List items = myRes.data['data']['items'];
         final myItems = items.map((e) => ComplaintModel.fromJson(e)).toList();
         final total = myItems.length;
-        final verification = myItems.where((c) => ['SUBMITTED', 'VERIFICATION', 'VERIFIED'].contains(c.status)).length;
+        final verification = myItems.where((c) => ['SUBMITTED', 'VERIFIED'].contains(c.status)).length;
         final dispatched = myItems.where((c) => c.status == 'DISPATCHED').length;
         final inProg = myItems.where((c) => ['IN_PROGRESS', 'REVISION_REQUIRED'].contains(c.status)).length;
         final waitingVerif = myItems.where((c) => c.status == 'WAITING_VERIFICATION').length;
@@ -210,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedStatusFilter != 'ALL') {
         if (_selectedStatusFilter == 'PROCESSING') {
           // Sedang diproses mencakup seluruh tahapan aktif: verifikasi, penugasan dinas, pengerjaan lapangan, dan pengecekan akhir
-          final isProcessing = ['SUBMITTED', 'VERIFICATION', 'VERIFIED', 'DISPATCHED', 'IN_PROGRESS', 'REVISION_REQUIRED', 'WAITING_VERIFICATION'].contains(c.status);
+          final isProcessing = ['SUBMITTED', 'VERIFIED', 'DISPATCHED', 'IN_PROGRESS', 'REVISION_REQUIRED', 'WAITING_VERIFICATION'].contains(c.status);
           if (!isProcessing) return false;
         } else if (_selectedStatusFilter == 'COMPLETED') {
           if (!['COMPLETED', 'CLOSED'].contains(c.status)) {

@@ -37,13 +37,14 @@ Dokumen ini merupakan panduan aturan wajib (*Golden Rules*) yang diturunkan dari
 
 ### 🔄 ATURAN 3: Alur Bisnis Inti & Siklus State Machine (Workflow Integrity)
 1. **Transisi Status Baku:**
-   `DRAFT` ➔ `SUBMITTED` ➔ (`REJECTED` atau `VERIFIED`) ➔ `DISPATCHED` ➔ `IN_PROGRESS` ➔ `WAITING_VERIFICATION` ➔ (`REVISION_REQUIRED` ➔ perbaikan ➔ `WAITING_VERIFICATION`) ➔ `COMPLETED` ➔ `CLOSED`.
+   `SUBMITTED` ➔ (`REJECTED` atau `VERIFIED`) ➔ `DISPATCHED` ➔ `IN_PROGRESS` ➔ `WAITING_VERIFICATION` ➔ (`REVISION_REQUIRED` ➔ perbaikan ➔ `WAITING_VERIFICATION`) ➔ `COMPLETED` ➔ `CLOSED` (arsip otomatis 14 hari).
+   `DRAFT` dan `VERIFICATION` sudah dihapus dari sistem. Membuka kembali laporan `REJECTED` hanya boleh oleh `OPERATOR`, `SUPERADMIN`, dan `ADMIN`.
 2. **Isolasi Hak Regu Lapangan (Team Authorization Shield):**
    - **CRITICAL:** Regu lapangan HANYA boleh mengambil tindakan, membuka modul kamera pengerjaan, dan mengunggah foto bukti penyelesaian pada tugas yang secara resmi ditugaskan kepada regunya (`team_id` / `assigned_to`).
    - Petugas dari regu lain DILARANG KERAS membuka modul pengerjaan atau mengunggah bukti pengerjaan tugas regu lain.
    - Proteksi wajib aktif ganda: **Backend** (HTTP 403 Forbidden pada `finishWork`/`startWork`) dan **Mobile UI** (tombol terkunci + banner penjelas).
 3. **Batas Beban Kerja (Quota Limit):** Maksimal 3 tugas aktif per regu secara bersamaan. Tugas ke-4 diblokir sampai minimal 1 tugas tuntas dilaporkan.
-4. **Validasi Mutu:** Pekerjaan fisik lapangan tidak pernah langsung tuntas (`COMPLETED`), melainkan masuk ke tahap `WAITING_VERIFICATION` untuk diuji kesesuaiannya oleh Operator PUPR.
+4. **Validasi Mutu:** Setelah bukti diunggah, laporan masuk `WAITING_VERIFICATION` lalu AI memutuskan `COMPLETED` (kerusakan tidak lagi terdeteksi) atau `REVISION_REQUIRED`. Bila layanan AI tidak bisa dijalankan, laporan TETAP di `WAITING_VERIFICATION` dan menunggu validasi Operator PUPR — jangan dipaksa revisi.
 
 *(Rujukan lengkap: [03-business-workflow-and-state-machine.md](file:///d:/Laragon/laragon/www/aduan/.agents/rules/03-business-workflow-and-state-machine.md))*
 

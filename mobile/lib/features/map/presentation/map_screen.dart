@@ -68,7 +68,6 @@ class _MapScreenState extends State<MapScreen> {
       case 'SUBMITTED':
       case 'PENDING':
       case 'VERIFIED':
-      case 'VERIFICATION':
         return const Color(0xFFEF4444); // Verifikasi (Merah)
       case 'DISPATCHED':
         return AppColors.statusDispatched; // Ditugaskan (Biru Terang V2)
@@ -92,7 +91,6 @@ class _MapScreenState extends State<MapScreen> {
       case 'SUBMITTED':
       case 'PENDING':
       case 'VERIFIED':
-      case 'VERIFICATION':
         return const Icon(LucideIcons.alertCircle, color: Colors.white, size: 13);
       case 'DISPATCHED':
         return const Icon(LucideIcons.send, color: Colors.white, size: 12);
@@ -116,7 +114,6 @@ class _MapScreenState extends State<MapScreen> {
       case 'SUBMITTED':
       case 'PENDING':
       case 'VERIFIED':
-      case 'VERIFICATION':
         return 'Verifikasi';
       case 'DISPATCHED':
         return 'Ditugaskan';
@@ -145,7 +142,7 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   int get _verifCount {
-    return _markersData.where((m) => ['SUBMITTED', 'PENDING', 'VERIFIED', 'VERIFICATION'].contains(m['status'])).length;
+    return _markersData.where((m) => ['SUBMITTED', 'PENDING', 'VERIFIED'].contains(m['status'])).length;
   }
 
   int get _dispatchedCount {
@@ -158,7 +155,7 @@ class _MapScreenState extends State<MapScreen> {
       return _markersData.where((m) => officerProcessing.contains(m['status'])).length;
     }
     const allProcessing = [
-      'SUBMITTED', 'PENDING', 'VERIFIED', 'VERIFICATION',
+      'SUBMITTED', 'PENDING', 'VERIFIED',
       'DISPATCHED',
       'IN_PROGRESS', 'REVISION_REQUIRED',
       'WAITING_VERIFICATION'
@@ -201,15 +198,15 @@ class _MapScreenState extends State<MapScreen> {
     if (_selectedFilter == 'ALL') return baseList;
     if (_selectedFilter == 'PROCESSING') {
       const processingStatuses = [
-        'SUBMITTED', 'PENDING', 'VERIFIED', 'VERIFICATION',
+        'SUBMITTED', 'PENDING', 'VERIFIED',
         'DISPATCHED',
         'IN_PROGRESS', 'REVISION_REQUIRED',
         'WAITING_VERIFICATION'
       ];
       return baseList.where((m) => processingStatuses.contains(m['status'])).toList();
     }
-    if (_selectedFilter == 'VERIFICATION' || _selectedFilter == 'SUBMITTED') {
-      const verifStatuses = ['SUBMITTED', 'PENDING', 'VERIFIED', 'VERIFICATION'];
+    if (_selectedFilter == 'SUBMITTED') {
+      const verifStatuses = ['SUBMITTED', 'PENDING', 'VERIFIED'];
       return baseList.where((m) => verifStatuses.contains(m['status'])).toList();
     }
     if (_selectedFilter == 'DISPATCHED') {
@@ -438,7 +435,7 @@ class _MapScreenState extends State<MapScreen> {
                     : [
                         _buildMapFilterChip('Semua ($_allEligibleCount)', 'ALL', AppColors.primary, LucideIcons.layers),
                         _buildMapFilterChip('Diproses ($_diprosesCount)', 'PROCESSING', const Color(0xFFF59E0B), LucideIcons.clock),
-                        _buildMapFilterChip('Verifikasi ($_verifCount)', 'VERIFICATION', const Color(0xFFEF4444), LucideIcons.alertCircle),
+                        _buildMapFilterChip('Verifikasi ($_verifCount)', 'SUBMITTED', const Color(0xFFEF4444), LucideIcons.alertCircle),
                         _buildMapFilterChip('Ditugaskan ($_dispatchedCount)', 'DISPATCHED', AppColors.statusDispatched, LucideIcons.send),
                         _buildMapFilterChip('Dikerjakan ($_inProgressCount)', 'IN_PROGRESS', const Color(0xFFD97706), LucideIcons.wrench),
                         _buildMapFilterChip('Validasi ($_waitingVerifCount)', 'WAITING_VERIFICATION', const Color(0xFFF59E0B), LucideIcons.clipboardCheck),

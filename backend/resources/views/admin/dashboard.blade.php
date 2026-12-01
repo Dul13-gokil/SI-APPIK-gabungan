@@ -533,7 +533,7 @@
                             } elseif ($status === 'DISPATCHED') {
                                 $statusLabel = 'DITUGASKAN';
                                 $statusBadgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                            } elseif (in_array($status, ['SUBMITTED', 'VERIFICATION'])) {
+                            } elseif ($status === 'SUBMITTED') {
                                 $statusLabel = 'VERIFIKASI';
                                 $statusBadgeClass = 'bg-red-50 text-red-700 border-red-200';
                             } elseif ($status === 'REVISION_REQUIRED') {
@@ -611,7 +611,7 @@
                             </td>
                             <td onclick="event.stopPropagation();" class="block md:table-cell p-0 md:py-2.5 md:px-3 text-right md:text-center whitespace-nowrap shrink-0 md:w-auto cursor-default">
                                 <div class="flex items-center justify-end md:justify-center gap-1.5">
-                                    @if(!in_array($c->status, ['REJECTED', 'CANCELLED', 'CLOSED']))
+                                    @if(!in_array($c->status, ['REJECTED', 'CANCELLED', 'CLOSED', 'COMPLETED']))
                                     <button type="button" 
                                         onclick="openRejectComplaintAdminModal('{{ route('admin.complaints.reject', $c->id) }}', '{{ $c->public_code }}', '{{ addslashes($c->title) }}')"
                                         title="Tolak Laporan"
@@ -692,7 +692,7 @@
                                         <span>Lihat Rincian Lengkap & Foto</span>
                                         <i data-lucide="arrow-right" class="w-3 h-3"></i>
                                     </button>
-                                    @if(!in_array($c->status, ['REJECTED', 'CANCELLED', 'CLOSED']))
+                                    @if(!in_array($c->status, ['REJECTED', 'CANCELLED', 'CLOSED', 'COMPLETED']))
                                     <button type="button"
                                         onclick="event.stopPropagation(); openRejectComplaintAdminModal('{{ route('admin.complaints.reject', $c->id) }}', '{{ $c->public_code }}', '{{ addslashes($c->title) }}')"
                                         title="Tolak Laporan"
@@ -2521,7 +2521,7 @@
                 } else if (statusVal === 'DISPATCHED') {
                     matchStatus = (status === 'DISPATCHED');
                 } else if (statusVal === 'SUBMITTED') {
-                    matchStatus = (status === 'SUBMITTED' || status === 'VERIFICATION');
+                    matchStatus = (status === 'SUBMITTED');
                 } else {
                     matchStatus = (status === statusVal);
                 }
@@ -3489,7 +3489,7 @@
         } else if (item.status === 'DISPATCHED') {
             statusLabel = 'DITUGASKAN';
             statusClass = 'bg-blue-50 text-[#2563EB] border-blue-200';
-        } else if (item.status === 'SUBMITTED' || item.status === 'VERIFICATION') {
+        } else if (item.status === 'SUBMITTED') {
             statusLabel = 'VERIFIKASI';
             statusClass = 'bg-red-50 text-red-700 border-red-200';
         } else if (item.status === 'REVISION_REQUIRED') {

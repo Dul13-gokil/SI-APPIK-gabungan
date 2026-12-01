@@ -11,6 +11,9 @@ use App\Models\Complaint;
 use App\Models\Region;
 use Illuminate\Support\Facades\Route;
 
+// {id} non-numerik harus 404, bukan TypeError 500 di controller bertipe int.
+Route::pattern('id', '[0-9]+');
+
 /*
 |--------------------------------------------------------------------------
 | Web Routes - Sistem Informasi Pengaduan Infrastruktur Kabupaten
@@ -23,14 +26,14 @@ Route::get('/', function () {
         ->groupBy('status')
         ->pluck('total', 'status');
 
-    // Publik: Hanya hitung laporan valid (non-REJECTED & non-DRAFT) agar 100% sama dengan Peta GIS & API Summary
+    // Publik: Hanya hitung laporan valid (non-REJECTED) agar 100% sama dengan Peta GIS & API Summary
     $publicTotal = (int) $allStatusCounts
-        ->reject(fn ($cnt, $st) => in_array($st, ['REJECTED', 'DRAFT'], true))
+        ->reject(fn ($cnt, $st) => $st === 'REJECTED')
         ->sum();
 
     $stats = [
         'total'              => $publicTotal,
-        'submitted'          => (int) (($allStatusCounts['SUBMITTED'] ?? 0) + ($allStatusCounts['VERIFICATION'] ?? 0) + ($allStatusCounts['VERIFIED'] ?? 0)),
+        'submitted'          => (int) (($allStatusCounts['SUBMITTED'] ?? 0) + ($allStatusCounts['VERIFIED'] ?? 0)),
         'dispatched'         => (int) ($allStatusCounts['DISPATCHED'] ?? 0),
         'in_progress'        => (int) (($allStatusCounts['IN_PROGRESS'] ?? 0) + ($allStatusCounts['REVISION_REQUIRED'] ?? 0)),
         'waiting_validation' => (int) ($allStatusCounts['WAITING_VERIFICATION'] ?? 0),
@@ -46,7 +49,7 @@ Route::get('/', function () {
         ->values()
         ->all();
 
-    $catCounts = Complaint::whereNotIn('status', ['REJECTED', 'DRAFT'])
+    $catCounts = Complaint::whereNotIn('status', ['REJECTED'])
         ->selectRaw('category_id, count(*) as total')
         ->groupBy('category_id')
         ->pluck('total', 'category_id');
@@ -74,11 +77,6 @@ Route::get('/download-apk', [WebAuthController::class, 'downloadApk'])->name('do
 // 3. Panel Super Admin
 Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEPALA_DAERAH,DINAS'])->group(function () {
     Route::get('/', [WebSuperAdminController::class, 'index'])->name('admin.dashboard');
-    Route::post('/users', [WebSuperAdminController::class, 'storeUser'])->name('admin.users.store');
-    Route::match(['post', 'put'], '/users/{id}', [WebSuperAdminController::class, 'updateUser'])->name('admin.users.update');
-    Route::post('/users/{id}/reset', [WebSuperAdminController::class, 'resetUserPassword'])->name('admin.users.reset');
-    Route::post('/users/{id}/deactivate', [WebSuperAdminController::class, 'deactivateUser'])->name('admin.users.deactivate');
-    Route::post('/users/{id}/reactivate', [WebSuperAdminController::class, 'reactivateUser'])->name('admin.users.reactivate');
     Route::post('/complaints/{id}/reject', [WebSuperAdminController::class, 'rejectComplaint'])->name('admin.complaints.reject');
 
     // Pengaturan Dispatch Mode & Manajemen Regu Tim Lapangan
@@ -99,6 +97,13 @@ Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEP
 
     // Log aktivitas & pengaturan sistem: hanya Super Admin (Kepala Daerah tidak).
     Route::middleware('role:SUPERADMIN,ADMIN')->group(function () {
+        // Manajemen akun hanya Super Admin/Admin: Kepala Daerah & Dinas tidak boleh
+        // mereset sandi atau menonaktifkan akun pimpinan (takeover).
+        Route::post('/users', [WebSuperAdminController::class, 'storeUser'])->name('admin.users.store');
+        Route::match(['post', 'put'], '/users/{id}', [WebSuperAdminController::class, 'updateUser'])->name('admin.users.update');
+        Route::post('/users/{id}/reset', [WebSuperAdminController::class, 'resetUserPassword'])->name('admin.users.reset');
+        Route::post('/users/{id}/deactivate', [WebSuperAdminController::class, 'deactivateUser'])->name('admin.users.deactivate');
+        Route::post('/users/{id}/reactivate', [WebSuperAdminController::class, 'reactivateUser'])->name('admin.users.reactivate');
         Route::get('/activity', [WebSuperAdminController::class, 'activityLog'])->name('admin.activity');
         Route::get('/settings', [WebSuperAdminController::class, 'settings'])->name('admin.settings');
         Route::post('/settings', [WebSuperAdminController::class, 'updateSettings'])->name('admin.settings.update');
@@ -110,7 +115,6 @@ Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADM
     Route::get('/', [WebOperatorController::class, 'index'])->name('operator.dashboard');
     Route::post('/complaints/{id}/verify-dispatch', [WebOperatorController::class, 'verifyAndDispatch'])->name('operator.complaints.dispatch');
     Route::post('/complaints/{id}/reject', [WebOperatorController::class, 'reject'])->name('operator.complaints.reject');
-    Route::post('/complaints/{id}/validate', [WebOperatorController::class, 'validateCompletion'])->name('operator.complaints.validate');
     Route::post('/complaints/{id}/assign-team', [WebOperatorController::class, 'assignOrChangeTeam'])->name('operator.complaints.assign-team');
 
     // Regu & anggota: identitas personil diisi di sini (tanpa menu Kelola Akun).
@@ -185,10 +189,10 @@ Route::get('/storage/{path}', function (string $path) {
 })->where('path', '.*');
 
 // Ekspor Rekapitulasi CSV (Excel) & Cetak Berita Acara Penyelesaian (BAP)
-Route::middleware(['auth', 'role:SUPERADMIN,ADMIN,OPERATOR,DINAS,BUPATI,KEPALA_DAERAH'])->group(function () {
+Route::middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,OPERATOR,DINAS,BUPATI,KEPALA_DAERAH'])->group(function () {
     Route::get('/reports/export-csv', [\App\Http\Controllers\Web\WebReportController::class, 'exportCsv'])->name('reports.export-csv');
 });
-Route::middleware(['auth', 'role:SUPERADMIN,ADMIN,OPERATOR,DINAS,BUPATI,KEPALA_DAERAH,PETUGAS'])->group(function () {
+Route::middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,OPERATOR,DINAS,BUPATI,KEPALA_DAERAH,PETUGAS'])->group(function () {
     Route::get('/complaints/{id}/bap', [\App\Http\Controllers\Web\WebReportController::class, 'printBap'])->name('complaints.bap');
     // Cetak laporan kinerja tetap ada karena dipakai panel monitoring Admin/Operator/Kepala Daerah.
     Route::get('/petugas/performance/print', [\App\Http\Controllers\Web\WebReportController::class, 'printPetugasPerformance'])->name('petugas.performance.print');

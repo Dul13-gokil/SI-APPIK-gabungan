@@ -273,7 +273,7 @@ class WebPetugasController extends Controller
 
         $complaint = Complaint::findOrFail($id);
 
-        $autoCompleted = app(WorkflowService::class)->finishWork(
+        $result = app(WorkflowService::class)->finishWork(
             $complaint,
             auth()->user(),
             $validated['note'],
@@ -285,9 +285,11 @@ class WebPetugasController extends Controller
 
         return back()->with(
             'success',
-            $autoCompleted
-                ? "Pekerjaan laporan #{$complaint->public_code} dinyatakan selesai otomatis oleh AI."
-                : "Bukti laporan #{$complaint->public_code} diterima, tetapi AI masih mendeteksi kerusakan. Perbaikan dikembalikan untuk diulang."
+            match ($result) {
+                'COMPLETED'            => "Pekerjaan laporan #{$complaint->public_code} dinyatakan selesai otomatis oleh AI.",
+                'WAITING_VERIFICATION' => "Bukti laporan #{$complaint->public_code} diterima. AI tidak dapat memeriksa foto, laporan masuk antrean validasi operator.",
+                default                => "Bukti laporan #{$complaint->public_code} diterima, tetapi AI masih mendeteksi kerusakan. Perbaikan dikembalikan untuk diulang.",
+            }
         );
     }
 

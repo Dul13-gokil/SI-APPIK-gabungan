@@ -49,7 +49,7 @@
                         default => 'bg-red-50 text-red-700 border-red-200',
                     };
                     $officerName = $item->latestDisposition?->team?->name
-                        ?? $item->latestDisposition?->officer?->name
+                        ?? $item->latestDisposition?->assignee?->name
                         ?? 'Belum diambil';
                     $searchStr = strtolower(($item->public_code ?? '') . ' ' . ($item->title ?? '') . ' ' . ($item->address ?? '') . ' ' . ($item->citizen?->name ?? ''));
                 @endphp

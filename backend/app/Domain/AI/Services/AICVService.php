@@ -60,8 +60,10 @@ class AICVService implements AIServiceInterface
                 $escapedArgs = array_map('escapeshellarg', $paths);
                 // Ruas panjang hanya boleh dinilai sebagai kerusakan badan jalan,
                 // sehingga PJU/trotoar tidak dapat mengubah kategorinya.
+                // Ai_analyzer.py membaca flag ini untuk mengunci kategori ke kerusakan badan
+                // jalan; tanpa diteruskan, laporan ruas panjang bisa dinilai PJU/trotoar.
                 $command = escapeshellarg($this->pythonBinary()) . ' ' . escapeshellarg($scriptPath)
-                    . ' ' . implode(' ', $escapedArgs) . ' 2>&1';
+                    . ' ' . implode(' ', $escapedArgs) . ($roadOnly ? ' --road-only' : '') . ' 2>&1';
                 $output = shell_exec($command);
 
                 if ($output) {

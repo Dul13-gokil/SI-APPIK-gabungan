@@ -233,7 +233,7 @@
                                     'WAITING_VERIFICATION' => 'bg-amber-50 text-amber-700 border-amber-300',
                                     'IN_PROGRESS' => 'bg-amber-50 text-amber-700 border-amber-300',
                                     'DISPATCHED' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                                    'SUBMITTED', 'VERIFICATION' => 'bg-red-50 text-red-700 border-red-200',
+                                    'SUBMITTED' => 'bg-red-50 text-red-700 border-red-200',
                                     'REJECTED' => 'bg-red-50 text-red-700 border-red-200',
                                     'REVISION_REQUIRED' => 'bg-amber-50 text-amber-800 border-amber-200',
                                     default => 'bg-red-50 text-[#EF4444] border-red-200'
@@ -243,7 +243,7 @@
                                     'WAITING_VERIFICATION' => 'DIPROSES',
                                     'IN_PROGRESS' => 'DIKERJAKAN',
                                     'DISPATCHED' => 'DITUGASKAN',
-                                    'SUBMITTED', 'VERIFICATION' => 'VERIFIKASI',
+                                    'SUBMITTED' => 'VERIFIKASI',
                                     'REJECTED' => 'DITOLAK',
                                     'REVISION_REQUIRED' => 'PERLU REVISI',
                                     default => 'VERIFIKASI'
@@ -1225,7 +1225,7 @@
                 } else if (selectedStatus === 'COMPLETED') {
                     matchStatus = (status === 'COMPLETED' || status === 'CLOSED');
                 } else if (selectedStatus === 'SUBMITTED') {
-                    matchStatus = (status === 'SUBMITTED' || status === 'VERIFICATION' || status === 'VERIFIED');
+                    matchStatus = (status === 'SUBMITTED' || status === 'VERIFIED');
                 } else {
                     matchStatus = (status === selectedStatus);
                 }

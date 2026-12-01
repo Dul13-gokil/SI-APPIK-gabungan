@@ -1187,7 +1187,7 @@
         } else if (item.status === 'REJECTED') {
             statusLabel = 'DITOLAK';
             statusClass = 'bg-red-50 text-red-700 border-red-200';
-        } else if (item.status === 'SUBMITTED' || item.status === 'VERIFICATION') {
+        } else if (item.status === 'SUBMITTED') {
             statusLabel = 'VERIFIKASI';
             statusClass = 'bg-red-50 text-red-700 border-red-200';
         }

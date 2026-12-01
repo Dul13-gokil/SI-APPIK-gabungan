@@ -26,6 +26,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    image: si-appik-app:latest
     environment:
       APP_NAME: "Aduan Infrastruktur Kolaka Utara"
       APP_ENV: ${APP_ENV:-production}
@@ -54,7 +55,11 @@ services:
       LOG_STACK: "single,stderr"
 
       MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_FROM_ADDRESS: "no-reply@kabupaten.go.id"
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
       MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
 
       # Python di image Debian bernama python3, bukan python.
@@ -147,7 +152,11 @@ services:
       LOG_STACK: "single,stderr"
 
       MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_FROM_ADDRESS: "no-reply@kabupaten.go.id"
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
       MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
 
       AI_PYTHON_BINARY: /usr/bin/python3

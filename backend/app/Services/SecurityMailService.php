@@ -66,6 +66,8 @@ class SecurityMailService
     {
         // Fitur dinonaktifkan sesuai permintaan pengguna
         return false;
+
+        $normalizedEmail = (string) $user->email;
         if (!filter_var($normalizedEmail, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
