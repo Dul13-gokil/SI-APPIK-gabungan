@@ -205,6 +205,10 @@ docker compose ps               # app dan db harus "healthy"
 
 # Khusus PC yang melayani domain lewat Cloudflare Tunnel (butuh TUNNEL_TOKEN di .env):
 docker compose --profile tunnel up -d
+
+# Agar tidak lupa setiap deploy, simpan pilihan profil di .env server:
+#   COMPOSE_PROFILES=tunnel
+# Setelah itu `docker compose up -d` biasa ikut menyalakan tunnel.
 curl -s -o /dev/null -w "%{http_code}
 " http://127.0.0.1:8080/up   # harus 200
 ```
