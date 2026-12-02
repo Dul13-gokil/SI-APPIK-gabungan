@@ -501,16 +501,9 @@
 
         // 10.5. Estimasi Teknis Kebutuhan Material (Dinas PUPR)
         const materialBox = document.getElementById('landingModalMaterialBox');
-        if (materialBox) {
-            const est = item.technical_estimation || {
-                estimated_area_sqm: isMajor ? 120.0 : 1.2,
-                asphalt_tons: isMajor ? 13.8 : 0.14,
-                asphalt_kg: isMajor ? 13800 : 140,
-                cold_mix_sacks: isMajor ? 552 : 6,
-                recommended_material: isMajor ? 'Hot Mix AC-WC (Asphalt Concrete)' : 'Cold Mix Patching Asphalt',
-                handling_method: isMajor ? 'Penambalan Berkala Sepanjang Ruas (Spot Patching)' : 'Penambalan Standar (Cutting + Pemadatan Stamper)',
-                urgency: (item.severity_level >= 4) ? 'Darurat (SPK 24 Jam)' : 'Standar Bina Marga'
-            };
+        const est = item.technical_estimation;
+        if (materialBox) materialBox.classList.toggle('hidden', !est);
+        if (est) {
 
             const areaEl = document.getElementById('landingModalMaterialArea');
             const tonsEl = document.getElementById('landingModalMaterialTons');
@@ -521,7 +514,7 @@
             if (areaEl) areaEl.innerText = '± ' + (est.estimated_area_sqm || 0) + ' m²';
             if (tonsEl) tonsEl.innerText = (est.asphalt_tons >= 1) ? (est.asphalt_tons + ' Ton') : (est.asphalt_kg + ' Kg');
             if (sacksEl) sacksEl.innerText = (est.cold_mix_sacks || 0) + ' Karung (@25kg)';
-            if (methodEl) methodEl.innerText = (est.recommended_material || '') + ' — ' + (est.handling_method || '');
+            if (methodEl) methodEl.innerText = (est.recommended_material || '') + ', ' + (est.handling_method || '');
             if (urgencyEl) urgencyEl.innerText = est.urgency || 'Standar Bina Marga';
         }
 

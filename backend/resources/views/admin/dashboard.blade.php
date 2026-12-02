@@ -3504,6 +3504,23 @@
         document.getElementById('admModalCoords').innerText = (item.latitude && item.longitude) ? `${item.latitude}, ${item.longitude}` : 'Tidak tercatat';
         document.getElementById('admModalDescription').innerText = item.description || 'Tidak ada catatan tambahan.';
 
+        // Estimasi teknis material dari MaterialEstimationService (tanpa angka karangan).
+        const admEst = item.technical_estimation;
+        const admMatBox = document.getElementById('admModalMaterialBox');
+        if (admMatBox) admMatBox.classList.toggle('hidden', !admEst);
+        if (admEst) {
+            const admArea = document.getElementById('admModalMaterialArea');
+            const admTons = document.getElementById('admModalMaterialTons');
+            const admSacks = document.getElementById('admModalMaterialSacks');
+            const admMethod = document.getElementById('admModalMaterialMethod');
+            const admUrgency = document.getElementById('admModalMaterialUrgency');
+            if (admArea) admArea.innerText = '\u00b1 ' + admEst.estimated_area_sqm + ' m\u00b2';
+            if (admTons) admTons.innerText = admEst.asphalt_tons >= 1 ? admEst.asphalt_tons + ' Ton' : admEst.asphalt_kg + ' Kg';
+            if (admSacks) admSacks.innerText = admEst.cold_mix_sacks + ' Karung (@25kg)';
+            if (admMethod) admMethod.innerText = (admEst.recommended_material || '') + ', ' + (admEst.handling_method || '');
+            if (admUrgency) admUrgency.innerText = admEst.urgency || 'Standar Bina Marga';
+        }
+
         // Uraian Wilayah Administrasi & Alamat Bersih
         const adm = parseAdministrativeAddress(item.address);
         const admRoadEl = document.getElementById('admModalRoad');

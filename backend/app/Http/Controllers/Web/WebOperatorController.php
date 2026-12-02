@@ -131,6 +131,7 @@ class WebOperatorController extends Controller
                     'address'          => $c->address ?? 'Wilayah Kabupaten',
                     'damage_type'      => $c->damage_type ?? 'minor',
                     'road_length'      => $c->road_length,
+                    'technical_estimation' => $c->technical_estimation,
                     'road_condition'   => $c->road_condition,
                     'latitude'         => (float) $c->latitude,
                     'longitude'        => (float) $c->longitude,
