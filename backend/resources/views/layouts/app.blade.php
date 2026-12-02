@@ -580,8 +580,6 @@
                         <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#2563EB]"></i>
                         <span>Aplikasi Warga</span>
                     </a>
-                    <a href="https://play.google.com" target="_blank" rel="noopener noreferrer" class="hover:text-[#2563EB] transition">Google Play</a>
-                    <a href="https://www.apple.com/app-store/" target="_blank" rel="noopener noreferrer" class="hover:text-[#2563EB] transition">App Store</a>
                 </div>
             </div>
         </footer>
