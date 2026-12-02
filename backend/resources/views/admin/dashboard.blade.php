@@ -418,76 +418,72 @@
     <!-- Tab Panel 3: Daftar Seluruh Pengaduan (Kartu Terpadu Seragam Kelola Akun & Pengguna) -->
     <div id="tabPanel-complaints-list" class="admin-tab-panel {{ $activeTab === 'complaints-list' ? '' : 'hidden' }}">
         <div class="card-white rounded-2xl p-5 sm:p-6 bg-white border border-[#E2E8F0] shadow-xs space-y-4">
-            <!-- Header & Filter Bar Terpadu -->
-            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 shrink-0">
+            <!-- Baris 1: jumlah aduan & pilihan tata letak -->
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] flex items-center justify-center shrink-0">
                         <i data-lucide="layers" class="w-4 h-4"></i>
                     </div>
-                    <div>
-                        <h3 class="font-outfit font-bold text-sm sm:text-base text-[#0F172A] flex items-center gap-2 flex-wrap">
-                            <span>Daftar Seluruh Pengaduan</span>
-                            <span class="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] text-[11px] font-bold whitespace-nowrap">
-                                {{ $complaints->count() }} Aduan
-                            </span>
-                        </h3>
-                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] text-[11px] font-bold whitespace-nowrap">
+                        {{ $complaints->count() }} Aduan
+                    </span>
                 </div>
 
-                <!-- Search & Filter Instan -->
-                <div class="flex flex-wrap items-center gap-2 flex-1 xl:justify-end">
-                    <div class="relative flex-1 min-w-[180px] sm:max-w-xs">
-                        <i data-lucide="search" class="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input type="text" id="complaintSearchInput" oninput="filterComplaintsTable()" placeholder="Cari kode, judul, pelapor..."
-                            class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition">
-                    </div>
-
-                    <select id="complaintCategorySelect" onchange="filterComplaintsTable()" 
-                        class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition">
-                        <option value="ALL">Kategori: Semua</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                        @endforeach
-                    </select>
-
-                    <select id="complaintDamageTypeSelect" onchange="filterComplaintsTable()" 
-                        class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition">
-                        <option value="ALL">Tipe: Semua</option>
-                        <option value="minor">Ringan</option>
-                        <option value="major">Berat</option>
-                    </select>
-
-                    <select id="complaintStatusSelect" onchange="filterComplaintsTable()" 
-                        class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition">
-                        <option value="ALL">Status: Semua</option>
-                        <option value="SUBMITTED">Verifikasi</option>
-                        <option value="DISPATCHED">Ditugaskan</option>
-                        <option value="IN_PROGRESS">Dikerjakan</option>
-                        <option value="COMPLETED">Selesai</option>
-                        <option value="CANCELLED">Dibatalkan</option>
-                        <option value="REJECTED">Ditolak</option>
-                    </select>
-
-                    <button type="button" id="complaintResetBtn" onclick="resetComplaintFilters()" 
-                        class="hidden px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-1 shrink-0 cursor-pointer">
-                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                        <span>Reset</span>
+                @if($complaints->isNotEmpty())
+                <div class="inline-flex items-center p-0.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] shrink-0" role="group" aria-label="Tata letak semua aduan">
+                    <button type="button" id="complaintsLayoutBtn-list" onclick="setAdminComplaintsLayout('list')"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer bg-[#2563EB] text-white">
+                        <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                        <span>Daftar</span>
                     </button>
-
-                    <!-- Toggle Tata Letak Daftar / Petak (Rata Kanan) -->
-                    <div class="inline-flex items-center p-0.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] shrink-0 ml-auto" role="group" aria-label="Tata letak semua aduan">
-                        <button type="button" id="complaintsLayoutBtn-list" onclick="setAdminComplaintsLayout('list')"
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer bg-[#2563EB] text-white">
-                            <i data-lucide="list" class="w-3.5 h-3.5"></i>
-                            <span>Daftar</span>
-                        </button>
-                        <button type="button" id="complaintsLayoutBtn-grid" onclick="setAdminComplaintsLayout('grid')"
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer text-[#475569] hover:text-[#0F172A]">
-                            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
-                            <span>Petak</span>
-                        </button>
-                    </div>
+                    <button type="button" id="complaintsLayoutBtn-grid" onclick="setAdminComplaintsLayout('grid')"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer text-[#475569] hover:text-[#0F172A]">
+                        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                        <span>Petak</span>
+                    </button>
                 </div>
+                @endif
+            </div>
+
+            <!-- Baris 2: pencarian & filter -->
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="relative flex-1 min-w-[180px] sm:max-w-xs">
+                    <i data-lucide="search" class="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="complaintSearchInput" oninput="filterComplaintsTable()" placeholder="Cari kode, judul, pelapor..."
+                        class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition">
+                </div>
+
+                <select id="complaintCategorySelect" onchange="filterComplaintsTable()"
+                    class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition">
+                    <option value="ALL">Kategori: Semua</option>
+                    @foreach($categories as $cat)
+                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                    @endforeach
+                </select>
+
+                <select id="complaintDamageTypeSelect" onchange="filterComplaintsTable()"
+                    class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition">
+                    <option value="ALL">Tipe: Semua</option>
+                    <option value="minor">Ringan</option>
+                    <option value="major">Berat</option>
+                </select>
+
+                <select id="complaintStatusSelect" onchange="filterComplaintsTable()"
+                    class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition">
+                    <option value="ALL">Status: Semua</option>
+                    <option value="SUBMITTED">Verifikasi</option>
+                    <option value="DISPATCHED">Ditugaskan</option>
+                    <option value="IN_PROGRESS">Dikerjakan</option>
+                    <option value="COMPLETED">Selesai</option>
+                    <option value="CANCELLED">Dibatalkan</option>
+                    <option value="REJECTED">Ditolak</option>
+                </select>
+
+                <button type="button" id="complaintResetBtn" onclick="resetComplaintFilters()"
+                    class="hidden px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-1 shrink-0 cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Reset</span>
+                </button>
             </div>
 
             <!-- Tabel Daftar Seluruh Pengaduan -->
@@ -626,8 +622,9 @@
                         </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="py-8 text-center text-slate-400 text-xs">
-                                    Tidak ada data aduan ditemukan.
+                                <td colspan="8" class="py-10 px-4 text-center">
+                                    <p class="text-sm font-bold text-[#0F172A]">Belum ada aduan masuk</p>
+                                    <p class="text-xs text-[#475569] mt-1">Laporan warga dari aplikasi mobile akan muncul di sini setelah terkirim.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -712,6 +709,7 @@
                 Tidak ada data aduan yang sesuai dengan filter atau kata kunci pencarian.
             </div>
 
+            @if($complaints->isNotEmpty())
             <!-- Pagination Bar Semua Aduan (5 / 10 / 50 per halaman, default 10) -->
             <div id="complaintsPaginationBar" class="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div class="flex flex-wrap items-center gap-3 text-[#475569]">
@@ -728,6 +726,7 @@
                 </div>
                 <div id="complaintsPageControls" class="flex items-center gap-1.5 flex-wrap"></div>
             </div>
+            @endif
         </div>
         </div>
 

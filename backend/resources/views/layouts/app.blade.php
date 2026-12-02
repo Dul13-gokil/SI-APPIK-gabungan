@@ -220,15 +220,15 @@
 
                     @if(auth()->user()->isBupati() || auth()->user()->isSuperAdmin())
                         <div class="role-accordion-group rounded-xl transition">
-                            <button type="button" onclick="toggleRoleAccordion('bupati')" aria-expanded="{{ $isAdminRoute ? 'true' : 'false' }}"
-                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border {{ $isAdminRoute ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]' : 'bg-white text-[#334155] border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
+                            <button type="button" onclick="toggleRoleAccordion('bupati')" aria-expanded="{{ $isBupatiRoute ? 'true' : 'false' }}"
+                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border {{ $isBupatiRoute ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]' : 'bg-white text-[#334155] border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
                                 <span class="flex items-center gap-2.5 min-w-0">
-                                    <i data-lucide="landmark" class="w-4 h-4 shrink-0 {{ $isAdminRoute ? 'text-[#2563EB]' : 'text-[#64748B]' }}"></i>
+                                    <i data-lucide="landmark" class="w-4 h-4 shrink-0 {{ $isBupatiRoute ? 'text-[#2563EB]' : 'text-[#64748B]' }}"></i>
                                     <span class="truncate">Kepala Daerah</span>
                                 </span>
-                                <i data-lucide="chevron-down" id="accordionChevron-bupati" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 {{ $isAdminRoute ? 'rotate-180 text-[#2563EB]' : 'text-[#64748B]' }}"></i>
+                                <i data-lucide="chevron-down" id="accordionChevron-bupati" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 {{ $isBupatiRoute ? 'rotate-180 text-[#2563EB]' : 'text-[#64748B]' }}"></i>
                             </button>
-                            <div id="accordionBody-bupati" class="{{ $isAdminRoute ? 'block' : 'hidden' }} py-1.5 px-1 space-y-1">
+                            <div id="accordionBody-bupati" class="{{ $isBupatiRoute ? 'block' : 'hidden' }} py-1.5 px-1 space-y-1">
                                 @include('partials.sidebar_menu_items', ['items' => $menuKepalaDaerah, 'role' => 'admin', 'activeRoute' => 'admin', 'highlight' => !auth()->user()->isSuperAdmin()])
                             </div>
                         </div>
@@ -612,6 +612,20 @@
             const chevron = document.getElementById('accordionChevron-' + roleKey);
             if (!body) return;
             const isHidden = body.classList.contains('hidden');
+
+            // Satu panel terbuka sekaligus supaya sidebar tidak menumpuk.
+            if (isHidden) {
+                document.querySelectorAll('[id^="accordionBody-"]').forEach(other => {
+                    if (other === body || other.classList.contains('hidden')) return;
+                    other.classList.add('hidden');
+                    const otherKey = other.id.replace('accordionBody-', '');
+                    const otherChevron = document.getElementById('accordionChevron-' + otherKey);
+                    if (otherChevron) otherChevron.classList.remove('rotate-180');
+                    const otherBtn = other.previousElementSibling;
+                    if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+                });
+            }
+
             body.classList.toggle('hidden', !isHidden);
             if (chevron) {
                 chevron.classList.toggle('rotate-180', isHidden);
