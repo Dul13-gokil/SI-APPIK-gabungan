@@ -447,28 +447,18 @@
                 $landingApkVer = file_exists($landingApkFile) ? filemtime($landingApkFile) : time();
                 $landingApkUrl = route('download.apk', ['v' => $landingApkVer]);
             @endphp
-            <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-end gap-3 shrink-0 w-full lg:w-auto">
+            <div class="flex flex-col items-center lg:items-end gap-2 shrink-0 w-full lg:w-auto">
                 <a href="{{ $landingApkUrl }}" download="SI-APPIK.APK"
-                    class="flex items-center justify-center gap-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 min-h-[52px] rounded-xl shadow-sm transition w-full sm:w-52 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                    <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24">
-                        <path d="M3,20.5V3.5C3,2.91 3.34,2.39 3.84,2.15L13.69,12L3.84,21.85C3.34,21.6 3,21.09 3,20.5M16.81,15.12L6.05,21.34L14.54,12.85L16.81,15.12M20.16,10.81C20.5,11.08 20.75,11.5 20.75,12C20.75,12.5 20.5,12.92 20.16,13.19L17.89,14.5L15.39,12L17.89,9.5L20.16,10.81M6.05,2.66L16.81,8.88L14.54,11.15L6.05,2.66Z" />
+                    class="flex items-center justify-center gap-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 min-h-[52px] rounded-xl shadow-sm transition w-full sm:w-56 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                    <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-1.4-.63-2.96-.98-4.47-.98s-3.07.35-4.47.98L5.65 5.67c-.19-.29-.55-.38-.84-.22-.3.16-.42.54-.26.85l1.84 3.18C4.07 10.94 2.5 13.38 2.13 16.25h19.74c-.37-2.87-1.94-5.31-4.27-6.77zM8.5 13.5c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm7 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
                     </svg>
                     <div class="text-center sm:text-left leading-tight">
-                        <span class="text-[10px] uppercase tracking-wider text-blue-100 block font-semibold">TERSEDIA DI</span>
-                        <span class="font-outfit font-bold text-sm text-white block">Google Play Store</span>
+                        <span class="text-[10px] uppercase tracking-wider text-blue-100 block font-semibold">Khusus Android</span>
+                        <span class="font-outfit font-bold text-sm text-white block">Unduh APK</span>
                     </div>
                 </a>
-
-                <a href="https://apps.apple.com" target="_blank" rel="noopener noreferrer" 
-                    class="flex items-center justify-center gap-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 min-h-[52px] rounded-xl shadow-sm transition w-full sm:w-48 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                    <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24">
-                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.96.04-2.12.64-2.8 1.44-.59.68-1.11 1.77-1 2.82 1.07.08 2.17-.55 2.79-1.39z"/>
-                    </svg>
-                    <div class="text-center sm:text-left leading-tight">
-                        <span class="text-[10px] uppercase tracking-wider text-blue-100 block font-semibold">TERSEDIA DI</span>
-                        <span class="font-outfit font-bold text-sm text-white block">App Store</span>
-                    </div>
-                </a>
+                <p class="text-[11px] text-slate-400">Aplikasi untuk iPhone belum tersedia.</p>
             </div>
         </div>
     </div>

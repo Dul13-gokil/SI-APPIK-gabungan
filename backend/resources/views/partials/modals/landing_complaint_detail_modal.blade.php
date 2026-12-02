@@ -155,7 +155,7 @@
                     </div>
                     <a id="landingModalOfficerPhone" href="#" class="px-2.5 py-1 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] font-bold font-mono text-xs flex items-center gap-1.5 transition shrink-0" title="Hubungi Pengawas Lapangan">
                         <i data-lucide="phone-call" class="w-3 h-3"></i>
-                        <span id="landingModalOfficerPhoneText">081100000004</span>
+                        <span id="landingModalOfficerPhoneText">-</span>
                     </a>
                 </div>
 
@@ -450,9 +450,13 @@
                 if (offDeptEl) offDeptEl.innerText = item.department_name || 'Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)';
                 if (leaderEl) leaderEl.innerText = item.team_leader || item.assignee_name || item.officer_name || 'Pengawas Lapangan';
 
-                const teamPhone = item.team_leader_phone || item.officer_phone || item.assignee_phone || '081100000004';
-                if (teamPhoneText) teamPhoneText.innerText = teamPhone;
-                if (teamPhoneLink) teamPhoneLink.href = 'tel:' + teamPhone.replace(/[^0-9]/g, '');
+                const teamPhone = item.team_leader_phone || item.officer_phone || item.assignee_phone || '';
+                if (teamPhoneText) teamPhoneText.innerText = teamPhone || '-';
+                if (teamPhoneLink) {
+                    // Tanpa nomor, tautan telepon tidak boleh mengarah ke mana pun.
+                    if (teamPhone) teamPhoneLink.href = 'tel:' + teamPhone.replace(/[^0-9]/g, '');
+                    else teamPhoneLink.removeAttribute('href');
+                }
 
                 if (deadlineEl) deadlineEl.innerText = item.deadline || item.target_deadline || item.disposition_deadline || '14 Hari Kerja';
                 if (instEl) instEl.innerText = item.instruction || 'Lakukan perbaikan dan penanganan fisik sesuai SOP dinas teknis';

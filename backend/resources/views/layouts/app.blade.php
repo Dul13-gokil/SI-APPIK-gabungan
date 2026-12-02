@@ -169,15 +169,6 @@
                 @endphp
                 <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto">
                     <div class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                        Menu Utama
-                    </div>
-
-                    <a href="{{ url('/') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->is('/') ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
-                        <i data-lucide="map" class="w-4 h-4 shrink-0 {{ request()->is('/') ? 'text-white' : 'text-[#64748B]' }}"></i>
-                        <span class="truncate">Peta Sebaran Laporan</span>
-                    </a>
-
-                    <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                         Portal Kerja &amp; Role
                     </div>
 
@@ -342,7 +333,17 @@
                     </div>
                     <div class="min-w-0">
                         <span class="block text-xs font-bold text-[#0F172A] truncate">{{ auth()->user()->name }}</span>
-                        <span class="block text-[10px] font-semibold text-[#2563EB] uppercase tracking-wide">{{ str_replace('_', ' ', auth()->user()->role) }}</span>
+                        @php
+                            $roleLabelMap = [
+                                'SUPERADMIN' => 'Super Admin', 'ADMIN' => 'Admin', 'OPERATOR' => 'Operator PUPR',
+                                'PENGAWAS' => 'Pengawas Lapangan', 'PETUGAS' => 'Petugas Lapangan',
+                                'KEPALA_DAERAH' => 'Kepala Daerah', 'BUPATI' => 'Kepala Daerah',
+                                'DINAS' => 'Kepala Dinas', 'MONITORING' => 'Layar Monitoring', 'WARGA' => 'Warga',
+                            ];
+                            $roleLabel = $roleLabelMap[strtoupper((string) auth()->user()->role)]
+                                ?? ucwords(strtolower(str_replace('_', ' ', (string) auth()->user()->role)));
+                        @endphp
+                        <span class="block text-[11px] font-semibold text-[#2563EB] truncate">{{ $roleLabel }}</span>
                     </div>
                 </div>
             </div>

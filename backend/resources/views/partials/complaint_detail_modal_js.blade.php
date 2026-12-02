@@ -275,9 +275,12 @@
                 if (offDeptEl) offDeptEl.innerText = item.department_name || 'Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)';
                 if (leaderEl) leaderEl.innerText = item.team_leader || item.assignee_name || item.officer_name || 'Pengawas Lapangan';
 
-                const teamPhone = item.team_leader_phone || item.officer_phone || item.assignee_phone || '081100000004';
-                if (teamPhoneText) teamPhoneText.innerText = teamPhone;
-                if (teamPhoneLink) teamPhoneLink.href = 'tel:' + teamPhone.replace(/[^0-9]/g, '');
+                const teamPhone = item.team_leader_phone || item.officer_phone || item.assignee_phone || '';
+                if (teamPhoneText) teamPhoneText.innerText = teamPhone || '-';
+                if (teamPhoneLink) {
+                    if (teamPhone) teamPhoneLink.href = 'tel:' + teamPhone.replace(/[^0-9]/g, '');
+                    else teamPhoneLink.removeAttribute('href');
+                }
 
                 if (deadlineBox) {
                     if (item.deadline) {

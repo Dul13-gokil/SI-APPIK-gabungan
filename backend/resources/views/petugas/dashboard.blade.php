@@ -1336,11 +1336,12 @@
         }
         const pmTeamPhoneEl = document.getElementById('pmTeamPhone');
         const pmTeamPhoneTextEl = document.getElementById('pmTeamPhoneText');
-        const teamPhone = item.team_leader_phone || item.assignee_phone || '081100000004';
-        if (pmTeamPhoneTextEl) pmTeamPhoneTextEl.innerText = teamPhone;
+        const teamPhone = item.team_leader_phone || item.assignee_phone || '';
+        if (pmTeamPhoneTextEl) pmTeamPhoneTextEl.innerText = teamPhone || '-';
         if (pmTeamPhoneEl) {
             const cleanTeamPhone = (teamPhone || '').replace(/[^0-9]/g, '');
-            pmTeamPhoneEl.href = cleanTeamPhone ? `tel:${cleanTeamPhone}` : '#';
+            if (cleanTeamPhone) pmTeamPhoneEl.href = `tel:${cleanTeamPhone}`;
+            else pmTeamPhoneEl.removeAttribute('href');
         }
 
         // Deadline & Instructions
