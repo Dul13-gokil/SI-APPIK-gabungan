@@ -120,7 +120,12 @@ services:
 
   # Worker antrean Laravel (pemrosesan email, notifikasi, dan tugas latar belakang asinkron).
   worker:
-    image: si-appik-app:latest
+    # Pakai build block yang sama seperti scheduler. Dengan `image:` saja, compose
+    # mencoba `pull` lebih dulu di mesin baru dan gagal ("pull access denied")
+    # sebelum image app sempat dibangun.
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90", "--verbose"]
     environment:
       APP_NAME: "Aduan Infrastruktur Kolaka Utara"
