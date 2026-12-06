@@ -13,6 +13,9 @@ class Complaint extends Model
     use HasFactory;
 
     protected $fillable = [
+        'authority',
+        'referred_to',
+        'referred_at',
         'public_code',
         'user_id',
         'category_id',
@@ -22,6 +25,7 @@ class Complaint extends Model
         'address',
         'latitude',
         'longitude',
+        'radius_m',
         'geom',
         'damage_type',
         'road_length',
@@ -30,6 +34,8 @@ class Complaint extends Model
         'end_longitude',
         'route_coordinates',
         'status',
+        'verified_by_ai',
+        'completion_verified_by_ai',
         'rejected_by_superadmin',
         'admin_rejection_reason',
         'admin_rejected_at',
@@ -59,7 +65,25 @@ class Complaint extends Model
         'severity_level',
         'severity_text',
         'severity_badge_label',
+        'technical_estimation',
     ];
+
+    /** Label bentuk kerusakan; dipakai modal petugas/bupati/admin. */
+    public function getDamageTypeLabelAttribute(): string
+    {
+        return $this->damage_type === 'major'
+            ? 'Kerusakan Ruas Panjang / Parah'
+            : 'Kerusakan Titik / Ringan';
+    }
+
+    /** Ringkasan kebutuhan material; dipakai kotak estimasi perbaikan di modal.
+     *  Nama historis `ai_repair_estimate` dipertahankan agar view tidak perlu diubah. */
+    public function getAiRepairEstimateAttribute(): ?string
+    {
+        $est = $this->technical_estimation;
+
+        return is_array($est) ? ($est['formatted_summary'] ?? null) : null;
+    }
 
     protected static function booted(): void
     {
@@ -76,6 +100,11 @@ class Complaint extends Model
     public function rating(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(ComplaintRating::class);
+    }
+
+    public function getTechnicalEstimationAttribute(): array
+    {
+        return app(\App\Domain\Complaints\Services\MaterialEstimationService::class)->estimate($this);
     }
 
     public function getSeverityLevelAttribute(): int

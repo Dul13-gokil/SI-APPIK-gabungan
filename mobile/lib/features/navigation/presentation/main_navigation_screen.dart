@@ -8,7 +8,6 @@ import '../../../shared/widgets/v2_toast.dart';
 import '../../auth/presentation/login_screen.dart';
 import '../../chatbot/presentation/ai_assistant_screen.dart';
 import '../../complaints/presentation/create_complaint_screen.dart';
-import '../../field/presentation/field_performance_screen.dart';
 import '../../field/presentation/field_tasks_screen.dart';
 import '../../home/presentation/home_screen.dart';
 import '../../map/presentation/map_screen.dart';
@@ -606,7 +605,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Aktivasi Akun Pekerja Lapangan',
+                              'Aktivasi Akun Pengawas Lapangan',
                               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                             ),
                             Text(
@@ -625,7 +624,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     controller: nameCtrl,
                     style: GoogleFonts.inter(fontSize: 13.5, color: AppColors.textPrimary),
                     decoration: InputDecoration(
-                      hintText: 'Nama lengkap pekerja lapangan',
+                      hintText: 'Nama lengkap pengawas lapangan',
                       hintStyle: GoogleFonts.inter(fontSize: 13.5, color: AppColors.textSecondary.withValues(alpha: 0.7)),
                       prefixIcon: const Icon(LucideIcons.user, size: 18, color: AppColors.textSecondary),
                       filled: true,
@@ -821,7 +820,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                   });
                                   showV2Toast(
                                     this.context,
-                                    message: 'Akun Pekerja Lapangan berhasil diaktifkan dengan sandi baru!',
+                                    message: 'Akun Pengawas Lapangan berhasil diaktifkan dengan sandi baru!',
                                     type: V2ToastType.success,
                                   );
                                 }
@@ -896,7 +895,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       setState(() => _userRole = role);
 
       // Verifikasi status aktif akun ke server secara langsung agar akun yang dinonaktifkan
-      // (baik Warga maupun Pekerja Lapangan) tidak dapat tetap menggunakan sesi lama
+      // (baik Warga maupun Pengawas Lapangan) tidak dapat tetap menggunakan sesi lama
       if (user != null && role != 'TAMU') {
         final session = await _authService.verifyActiveSession();
         if (!mounted) return;
@@ -977,169 +976,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       return;
     }
 
-    // Tampilkan 2 Opsi Pembuatan Laporan: Pakai AI vs Manual
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Pilih Metode Pelaporan',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Pilih pelaporan dengan analisis cerdas AI atau pengisian mandiri.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-
-              // Opsi 1: Pakai AI Cerdas
-              InkWell(
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const CreateComplaintScreen(initialUseAi: true),
-                    ),
-                  ).then((_) {
-                    if (mounted) setState(() {});
-                  });
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppColors.primary, AppColors.primaryLight],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(LucideIcons.sparkles, color: Colors.white, size: 22),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  'Gunakan Analisis AI Cerdas',
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
-                                ),
-                                SizedBox(width: 6),
-                              ],
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'Deteksi otomatis jenis kerusakan jalan, jembatan, lampu, & narasi terisi instan.',
-                              style: TextStyle(color: Colors.white70, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(LucideIcons.chevronRight, color: Colors.white70, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Opsi 2: Lapor Manual (Tanpa AI)
-              InkWell(
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const CreateComplaintScreen(initialUseAi: false),
-                    ),
-                  ).then((_) {
-                    if (mounted) setState(() {});
-                  });
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE2E8F0),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(LucideIcons.fileEdit, color: Color(0xFF475569), size: 22),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Lapor Manual (Tanpa AI)',
-                              style: TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.bold, fontSize: 13.5),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'Isi judul, deskripsi, dan lampirkan foto kerusakan secara manual.',
-                              style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(LucideIcons.chevronRight, color: Color(0xFF94A3B8), size: 18),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    // Langsung ke formulir aduan. Sebelumnya ada lembar "AI Cerdas vs Manual",
+    // padahal keduanya membuka layar yang sama dan analisis AI tetap berjalan
+    // di server; pilihan itu hanya menambah satu langkah bagi warga.
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const CreateComplaintScreen(initialUseAi: true),
       ),
     );
+    if (mounted) setState(() {});
   }
 
   @override
@@ -1158,7 +1003,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final screens = [
       const FieldTasksScreen(),
       const MapScreen(isPetugas: true),
-      const FieldPerformanceScreen(),
       AIAssistantScreen(isKeyboardOpen: isKeyboardOpen),
       ProfileScreen(key: ValueKey('profile_petugas_$_refreshKey')),
     ];
@@ -1166,7 +1010,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final navItems = [
       {'icon': LucideIcons.clipboardList, 'label': 'Tugas'},
       {'icon': LucideIcons.map, 'label': 'Peta GIS'},
-      {'icon': LucideIcons.barChart3, 'label': 'Laporan'},
       {'icon': LucideIcons.bot, 'label': 'Asisten'},
       {'icon': LucideIcons.user, 'label': 'Profil'},
     ];
@@ -1179,7 +1022,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ? null
           : _buildV2BottomNav(
               items: navItems,
-              centerActionIndex: 2,
             ),
     );
   }

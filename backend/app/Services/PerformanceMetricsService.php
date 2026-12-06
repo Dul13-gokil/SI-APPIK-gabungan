@@ -57,7 +57,7 @@ class PerformanceMetricsService
                 'team_id'            => $team->id,
                 'team_name'          => $team->name,
                 'team_code'          => $team->code ?? 'REGU',
-                'district'           => $team->district ?? 'Kabupaten',
+                'district'           => $team->district ?? 'Kabupaten Kolaka Utara',
                 'leader_name'        => $team->leader?->name ?? '-',
                 'members_count'      => $team->members->count(),
                 'total_tasks'        => $total,
@@ -84,7 +84,7 @@ class PerformanceMetricsService
     }
 
     /**
-     * Metrik kinerja per Individu Pekerja Lapangan.
+     * Metrik kinerja per Individu Pengawas Lapangan.
      */
     public function getFieldOfficerMetrics(?string $from = null, ?string $to = null, ?int $teamId = null, ?int $onlyUserId = null): array
     {
@@ -239,7 +239,7 @@ class PerformanceMetricsService
     }
 
     /**
-     * Panel Transparansi & Responsivitas Operator (khusus dilihat oleh Pekerja Lapangan).
+     * Panel Transparansi & Responsivitas Operator (khusus dilihat oleh Pengawas Lapangan).
      */
     public function getOperatorResponsivenessForTeam(?int $teamId, ?int $userId, ?string $from = null, ?string $to = null): array
     {
@@ -319,9 +319,7 @@ class PerformanceMetricsService
     public static function statusLabelId(?string $status): string
     {
         return match (strtoupper((string) $status)) {
-            'DRAFT'                => 'Draf',
             'SUBMITTED'            => 'Menunggu Verifikasi',
-            'VERIFICATION'         => 'Dalam Verifikasi',
             'VERIFIED'             => 'Terverifikasi',
             'DISPATCHED'           => 'Ditugaskan',
             'IN_PROGRESS'          => 'Sedang Dikerjakan',

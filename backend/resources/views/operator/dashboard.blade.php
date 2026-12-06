@@ -21,14 +21,19 @@
                 'subtitle' => 'Laporan yang telah diverifikasi dan diterbitkan surat tugas, menunggu pengerjaan di lapangan.',
                 'count' => $dispatched->count(),
             ],
+            'ready' => [
+                'title' => 'Penugasan (Verifikasi AI)',
+                'subtitle' => 'Laporan yang sudah lolos verifikasi otomatis AI. Operator hanya perlu menugaskan atau menolak.',
+                'count' => $readyToDispatch->count(),
+            ],
             'inprogress' => [
                 'title' => 'Pemantauan Pengerjaan Lapangan',
                 'subtitle' => 'Awasi progres fisik perbaikan dan kepatuhan batas waktu penyelesaian (SLA).',
                 'count' => $inProgress->count(),
             ],
             'validation' => [
-                'title' => 'Validasi Hasil Pekerjaan Lapangan',
-                'subtitle' => 'Periksa foto bukti sebelum dan sesudah perbaikan sebelum laporan dinyatakan selesai.',
+                'title' => 'Validasi Hasil Pengerjaan (AI & Lokasi)',
+                'subtitle' => 'Pantau laporan menunggu validasi hasil kerja berdasarkan kesesuaian foto AI dan radius lokasi.',
                 'count' => $waitingValidation->count(),
             ],
             'archive' => [
@@ -42,8 +47,20 @@
                 'count' => 0,
             ],
         ];
-        $currentTabMeta = $tabMetaPhp[$activeTab] ?? $tabMetaPhp['verify'];
+        $currentTabMeta = $tabMetaPhp[$activeTab] ?? reset($tabMetaPhp);
     @endphp
+
+    @if(!empty($aiDegraded))
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3">
+            <i data-lucide="triangle-alert" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <div class="text-[12px] text-amber-800 leading-relaxed">
+                <b>Klasifikasi AI sedang bermasalah.</b>
+                Percobaan terakhir gagal pada {{ $aiFailureAt }}.
+                Laporan baru tetap masuk sebagai &quot;Menunggu&quot; tanpa penilaian AI otomatis,
+                sehingga perlu diverifikasi manual sampai layanan AI pulih.
+            </div>
+        </div>
+    @endif
 
     <!-- Header Keterangan Section (Seragam Desain Admin) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
@@ -60,192 +77,8 @@
         </div>
     </div>
 
-    <!-- Ringkasan Statistik Utama 7 KPI Cards (Flat Bordered Seragam Admin) -->
-    <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-3">
-        <!-- 1. Total Aduan -->
-        <div class="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Total Aduan</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="inbox" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['total'] }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Laporan masuk</span>
-            </div>
-        </div>
-
-        <!-- 2. Menunggu -->
-        <div class="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Menunggu</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-red-50 text-[#EF4444] border border-red-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="clock" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['pending'] }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Perlu verifikasi</span>
-            </div>
-        </div>
-
-        <!-- 3. Ditugaskan -->
-        <div class="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Ditugaskan</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="send" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['dispatched'] }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Ke regu lapangan</span>
-            </div>
-        </div>
-
-        <!-- 4. Dikerjakan -->
-        <div class="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Dikerjakan</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-50 text-[#D97706] border border-amber-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="hard-hat" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['in_progress'] }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Sedang ditangani</span>
-            </div>
-        </div>
-
-        <!-- 5. Menunggu Validasi -->
-        <div class="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Validasi</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-50 text-[#D97706] border border-amber-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="clock-3" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['waiting_verification'] ?? 0 }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Uji hasil kerja</span>
-            </div>
-        </div>
-
-        <!-- 6. Selesai -->
-        <div class="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Selesai</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-50 text-[#10B981] border border-emerald-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="check-circle-2" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['completed'] }}
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Tuntas diperbaiki</span>
-            </div>
-        </div>
-
-        <!-- 7. Rasio Sukses -->
-        <div class="col-span-3 sm:col-span-1 p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-col justify-between min-w-0">
-            <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[8.5px] sm:text-[11px] text-[#475569] font-bold uppercase tracking-normal sm:tracking-wider leading-tight">Rasio Sukses</span>
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 flex items-center justify-center shrink-0">
-                    <i data-lucide="trending-up" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
-                </div>
-            </div>
-            <div class="mt-1.5 sm:mt-2">
-                <div class="font-outfit text-xl sm:text-2xl font-bold text-[#0F172A] leading-tight">
-                    {{ $summary['completion_rate'] }}%
-                </div>
-                <span class="hidden sm:block text-[11px] text-[#475569] font-medium mt-0.5">Tingkat tuntas</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Sub Menu Tab Navigation (Dipindahkan ke Sidebar Accordion) -->
-    <div class="hidden grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5 w-full">
-        <!-- 1. Verifikasi -->
-        <button type="button" onclick="switchTab('verify')" id="tabBtn-verify"
-            class="tab-btn text-left p-2.5 sm:p-3 rounded-xl border transition flex items-center gap-2 sm:gap-2.5 cursor-pointer {{ $activeTab === 'verify' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:bg-[#F8FAFC]' }}">
-            <i data-lucide="filter" class="w-4 h-4 shrink-0 text-current"></i>
-            <div class="min-w-0 flex-1">
-                <span class="text-[11px] sm:text-xs font-bold block leading-tight">Verifikasi</span>
-            </div>
-            <span class="tab-badge px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 {{ $activeTab === 'verify' ? 'bg-white text-[#2563EB]' : 'bg-blue-50 text-[#2563EB] border border-blue-200' }}">
-                {{ $pendingVerification->count() }}
-            </span>
-        </button>
-
-        <!-- 2. Ditugaskan -->
-        <button type="button" onclick="switchTab('dispatched')" id="tabBtn-dispatched"
-            class="tab-btn text-left p-2.5 sm:p-3 rounded-xl border transition flex items-center gap-2 sm:gap-2.5 cursor-pointer {{ $activeTab === 'dispatched' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:bg-[#F8FAFC]' }}">
-            <i data-lucide="send" class="w-4 h-4 shrink-0 text-current"></i>
-            <div class="min-w-0 flex-1">
-                <span class="text-[11px] sm:text-xs font-bold block leading-tight">Ditugaskan</span>
-            </div>
-            <span class="tab-badge px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 {{ $activeTab === 'dispatched' ? 'bg-white text-[#2563EB]' : 'bg-blue-50 text-[#2563EB] border border-blue-200' }}">
-                {{ $dispatched->count() }}
-            </span>
-        </button>
-
-        <!-- 3. Dikerjakan -->
-        <button type="button" onclick="switchTab('inprogress')" id="tabBtn-inprogress"
-            class="tab-btn text-left p-2.5 sm:p-3 rounded-xl border transition flex items-center gap-2 sm:gap-2.5 cursor-pointer {{ $activeTab === 'inprogress' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:bg-[#F8FAFC]' }}">
-            <i data-lucide="hard-hat" class="w-4 h-4 shrink-0 text-current"></i>
-            <div class="min-w-0 flex-1">
-                <span class="text-[11px] sm:text-xs font-bold block leading-tight">Dikerjakan</span>
-            </div>
-            <span class="tab-badge px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 {{ $activeTab === 'inprogress' ? 'bg-white text-[#2563EB]' : 'bg-blue-50 text-[#2563EB] border border-blue-200' }}">
-                {{ $inProgress->count() }}
-            </span>
-        </button>
-
-        <!-- 4. Validasi -->
-        <button type="button" onclick="switchTab('validation')" id="tabBtn-validation"
-            class="tab-btn text-left p-2.5 sm:p-3 rounded-xl border transition flex items-center gap-2 sm:gap-2.5 cursor-pointer {{ $activeTab === 'validation' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:bg-[#F8FAFC]' }}">
-            <i data-lucide="check-square" class="w-4 h-4 shrink-0 text-current"></i>
-            <div class="min-w-0 flex-1">
-                <span class="text-[11px] sm:text-xs font-bold block leading-tight">Validasi</span>
-            </div>
-            <span class="tab-badge px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 {{ $activeTab === 'validation' ? 'bg-white text-[#2563EB]' : 'bg-blue-50 text-[#2563EB] border border-blue-200' }}">
-                {{ $waitingValidation->count() }}
-            </span>
-        </button>
-
-        <!-- 5. Arsip Aduan -->
-        <button type="button" onclick="switchTab('archive')" id="tabBtn-archive"
-            class="tab-btn text-left p-2.5 sm:p-3 rounded-xl border transition flex items-center gap-2 sm:gap-2.5 cursor-pointer {{ $activeTab === 'archive' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:bg-[#F8FAFC]' }}">
-            <i data-lucide="archive" class="w-4 h-4 shrink-0 text-current"></i>
-            <div class="min-w-0 flex-1">
-                <span class="text-[11px] sm:text-xs font-bold block leading-tight">Arsip Aduan</span>
-            </div>
-            <span class="tab-badge px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 {{ $activeTab === 'archive' ? 'bg-white text-[#2563EB]' : 'bg-blue-50 text-[#2563EB] border border-blue-200' }}">
-                {{ $completed->count() }}
-            </span>
-        </button>
-
-        <!-- 6. Laporan Kinerja -->
-        <button type="button" onclick="switchTab('monitoring')" id="tabBtn-monitoring"
-            class="tab-btn text-left p-2.5 sm:p-3 rounded-xl border transition flex items-center gap-2 sm:gap-2.5 cursor-pointer {{ $activeTab === 'monitoring' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:bg-[#F8FAFC]' }}">
-            <i data-lucide="bar-chart-2" class="w-4 h-4 shrink-0 text-current"></i>
-            <div class="min-w-0 flex-1">
-                <span class="text-[11px] sm:text-xs font-bold block leading-tight">Laporan Kinerja</span>
-            </div>
-        </button>
-    </div>
+    <!-- Ringkasan Statistik Utama 6 KPI Cards -->
+    @include('partials.kpi_summary_strip', ['summary' => $summary])
 
     <!-- Wadah Kartu Terpadu Operator (Seragam Daftar Pengguna & Daftar Aduan) -->
     <div id="operatorUnifiedCard" class="card-white rounded-2xl p-5 sm:p-6 bg-white border border-[#E2E8F0] shadow-xs space-y-4 {{ in_array($activeTab, ['monitoring', 'regions-gis']) ? 'hidden' : '' }}">
@@ -256,7 +89,7 @@
                 <i data-lucide="layers" class="w-4 h-4"></i>
             </div>
             <h3 id="operatorUnifiedTitle" class="font-outfit font-bold text-sm sm:text-base text-[#0F172A]">
-                Daftar Pengaduan
+                {{ match($activeTab) { 'ready' => 'Daftar Penugasan', 'dispatched' => 'Daftar Ditugaskan', 'inprogress' => 'Sedang Dikerjakan', 'validation' => 'Daftar Validasi', 'archive' => 'Arsip Aduan', default => 'Daftar Pengaduan' } }}
             </h3>
         </div>
 
@@ -282,7 +115,7 @@
             <select id="filterDamageTypeSelect" onchange="applyFilters()" 
                 class="text-xs font-semibold rounded-xl border border-[#E2E8F0] py-2 px-3 bg-[#F8FAFC] text-[#334155] focus:outline-none focus:border-[#2563EB] focus:bg-white transition shrink-0">
                 <option value="ALL">Tipe: Semua</option>
-                <option value="minor">Ringan</option>
+                <option value="minor">Titik</option>
                 <option value="major">Berat</option>
             </select>
 
@@ -351,7 +184,7 @@
                                         </span>
                                         <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200/80 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                             <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Ringan' }}</span>
+                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Titik' }}</span>
                                         </span>
                                         <span class="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80 whitespace-nowrap truncate shrink-0 max-w-[170px]" title="{{ $c->category?->name ?? 'Infrastruktur' }}">
                                             {{ $c->category?->name ?? 'Infrastruktur' }}
@@ -446,7 +279,128 @@
             @endif
     </div>
 
-    <!-- TAB 2: LAPORAN DITUGASKAN (MENUNGGU PEKERJA LAPANGAN MULAI BEKERJA) -->
+    <!-- TAB 1b: SIAP DITUGASKAN (SUDAH DIVERIFIKASI AI) -->
+    <div id="tabPanel-ready" class="tab-panel {{ $activeTab === 'ready' ? '' : 'hidden' }} space-y-4">
+        @if($readyToDispatch->isEmpty())
+            <div class="card-white rounded-2xl p-12 text-center space-y-2 bg-white border border-[#E2E8F0]">
+                <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <h4 class="font-bold text-sm text-slate-800">Belum ada laporan siap ditugaskan</h4>
+                <p class="text-xs text-slate-400 max-w-md mx-auto">
+                    Laporan yang lolos verifikasi otomatis AI (keyakinan &ge; 80%) akan muncul di sini untuk ditugaskan ke regu lapangan.
+                </p>
+            </div>
+        @else
+            @include('partials.role_complaints_table', ['wrapId' => 'operatorTableWrap-ready', 'rowClass' => 'operator-ready-row', 'items' => $readyToDispatch, 'mode' => 'operator-ready', 'hidden' => false])
+            <div id="readyCardsContainer" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+                @foreach($readyToDispatch as $c)
+                    @php
+                        $firstPhotoUrl = $c->photos->isNotEmpty()
+                            ? ($c->photos->first()->url ?? asset('storage/' . $c->photos->first()->storage_key))
+                            : null;
+                    @endphp
+                    <div onclick="if (window.innerWidth < 768) { openOperatorModal({{ $c->id }}); }" class="complaint-ready-card card-white rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-3.5 cursor-pointer md:cursor-default"
+                        data-category="{{ $c->category_id }}"
+                        data-damage-type="{{ $c->damage_type ?? 'minor' }}"
+                        data-status="{{ $c->status }}"
+                        data-search="{{ strtolower($c->public_code . ' ' . ($c->user?->name ?? $c->citizen?->name ?? '') . ' ' . $c->title . ' ' . $c->address) }}">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 min-w-0">
+                                <div class="flex items-center gap-1.5 min-w-0 flex-nowrap overflow-hidden">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#0F172A] font-semibold text-[11px] font-mono border border-[#E2E8F0] whitespace-nowrap shrink-0">
+                                        #{{ $c->public_code }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200/80 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                        <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Titik' }}</span>
+                                    </span>
+                                    <span class="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80 whitespace-nowrap truncate shrink-0 max-w-[170px]" title="{{ $c->category?->name ?? 'Infrastruktur' }}">
+                                        {{ $c->category?->name ?? 'Infrastruktur' }}
+                                    </span>
+                                </div>
+                                <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap flex items-center gap-1 shrink-0">
+                                    <i data-lucide="clock" class="w-3 h-3 text-slate-300"></i>
+                                    <span>{{ $c->created_at->diffForHumans() }}</span>
+                                </span>
+                            </div>
+
+                            <div class="flex gap-4 items-stretch">
+                                <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-100 shrink-0 shadow-2xs">
+                                    @if($firstPhotoUrl)
+                                        <img src="{{ $firstPhotoUrl }}" alt="Foto Kerusakan" class="w-full h-full object-cover">
+                                        @if($c->photos->count() > 1)
+                                            <span class="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-lg flex items-center gap-0.5 shadow-xs">
+                                                <i data-lucide="layers" class="w-2.5 h-2.5"></i>
+                                                +{{ $c->photos->count() }}
+                                            </span>
+                                        @endif
+                                    @else
+                                        <div class="w-full h-full flex flex-col items-center justify-center text-slate-400 text-[10px] gap-1 p-2 text-center bg-slate-50">
+                                            <i data-lucide="image-off" class="w-5 h-5 text-slate-300"></i>
+                                            <span>Tanpa Foto</span>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                                    <div class="flex items-center justify-between gap-2 min-w-0">
+                                        <h4 class="font-outfit font-extrabold text-sm sm:text-base text-slate-900 tracking-tight leading-snug truncate" title="{{ $c->title }}">
+                                            {{ $c->title }}
+                                        </h4>
+                                    </div>
+                                    <div class="text-xs text-slate-600 flex items-center gap-1.5 min-w-0">
+                                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2563EB] shrink-0"></i>
+                                        <span class="truncate font-medium" title="{{ $c->address }}">{{ $c->address }}</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-xs min-w-0">
+                                        <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-blue-50/90 border border-blue-100/90 text-slate-700 min-w-0 max-w-full">
+                                            <i data-lucide="user" class="w-3 h-3 text-[#2563EB] shrink-0"></i>
+                                            <span class="font-semibold text-slate-800 text-[11px] truncate">{{ $c->citizen?->name ?? 'Warga' }}</span>
+                                            @if($c->citizen?->phone)
+                                                <span class="text-blue-300 shrink-0">•</span>
+                                                <span class="font-mono text-slate-600 font-medium text-[10.5px] shrink-0">{{ $c->citizen->phone }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="relative z-10 hidden md:block">
+                                        <button type="button" onclick="openOperatorModal({{ $c->id }})" class="text-xs font-bold text-[#2563EB] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                                            <span>Lihat Rincian Lengkap &amp; Foto</span>
+                                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10.5px] inline-flex items-center gap-1">
+                                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                                <span>Diverifikasi AI</span>
+                            </span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openDispatchModal({{ $c->id }})"
+                                    class="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition cursor-pointer">
+                                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                    <span>Tugaskan</span>
+                                </button>
+                                <button type="button" onclick="confirmRejectComplaint({{ $c->id }}, '{{ $c->public_code }}')"
+                                    title="Tolak Laporan" aria-label="Tolak Laporan"
+                                    class="w-8 h-8 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-red-200 inline-flex items-center justify-center transition cursor-pointer shrink-0">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <div id="emptyFilterNotice-ready" class="hidden card-white rounded-2xl p-8 text-center text-slate-400 text-xs bg-white border border-slate-200">
+                Tidak ditemukan laporan penugasan yang cocok dengan filter yang dipilih.
+            </div>
+        @endif
+    </div>
+
+    <!-- TAB 2: LAPORAN DITUGASKAN (MENUNGGU PENGAWAS LAPANGAN MULAI BEKERJA) -->
     <div id="tabPanel-dispatched" class="tab-panel {{ $activeTab === 'dispatched' ? '' : 'hidden' }} space-y-4">
         <div class="space-y-4">
             @if($dispatched->isEmpty())
@@ -479,7 +433,7 @@
                                         </span>
                                         <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200/80 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                             <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Ringan' }}</span>
+                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Titik' }}</span>
                                         </span>
                                         <span class="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80 whitespace-nowrap truncate shrink-0 max-w-[170px]" title="{{ $c->category?->name ?? 'Infrastruktur' }}">
                                             {{ $c->category?->name ?? 'Infrastruktur' }}
@@ -573,7 +527,7 @@
                                         @else
                                             <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px] flex items-center gap-1.5">
                                                 <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
-                                                <span>Belum Ditunjuk Regu</span>
+                                                <span>Regu Belum Ditunjuk</span>
                                             </span>
                                         @endif
                                     </div>
@@ -637,7 +591,7 @@
                                         </span>
                                         <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200/80 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                             <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Ringan' }}</span>
+                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Titik' }}</span>
                                         </span>
                                         <span class="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80 whitespace-nowrap truncate shrink-0 max-w-[170px]" title="{{ $c->category?->name ?? 'Infrastruktur' }}">
                                             {{ $c->category?->name ?? 'Infrastruktur' }}
@@ -730,127 +684,75 @@
         </div>
     </div>
 
-    <!-- TAB 4: VALIDASI PENYELESAIAN AKHIR -->
+    <!-- TAB 4: VALIDASI HASIL PENGERJAAN (AI + RADIUS LOKASI) -->
     <div id="tabPanel-validation" class="tab-panel {{ $activeTab === 'validation' ? '' : 'hidden' }} space-y-4">
-        <div class="space-y-4">
-            @if($waitingValidation->isEmpty())
-                <div class="card-white rounded-2xl p-12 text-center text-slate-400 text-xs bg-white border border-[#E2E8F0]">
-                    Tidak ada laporan yang sedang menunggu validasi selesai.
+        @if($waitingValidation->isEmpty())
+            <div class="card-white rounded-2xl p-12 text-center space-y-2 bg-white border border-[#E2E8F0]">
+                <div class="w-10 h-10 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
                 </div>
-            @else
-                @include('partials.role_complaints_table', ['wrapId' => 'operatorTableWrap-validation', 'rowClass' => 'operator-validation-row', 'items' => $waitingValidation, 'mode' => 'operator-validation', 'hidden' => false])
-                <div id="validationCardsContainer" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    @foreach($waitingValidation as $c)
-                        @php
-                            $disp = $c->latestDisposition;
-                            $beforePhoto = $c->photos->where('type', 'evidence_before')->first() ?? $c->photos->first();
-                            $afterPhoto = $c->photos->where('type', 'resolution_after')->first() ?? $c->photos->last();
-                            $beforeUrl = $beforePhoto ? ($beforePhoto->url ?? asset('storage/' . $beforePhoto->storage_key)) : null;
-                            $afterUrl = $afterPhoto && $afterPhoto->id !== ($beforePhoto?->id) ? ($afterPhoto->url ?? asset('storage/' . $afterPhoto->storage_key)) : null;
-                        @endphp
-                        <div onclick="if (window.innerWidth < 768) { openOperatorModal({{ $c->id }}); }" class="complaint-validation-card card-white rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-3.5 cursor-pointer md:cursor-default"
-                            data-category="{{ $c->category_id }}"
-                            data-damage-type="{{ $c->damage_type ?? 'minor' }}"
-                            data-search="{{ strtolower($c->public_code . ' ' . ($c->user?->name ?? $c->citizen?->name ?? '') . ' ' . $c->title . ' ' . $c->address) }}">
-                            
-                            <div class="space-y-3">
-                                <!-- 1. Header Card: 1 Baris Sejajar - Kode + Tipe + Kategori (Kiri) & Waktu (Kanan) -->
-                                <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 min-w-0">
-                                    <div class="flex items-center gap-1.5 min-w-0 flex-nowrap overflow-hidden">
-                                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#0F172A] font-semibold text-[11px] font-mono border border-[#E2E8F0] whitespace-nowrap shrink-0">
-                                            #{{ $c->public_code }}
-                                        </span>
-                                        <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200/80 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                            <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Ringan' }}</span>
-                                        </span>
-                                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80 whitespace-nowrap truncate shrink-0 max-w-[170px]" title="{{ $c->category?->name ?? 'Infrastruktur' }}">
-                                            {{ $c->category?->name ?? 'Infrastruktur' }}
-                                        </span>
-                                    </div>
-                                    <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap flex items-center gap-1 shrink-0">
-                                        <i data-lucide="clock" class="w-3 h-3 text-slate-300"></i>
-                                        <span>{{ $c->created_at->diffForHumans() }}</span>
+                <h4 class="font-bold text-sm text-slate-800">Belum ada laporan menunggu validasi</h4>
+                <p class="text-xs text-slate-400 max-w-md mx-auto">
+                    Laporan yang bukti perbaikannya memerlukan tinjauan validasi lokasi &amp; foto AI akan muncul di sini.
+                </p>
+            </div>
+        @else
+            @include('partials.role_complaints_table', ['wrapId' => 'operatorTableWrap-validation', 'rowClass' => 'operator-validation-row', 'items' => $waitingValidation, 'mode' => 'operator-validation', 'hidden' => false])
+            <div id="validationCardsContainer" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+                @foreach($waitingValidation as $c)
+                    @php
+                        $firstPhotoUrl = $c->photos->isNotEmpty()
+                            ? ($c->photos->first()->url ?? asset('storage/' . $c->photos->first()->storage_key))
+                            : null;
+                    @endphp
+                    <div onclick="openOperatorModal({{ $c->id }})" class="complaint-validation-card card-white rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 hover:border-amber-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-3.5 cursor-pointer"
+                        data-category="{{ $c->category_id }}"
+                        data-damage-type="{{ $c->damage_type ?? 'minor' }}"
+                        data-status="{{ $c->status }}"
+                        data-search="{{ strtolower($c->public_code . ' ' . ($c->user?->name ?? $c->citizen?->name ?? '') . ' ' . $c->title . ' ' . $c->address) }}">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 min-w-0">
+                                <div class="flex items-center gap-1.5 min-w-0 flex-nowrap overflow-hidden">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#0F172A] font-semibold text-[11px] font-mono border border-[#E2E8F0] whitespace-nowrap shrink-0">
+                                        #{{ $c->public_code }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-50 text-amber-700 border border-amber-300 whitespace-nowrap shrink-0">
+                                        VALIDASI
                                     </span>
                                 </div>
-
-                                <!-- 2. Konten Utama: 1 Foto Bukti + Rincian (Sejajar Sempurna) -->
-                                <div class="flex gap-4 items-stretch">
-                                    <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-100 shrink-0 shadow-2xs">
-                                        @if($afterUrl)
-                                            <img src="{{ $afterUrl }}" alt="Hasil Perbaikan" class="w-full h-full object-cover">
-                                            <span class="absolute bottom-1.5 left-1.5 bg-emerald-800/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
-                                                Hasil Selesai
-                                            </span>
-                                        @elseif($beforeUrl)
-                                            <img src="{{ $beforeUrl }}" alt="Kondisi Awal" class="w-full h-full object-cover">
-                                            <span class="absolute bottom-1.5 left-1.5 bg-black/70 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
-                                                Foto Awal
-                                            </span>
-                                        @else
-                                            <div class="w-full h-full flex flex-col items-center justify-center text-slate-400 text-[10px] gap-1 p-2 text-center bg-slate-50">
-                                                <i data-lucide="image-off" class="w-5 h-5 text-slate-300"></i>
-                                                <span>Tanpa Foto</span>
-                                            </div>
-                                        @endif
+                                <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap flex items-center gap-1 shrink-0">
+                                    <i data-lucide="clock" class="w-3 h-3 text-slate-300"></i>
+                                    <span>{{ $c->created_at->diffForHumans() }}</span>
+                                </span>
+                            </div>
+                            <div class="flex gap-4 items-stretch">
+                                <div class="relative w-24 h-24 rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-100 shrink-0">
+                                    @if($firstPhotoUrl)
+                                        <img src="{{ $firstPhotoUrl }}" alt="Foto Bukti" class="w-full h-full object-cover">
+                                    @else
+                                        <div class="w-full h-full flex items-center justify-center text-slate-400 text-[10px]">Tanpa Foto</div>
+                                    @endif
+                                </div>
+                                <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                                    <h4 class="font-outfit font-extrabold text-sm sm:text-base text-slate-900 truncate">{{ $c->title }}</h4>
+                                    <div class="text-xs text-slate-600 flex items-center gap-1.5 min-w-0">
+                                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2563EB] shrink-0"></i>
+                                        <span class="truncate">{{ $c->address }}</span>
                                     </div>
-
-                                    <!-- Rincian Informasi Aduan: Sejajar Sempurna dengan Foto -->
-                                    <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                                        <!-- Baris 1: Judul Laporan -->
-                                        <div class="flex items-center justify-between gap-2 min-w-0">
-                                            <h4 class="font-outfit font-extrabold text-sm sm:text-base text-slate-900 tracking-tight leading-snug truncate" title="{{ $c->title }}">
-                                                {{ $c->title }}
-                                            </h4>
-                                        </div>
-
-                                        <!-- Baris 2: Lokasi Fisik (1 Baris Rapi) -->
-                                        <div class="text-xs text-slate-600 flex items-center gap-1.5 min-w-0">
-                                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2563EB] shrink-0"></i>
-                                            <span class="truncate font-medium" title="{{ $c->address }}">{{ $c->address }}</span>
-                                        </div>
-
-                                        <!-- Baris 3: Info Pelapor & No Telepon (1 Baris Rapi) -->
-                                        <div class="flex items-center gap-2 text-xs min-w-0">
-                                            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-blue-50/90 border border-blue-100/90 text-slate-700 min-w-0 max-w-full">
-                                                <i data-lucide="user" class="w-3 h-3 text-[#2563EB] shrink-0"></i>
-                                                <span class="font-semibold text-slate-800 text-[11px] truncate">{{ $c->citizen?->name ?? 'Warga' }}</span>
-                                                @if($c->citizen?->phone)
-                                                    <span class="text-blue-300 shrink-0">•</span>
-                                                    <span class="font-mono text-slate-600 font-medium text-[10.5px] shrink-0">{{ $c->citizen->phone }}</span>
-                                                @endif
-                                            </div>
-                                        </div>
-
-                                        <!-- Baris 4: Tombol Detail Lengkap & Foto (1 Baris Rapi) -->
-                                        <div class="relative z-10 hidden md:block">
-                                            <button type="button" onclick="openOperatorModal({{ $c->id }})" class="text-xs font-bold text-[#2563EB] hover:underline inline-flex items-center gap-1 cursor-pointer">
-                                                <span>Lihat Rincian Lengkap & Foto</span>
-                                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                                            </button>
-                                        </div>
-                                    </div>
+                                    <button type="button" onclick="event.stopPropagation(); openOperatorModal({{ $c->id }})" class="text-xs font-bold text-[#2563EB] hover:underline inline-flex items-center gap-1 w-fit cursor-pointer">
+                                        <span>Tinjau Bukti &amp; Validasi</span>
+                                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                    </button>
                                 </div>
                             </div>
-
-                            <!-- 3. Tombol Aksi Validasi (Full-width Dominan Biru) -->
-                            <div onclick="event.stopPropagation();" class="pt-3 border-t border-slate-100/90 cursor-default">
-                                <button type="button" onclick="openValidationModal({{ $c->id }})" 
-                                    class="w-full py-2.5 px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-bold text-xs shadow-xs hover:shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
-                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                                    <span>Lakukan Validasi</span>
-                                </button>
-                            </div>
                         </div>
-                    @endforeach
-                </div>
-
-                <!-- Notifikasi Filter Kosong Tab Validasi -->
-                <div id="emptyFilterNotice-validation" class="hidden card-white rounded-2xl p-8 text-center text-slate-400 text-xs bg-white border border-slate-200">
-                    Tidak ditemukan laporan validasi yang cocok dengan filter yang dipilih.
-                </div>
-            @endif
-        </div>
+                    </div>
+                @endforeach
+            </div>
+            <div id="emptyFilterNotice-validation" class="hidden card-white rounded-2xl p-8 text-center text-slate-400 text-xs bg-white border border-slate-200">
+                Tidak ditemukan laporan validasi yang cocok dengan filter yang dipilih.
+            </div>
+        @endif
     </div>
 
     <!-- TAB 5: ARSIP LAPORAN SELESAI & PERMANEN -->
@@ -887,7 +789,7 @@
                                     </span>
                                     <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                         <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                        <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Ringan' }}</span>
+                                        <span>{{ $c->damage_type === 'major' ? 'Berat' : 'Titik' }}</span>
                                     </span>
                                     @if($isRejected)
                                         <span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold whitespace-nowrap shrink-0">
@@ -1043,251 +945,286 @@
 
 </div>
 
-<!-- Pop-up Modal Detail Lengkap Operator (Desain 1:1 Landing Page & Admin SI-APPIK V2 — 760px Desktop & Mobile Bottom Sheet) -->
-<div id="operatorDetailModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-3.5 sm:p-5 bg-slate-900/65 overscroll-contain">
-    <div class="bg-white w-full sm:max-w-[760px] rounded-[24px] shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#E2E8F0] overflow-hidden flex flex-col max-h-[86vh] sm:max-h-[90vh]">
+<!-- Pop-up Modal Detail Lengkap Operator (1:1 Konsisten Landing Page Blue & Cream V2) -->
+<div id="operatorDetailModal" class="fixed inset-0 z-[99999] hidden flex items-end sm:items-center justify-center p-0 sm:p-6 bg-[#183654]/65 backdrop-blur-[3px] overscroll-contain">
+    <div class="bg-white w-full sm:max-w-[820px] rounded-t-[14px] sm:rounded-[12px] border-t-[4px] border-t-[#3368A0] shadow-[0_24px_64px_rgba(12,28,46,0.36)] overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh]">
 
-        <!-- Drag Handle Khusus Mobile Bottom Sheet -->
-        <div class="sm:hidden flex justify-center pt-3 pb-1 bg-white shrink-0">
-            <span class="w-11 h-1 rounded-full bg-[#CBD5E1]"></span>
+        <!-- Subtle Mobile Bottom Sheet Drag Cue -->
+        <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-white shrink-0">
+            <span class="w-10 h-1 rounded-full bg-[#C8DFDB]"></span>
         </div>
 
-        <!-- Sticky Modal Top Header (3 Badge 1 Baris + Tanggal & Kode Aduan + Tombol X di Tengah Kanan) -->
-        <div class="px-4 sm:px-7 pt-2.5 pb-3.5 sm:py-5 border-b border-[#E2E8F0] bg-white flex items-center justify-between gap-2.5 shrink-0">
-            <div class="min-w-0 flex-1 space-y-2">
-                <!-- Baris 1: Selalu 1 Baris di Mobile & Desktop (Status di Kiri) -->
-                <div class="flex items-center gap-1 sm:gap-2 flex-nowrap overflow-x-auto no-scrollbar">
-                    <span id="opModalStatusBadge" class="shrink-0 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold whitespace-nowrap border bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]">
-                        STATUS
+        <!-- Scrollable Main Surface (1:1 Layout Landing Page Blue & Cream V2) -->
+        <div class="px-5 pt-4 pb-5 sm:px-8 sm:pt-7 sm:pb-6 overflow-y-auto space-y-5 flex-1 overscroll-contain bg-white" style="-webkit-overflow-scrolling: touch;">
+
+            <!-- Top Row: Solid Status Badge + Code & Date + Close Button -->
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+                    <span id="opModalStatusBadge" class="shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#047857] text-white leading-none">
+                        Selesai
                     </span>
-                    <span id="opModalTypeBadge" class="shrink-0 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] inline-flex items-center gap-1 whitespace-nowrap">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#DC2626] shrink-0"></span>
-                        <span>Kerusakan Ringan</span>
-                    </span>
-                    <span id="opModalCategoryBadge" class="shrink min-w-0 truncate px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#F1F5F9] text-[#475569] font-semibold text-[10.5px] sm:text-xs border border-[#E2E8F0]">
-                        Kategori
+                    <span class="text-[12.5px] sm:text-[13px] text-[#49637A] font-normal">
+                        <span id="opModalCode" class="font-semibold text-[#183654]">#ADU-0000</span>
+                        <span class="mx-1.5">&bull;</span>
+                        <span>Dilaporkan <span id="opModalDate">03 Des 2026</span></span>
                     </span>
                 </div>
 
-                <!-- Baris 2: Tanggal Aduan + Kode Aduan -->
-                <div class="flex items-center flex-wrap gap-2 text-[11.5px] sm:text-[13px] text-[#475569]">
-                    <div class="flex items-center gap-1.5 font-medium">
-                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#64748B] shrink-0"></i>
-                        <span id="opModalDate">03 Sep 2026</span>
-                    </div>
-                    <span class="text-slate-300">&bull;</span>
-                    <span id="opModalCode" class="font-mono font-bold text-[#2563EB] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px]">#ADU-0000</span>
-                </div>
+                <button type="button" onclick="closeOperatorModal()" aria-label="Tutup Rincian"
+                    class="w-10 h-10 sm:w-9 sm:h-9 rounded-[8px] bg-[#F2EFE7] hover:bg-[#E6E2D8] text-[#183654] flex items-center justify-center transition cursor-pointer shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
             </div>
 
-            <button type="button" onclick="closeOperatorModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[#F8FAFC] hover:bg-slate-100 text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] flex items-center justify-center transition cursor-pointer shrink-0" title="Tutup Detail" aria-label="Tutup Rincian">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-        </div>
-
-        <!-- Modal Scrollable Body -->
-        <div class="px-5 py-4 sm:px-7 sm:py-5 overflow-y-auto space-y-4 flex-1 overscroll-contain bg-white" style="-webkit-overflow-scrolling: touch;">
-
-            <!-- Judul Aduan -->
-            <h3 id="opModalTitle" class="font-outfit font-bold text-lg sm:text-xl text-[#0F172A] leading-snug">
-                Judul Laporan
-            </h3>
-
-            <!-- 1. Galeri Foto Berdampingan 2 Kolom (Rasio 16:10 Side-by-Side) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
-                <!-- Kiri: Foto Kondisi Lokasi -->
-                <div id="opModalCitizenPhotoSection" class="space-y-1.5">
-                    <div class="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#1E293B] relative flex items-center justify-center">
-                        <img id="opModalCitizenPhoto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Foto Kondisi Lokasi" class="w-full h-full object-cover">
-                        <div class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#0F172A]/85 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
-                            <i data-lucide="camera" class="w-3 h-3 shrink-0 hidden sm:inline"></i>
-                            <span id="opModalCitizenPhotoLabel">Foto Kondisi Lokasi</span>
-                        </div>
-                    </div>
-                    <div id="opModalCitizenGallery" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
-                </div>
-
-                <!-- Kanan: Foto Hasil Pengerjaan (Selalu tampil berdampingan, placeholder bila belum ada) -->
-                <div id="opModalOfficerPhotoSection" class="space-y-1.5">
-                    <div id="opModalOfficerBox" class="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center">
-                        <img id="opModalOfficerPhoto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Foto Hasil Pengerjaan" class="w-full h-full object-cover">
-                        <div id="opModalOfficerPlaceholder" class="hidden inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-[#047857] bg-[#ECFDF5]">
-                            <i id="opModalOfficerIcon" data-lucide="clock" class="w-5 h-5 mb-1 text-[#10B981]"></i>
-                            <span id="opModalOfficerPlaceholderText" class="text-[11px] sm:text-xs font-semibold leading-tight">Menunggu Foto Hasil Pengerjaan</span>
-                        </div>
-                        <div id="opModalOfficerPill" class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
-                            <i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i>
-                            <span id="opModalOfficerPhotoLabel">Foto Hasil Pengerjaan</span>
-                        </div>
-                    </div>
-                    <div id="opModalOfficerGallery" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
-                </div>
+            <!-- Title & Category • Damage Type Subtitle -->
+            <div class="space-y-1">
+                <h3 id="opModalTitle" class="font-outfit font-bold text-[20px] sm:text-[24px] text-[#183654] leading-tight">
+                    Judul Laporan
+                </h3>
+                <p class="text-[13px] sm:text-[13.5px] text-[#49637A] flex items-center flex-wrap gap-1.5">
+                    <span id="opModalCategoryBadge">Infrastruktur</span>
+                    <span>&bull;</span>
+                    <span id="opModalTypeBadge">Kerusakan Titik</span>
+                </p>
             </div>
 
-            <!-- 2. Grid Informasi Pelapor & Lokasi (2 Kolom Seimbang) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
-                <!-- Kartu Kiri: Pelapor Aduan -->
-                <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#475569] uppercase tracking-wider">
-                        <i data-lucide="user" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-                        <span>Pelapor Aduan</span>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span id="opModalCitizenName" class="font-outfit font-bold text-sm sm:text-base text-[#0F172A] truncate">Nama Pelapor</span>
-                        <span id="opModalAnonymousBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Anonim</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-[#047857]">
-                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#10B981] shrink-0"></i>
-                        <a id="opModalCitizenPhone" href="#" class="font-mono hover:underline text-[#047857]">08123456789</a>
-                    </div>
-                </div>
-
-                <!-- Kartu Kanan: Lokasi Kerusakan -->
-                <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 flex flex-col justify-between">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#475569] uppercase tracking-wider">
-                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-                            <span>Lokasi Kerusakan</span>
-                        </div>
-                        <p id="opModalFullAddress" class="text-xs sm:text-[13px] font-semibold text-[#0F172A] leading-relaxed">
-                            Alamat lokasi kerusakan...
-                        </p>
-                        <span id="opModalRoad" class="hidden"></span>
-                        <span id="opModalVillage" class="hidden"></span>
-                        <span id="opModalDistrict" class="hidden"></span>
-                        <span id="opModalRegency" class="hidden"></span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 pt-0.5">
-                        <span id="opModalCoords" class="hidden">-</span>
-                        <button type="button" onclick="const c = (document.getElementById('opModalCoords')?.textContent || '').trim(); if(c && c !== '-') window.open('https://www.google.com/maps?q=' + encodeURIComponent(c.replace(/\s+/g,'')), '_blank', 'noopener');"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] border border-[#BFDBFE] text-xs font-bold transition cursor-pointer">
-                            <i data-lucide="map" class="w-3.5 h-3.5"></i>
-                            <span>Buka di Peta</span>
+            <!-- 1. Side-by-Side Before & After Photos (1:1 Landing Page + Panah Kiri/Kanan Saat > 1 Foto) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div id="opModalCitizenPhotoSection">
+                    <div class="aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#183654] relative flex items-center justify-center group">
+                        <img id="opModalCitizenPhoto" onclick="window.openPhotoLightbox(this.src)" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Kondisi Dilaporkan" class="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.03]">
+                        <button type="button" id="opPhotoPrevBtn" onclick="event.stopPropagation(); stepOpCitizenPhoto(-1)" aria-label="Foto sebelumnya"
+                            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
                         </button>
+                        <button type="button" id="opPhotoNextBtn" onclick="event.stopPropagation(); stepOpCitizenPhoto(1)" aria-label="Foto berikutnya"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                        <span id="opPhotoCounter" class="hidden absolute top-2.5 right-2.5 bg-[#183654]/80 text-white text-[10.5px] font-bold px-2 py-0.5 rounded-[6px] pointer-events-none z-10">1/1</span>
+                        <div class="absolute bottom-3 left-3 bg-[#183654]/92 text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] pointer-events-none">
+                            <span id="opModalCitizenPhotoLabel">Kondisi Dilaporkan</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="opModalOfficerPhotoSection">
+                    <div id="opModalOfficerBox" class="aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#F2EFE7] relative flex items-center justify-center group">
+                        <img id="opModalOfficerPhoto" onclick="window.openPhotoLightbox(this.src)" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Hasil Perbaikan" class="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.03]">
+                        <button type="button" id="opOfficerPhotoPrevBtn" onclick="event.stopPropagation(); stepOpOfficerPhoto(-1)" aria-label="Foto hasil sebelumnya"
+                            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" id="opOfficerPhotoNextBtn" onclick="event.stopPropagation(); stepOpOfficerPhoto(1)" aria-label="Foto hasil berikutnya"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                        <span id="opOfficerPhotoCounter" class="hidden absolute top-2.5 right-2.5 bg-[#183654]/80 text-white text-[10.5px] font-bold px-2 py-0.5 rounded-[6px] pointer-events-none z-10">1/1</span>
+                        <div id="opModalOfficerPlaceholder" class="hidden inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#F2EFE7] text-[#49637A]">
+                            <i id="opModalOfficerIcon" data-lucide="clock" class="w-5 h-5 mb-1.5 text-[#3368A0]"></i>
+                            <span id="opModalOfficerPlaceholderText" class="text-xs font-bold text-[#183654] leading-tight">Menunggu Dokumentasi Perbaikan</span>
+                        </div>
+                        <div id="opModalOfficerPill" class="absolute bottom-3 left-3 bg-[#047857] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] inline-flex items-center gap-1 pointer-events-none">
+                            <span>&#10003;</span>
+                            <span id="opModalOfficerPhotoLabel">Hasil Perbaikan</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 3. Regu Penanganan Lapangan -->
-            <div id="opModalOfficerCard" class="hidden p-3.5 sm:p-4 rounded-2xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2.5">
-                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                            <i data-lucide="hard-hat" class="w-4 h-4"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] text-[#2563EB] font-extrabold uppercase tracking-wider block">Regu Lapangan Pelaksana</span>
-                            <h4 id="opModalTeamName" class="font-outfit font-bold text-xs sm:text-sm text-[#0F172A] break-words leading-snug">
-                                Regu Aspal 01 - Lasusua
-                            </h4>
-                            <span id="opModalOfficerDept" class="text-[11px] font-medium text-[#475569] block break-words mt-0.5">
-                                Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
-                            </span>
+            <!-- 2. Warm Cream #F2EFE7 Info Block (1:1 Landing Page) -->
+            <div class="bg-[#F2EFE7] rounded-[8px] p-5 sm:px-6 sm:py-5 space-y-4">
+                <div class="space-y-1.5">
+                    <span class="text-[12px] font-semibold text-[#49637A] block">Lokasi Kerusakan</span>
+                    <p id="opModalFullAddress" class="text-[15px] font-bold text-[#183654] leading-snug">
+                        Alamat lokasi kerusakan...
+                    </p>
+                    <span id="opModalRoad" class="hidden"></span>
+                    <span id="opModalVillage" class="hidden"></span>
+                    <span id="opModalDistrict" class="hidden"></span>
+                    <span id="opModalRegency" class="hidden"></span>
+                    <span id="opModalCoords" class="hidden">-</span>
+                </div>
+
+                <div class="h-[1px] bg-[#C8DFDB] w-full"></div>
+
+                <div class="space-y-3.5">
+                    <div class="space-y-0.5">
+                        <span class="text-[12px] font-semibold text-[#49637A] block">Ditangani oleh</span>
+                        <p id="opModalHandledBy" class="text-[15px] font-bold text-[#183654] leading-snug">
+                            Menunggu Penugasan Regu, Dinas PUPR
+                        </p>
+                    </div>
+
+                    <div class="space-y-0.5">
+                        <span class="text-[12px] font-semibold text-[#49637A] block">Warga Pelapor</span>
+                        <div class="flex items-center gap-2 flex-wrap text-[14px] font-medium text-[#2E4A66] leading-snug">
+                            <span id="opModalCitizenName" class="font-semibold text-[#183654]">Nama Pelapor</span>
+                            <span id="opModalAnonymousBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] bg-[#183654] text-white">Anonim</span>
+                            <span class="text-[#C8DFDB]">&bull;</span>
+                            <a id="opModalCitizenPhone" href="#" class="font-mono text-[12.5px] font-semibold text-[#047857] hover:underline">-</a>
                         </div>
                     </div>
-                    <div id="opModalDeadlineBox" class="flex sm:block items-center justify-between sm:text-right gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#BFDBFE]/50 shrink-0">
-                        <span class="text-[10px] text-[#64748B] font-medium sm:block">Batas Waktu:</span>
-                        <span id="opModalOfficerDeadline" class="text-xs font-bold text-[#2563EB] bg-white px-2.5 py-0.5 rounded-lg border border-[#BFDBFE] inline-block sm:mt-0.5">-</span>
+                </div>
+            </div>
+
+            <!-- 3. PROGRES PENANGANAN ADUAN (4-Step Connected Tracker) -->
+            <div class="pt-1 space-y-3">
+                <span class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#49637A] block">
+                    PROGRES PENANGANAN ADUAN
+                </span>
+                <div id="opModalTimeline" class="relative">
+                    <div class="hidden sm:block absolute top-[6px] left-[6px] right-[6px] h-[2.5px] bg-[#E6E2D8] rounded-full z-0" aria-hidden="true">
+                        <div id="opProgressFill" class="h-full bg-[#3368A0] rounded-full transition-all duration-500" style="width: 0%;"></div>
+                    </div>
+
+                    <div class="flex flex-col sm:grid sm:grid-cols-4 sm:gap-x-3 relative z-10">
+                        <div class="flex sm:flex-col items-stretch sm:items-start gap-3.5 sm:gap-2" data-step="1">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#3368A0] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                                <span data-mobile-connector="1" class="sm:hidden w-[2.5px] flex-1 min-h-[22px] bg-[#E6E2D8] my-1 rounded-full"></span>
+                            </div>
+                            <div class="flex-1 pb-3.5 sm:pb-0 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-bold text-[#183654] leading-tight">Dilaporkan</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Tercatat</span>
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-stretch sm:items-start gap-3.5 sm:gap-2" data-step="2">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                                <span data-mobile-connector="2" class="sm:hidden w-[2.5px] flex-1 min-h-[22px] bg-[#E6E2D8] my-1 rounded-full"></span>
+                            </div>
+                            <div class="flex-1 pb-3.5 sm:pb-0 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight">Diverifikasi</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Operator PUPR</span>
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-stretch sm:items-start gap-3.5 sm:gap-2" data-step="3">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                                <span data-mobile-connector="3" class="sm:hidden w-[2.5px] flex-1 min-h-[22px] bg-[#E6E2D8] my-1 rounded-full"></span>
+                            </div>
+                            <div class="flex-1 pb-3.5 sm:pb-0 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight">Dikerjakan Regu</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Personil Lapangan</span>
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-stretch sm:items-end sm:text-right gap-3.5 sm:gap-2" data-step="4">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                            </div>
+                            <div class="flex-1 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight">Selesai Validasi</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Uji Mutu</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Detail Internal: Regu Penanganan Lapangan -->
+            <div id="opModalOfficerCard" class="hidden p-4 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <span class="text-[10.5px] text-[#49637A] font-bold uppercase tracking-wider block">Koordinasi Regu Lapangan</span>
+                        <h4 id="opModalTeamName" class="font-outfit font-bold text-[14px] text-[#183654] break-words leading-snug">
+                            Regu Aspal 01 - Lasusua
+                        </h4>
+                        <span id="opModalOfficerDept" class="text-[11.5px] font-medium text-[#49637A] block break-words mt-0.5">
+                            Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
+                        </span>
+                    </div>
+                    <div id="opModalDeadlineBox" class="flex sm:block items-center justify-between sm:text-right gap-2 shrink-0">
+                        <span class="text-[10.5px] text-[#49637A] font-medium sm:block">Batas Waktu:</span>
+                        <span id="opModalOfficerDeadline" class="text-[11.5px] font-bold text-[#3368A0] bg-[#EAF2FA] px-2.5 py-0.5 rounded-[6px] inline-block sm:mt-0.5">-</span>
                     </div>
                 </div>
 
-                <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <div class="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
-                            <i data-lucide="crown" class="w-3.5 h-3.5"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] text-[#64748B] font-bold block leading-none">Ketua Regu:</span>
-                            <span id="opModalTeamLeader" class="font-bold text-[#0F172A] break-words block mt-0.5">Nama Ketua Regu</span>
-                        </div>
+                <div class="p-2.5 rounded-[8px] bg-white border border-[#E6E2D8] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <span class="text-[10px] text-[#49637A] font-bold block leading-none">Pengawas Lapangan:</span>
+                        <span id="opModalTeamLeader" class="font-bold text-[#183654] break-words block mt-0.5">Nama Pengawas Lapangan</span>
                     </div>
-                    <a id="opModalTeamPhone" href="#" class="px-2.5 py-1 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] font-bold font-mono text-xs flex items-center gap-1.5 transition shrink-0">
+                    <a id="opModalTeamPhone" href="#" class="px-2.5 py-1 rounded-[6px] bg-[#EAF2FA] hover:bg-[#3368A0] text-[#3368A0] hover:text-white font-bold font-mono text-xs flex items-center gap-1.5 transition shrink-0">
                         <i data-lucide="phone-call" class="w-3 h-3"></i>
-                        <span id="opModalTeamPhoneText">081234567816</span>
+                        <span id="opModalTeamPhoneText">-</span>
                     </a>
                 </div>
 
                 <span id="opModalOfficerName" class="hidden"></span>
                 <span id="opModalOfficerPhone" class="hidden"></span>
 
-                <div id="opModalInstructionRow" class="hidden text-xs text-[#475569] flex items-start gap-1.5 pt-1.5 border-t border-[#BFDBFE]/60">
-                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5"></i>
-                    <span>Instruksi: <span id="opModalOfficerInstruction" class="text-[#0F172A] font-medium italic">Lakukan perbaikan</span></span>
+                <div id="opModalInstructionRow" class="hidden text-xs text-[#49637A] flex items-start gap-1.5 pt-1.5 border-t border-[#E6E2D8]">
+                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-[#3368A0] shrink-0 mt-0.5"></i>
+                    <span>Instruksi: <span id="opModalOfficerInstruction" class="text-[#183654] font-medium italic">Lakukan perbaikan</span></span>
                 </div>
             </div>
 
-            <!-- 4. Detail Kerusakan Ruas Panjang (Major) -->
-            <div id="opModalMajorRoadBox" class="hidden p-4 rounded-2xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2 text-xs">
-                <div class="flex items-center justify-between font-bold text-[#2563EB]">
-                    <span class="flex items-center gap-1.5">
-                        <i data-lucide="route" class="w-4 h-4"></i>
-                        <span>Kerusakan Ruas Panjang</span>
-                    </span>
-                    <span id="opModalRoadLengthBadge" class="text-[10px] text-white bg-[#2563EB] px-2.5 py-0.5 rounded-full font-bold">
-                        ≥ 500 Meter
-                    </span>
+            <!-- 5. Detail Kerusakan Ruas Panjang (Major) -->
+            <div id="opModalMajorRoadBox" class="hidden bg-[#F2EFE7] border-l-[4px] border-l-[#3368A0] rounded-[8px] p-4 space-y-2 text-xs">
+                <div class="flex items-center justify-between font-bold text-[#183654]">
+                    <span>Detail Kerusakan Ruas Jalan</span>
+                    <span id="opModalRoadLengthBadge" class="text-[10px] text-white bg-[#3368A0] px-2.5 py-0.5 rounded-full font-bold">≥ 500 Meter</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Estimasi Panjang:</span>
-                        <span id="opModalRoadLength" class="font-bold text-[#0F172A]">-</span>
+                    <div class="p-2.5 rounded-[6px] bg-white border border-[#E6E2D8]">
+                        <span class="text-[10px] text-[#49637A] block font-semibold">Estimasi Panjang:</span>
+                        <span id="opModalRoadLength" class="font-bold text-[#183654]">-</span>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Kondisi:</span>
-                        <span id="opModalRoadCondition" class="font-bold text-[#0F172A]">-</span>
+                    <div class="p-2.5 rounded-[6px] bg-white border border-[#E6E2D8]">
+                        <span class="text-[10px] text-[#49637A] block font-semibold">Kondisi:</span>
+                        <span id="opModalRoadCondition" class="font-bold text-[#183654]">-</span>
                     </div>
                 </div>
-                <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] font-mono text-[11px] text-[#334155] space-y-0.5">
-                    <div><span class="font-bold text-[#2563EB]">Awal:</span> <span id="opModalStartCoords">-</span></div>
-                    <div><span class="font-bold text-[#0F172A]">Akhir:</span> <span id="opModalEndCoords">-</span></div>
+                <div class="p-2.5 rounded-[6px] bg-white border border-[#E6E2D8] font-mono text-[11px] text-[#2E4A66] space-y-0.5">
+                    <div><span class="font-bold text-[#3368A0]">Awal:</span> <span id="opModalStartCoords">-</span></div>
+                    <div><span class="font-bold text-[#183654]">Akhir:</span> <span id="opModalEndCoords">-</span></div>
                 </div>
             </div>
 
-            <!-- 5. Deskripsi Lengkap -->
+            <!-- 6. Deskripsi Lengkap -->
             <div class="space-y-1.5">
-                <h4 class="text-[11px] font-bold text-[#475569] uppercase tracking-wider flex items-center gap-1.5">
-                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#64748B]"></i>
-                    <span>Deskripsi Kondisi Kerusakan</span>
-                </h4>
-                <div id="opModalDescription" class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-[13px] text-[#334155] leading-relaxed whitespace-pre-line font-sans">
+                <span class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#49637A] block">Deskripsi Kondisi Kerusakan</span>
+                <div id="opModalDescription" class="p-4 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] text-[13px] text-[#2E4A66] leading-relaxed whitespace-pre-line font-sans">
                     Deskripsi lengkap...
                 </div>
             </div>
 
-            <!-- 6. Analisis AI Vision -->
-            <div id="opModalAiBox" class="p-4 rounded-2xl bg-[#EFF6FF]/50 border border-[#BFDBFE] space-y-2 text-xs">
-                <div class="flex items-center justify-between font-bold text-[#2563EB]">
-                    <span class="flex items-center gap-1.5">
-                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                        <span>Analisis Computer Vision AI</span>
-                    </span>
-                    <span id="opModalAiConfidence" class="text-[10px] text-[#047857] bg-white px-2 py-0.5 rounded-full border border-[#A7F3D0] font-semibold">
-                        Akurasi 90%
-                    </span>
+            <!-- 7. Hasil Pemeriksaan AI (Standar SDI PUPR) -->
+            <div id="opModalAiBox" class="p-4 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] space-y-2.5 text-xs">
+                <div class="flex items-center gap-1.5 font-bold text-[#183654]">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#3368A0]"></i>
+                    <span>Hasil Pemeriksaan AI</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Tipe Kerusakan:</span>
-                        <span id="opModalAiType" class="font-bold text-[#0F172A]">-</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="p-3 rounded-[6px] bg-white border border-[#E6E2D8]">
+                        <span class="text-[10.5px] text-[#49637A] block font-semibold">Kategori Kerusakan:</span>
+                        <span id="opModalAiType" class="font-bold text-[#183654] block mt-0.5">-</span>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Tingkat Prioritas:</span>
-                        <span id="opModalAiPriority" class="font-bold text-[#0F172A]">-</span>
+                    <div class="p-3 rounded-[6px] bg-white border border-[#E6E2D8]">
+                        <span class="text-[10.5px] text-[#49637A] block font-semibold">Tingkat Prioritas (SDI PUPR):</span>
+                        <span id="opModalAiPriority" class="font-bold text-[#183654] block mt-0.5">-</span>
                     </div>
-                </div>
-                <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                    <span class="text-[10px] text-[#64748B] block font-semibold">Estimasi Dimensi &amp; Material:</span>
-                    <span id="opModalAiEstimate" class="font-semibold text-[#334155]">-</span>
                 </div>
             </div>
 
         </div>
 
-        <!-- Modal Footer -->
-        <div class="px-5 py-3.5 sm:px-7 border-t border-[#E2E8F0] bg-white flex items-center justify-end shrink-0">
-            <button type="button" onclick="closeOperatorModal()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition cursor-pointer">
-                Tutup Rincian
-            </button>
+        <!-- Clean Warm Cream Footer Bar (1:1 Landing Page) -->
+        <div class="px-5 py-4 sm:px-8 bg-[#F2EFE7] flex items-center justify-end gap-3 shrink-0">
+            <div class="flex items-center gap-3 w-full sm:w-auto shrink-0">
+                <button type="button" onclick="const c = (document.getElementById('opModalCoords')?.textContent || '').trim(); if(c && c !== '-') window.open('https://www.google.com/maps?q=' + encodeURIComponent(c.replace(/\s+/g,'')), '_blank', 'noopener');"
+                    class="flex-1 sm:flex-initial sm:w-[144px] h-[44px] sm:h-[42px] rounded-[8px] bg-white hover:bg-[#E6E2D8] text-[#183654] font-bold text-[13px] inline-flex items-center justify-center transition cursor-pointer">
+                    Buka di Peta
+                </button>
+                <button type="button" onclick="closeOperatorModal()"
+                    class="flex-1 sm:flex-initial sm:w-[118px] h-[44px] sm:h-[42px] rounded-[8px] bg-[#3368A0] hover:bg-[#275485] text-white font-bold text-[13px] inline-flex items-center justify-center transition cursor-pointer">
+                    Tutup
+                </button>
+            </div>
         </div>
 
     </div>
@@ -1308,7 +1245,7 @@
                 <div class="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] flex items-center justify-center shrink-0">
                     <i data-lucide="clipboard-check" class="w-4 h-4"></i>
                 </div>
-                <h3 class="font-outfit font-bold text-base sm:text-lg text-[#0F172A] truncate">Verifikasi &amp; Penugasan</h3>
+                <h3 class="font-outfit font-bold text-base sm:text-lg text-[#0F172A] truncate">Penugasan</h3>
             </div>
             <button type="button" onclick="closeDispatchModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[#F8FAFC] hover:bg-slate-100 text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] flex items-center justify-center transition cursor-pointer shrink-0" title="Tutup" aria-label="Tutup">
                 <i data-lucide="x" class="w-4 h-4"></i>
@@ -1332,8 +1269,8 @@
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between gap-2 mb-0.5">
                             <span id="dispatchModalCode" class="text-[11px] font-mono font-bold text-[#2563EB]">#ADU-0000</span>
-                            <span id="dispatchModalStatusBadge" class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap">
-                                VERIFIKASI
+                            <span id="dispatchModalStatusBadge" class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                DIVERIFIKASI
                             </span>
                         </div>
                         <h4 id="dispatchModalTitle" class="font-outfit font-bold text-sm text-slate-900 leading-snug line-clamp-2">
@@ -1348,7 +1285,7 @@
                     <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span id="dispatchModalTypeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1 whitespace-nowrap">
                             <span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span>
-                            <span>Kerusakan Ringan</span>
+                            <span>Kerusakan Titik</span>
                         </span>
                         <span id="dispatchModalCategoryBadge" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white text-slate-700 border border-[#E2E8F0] inline-flex items-center whitespace-nowrap">
                             Kategori
@@ -1369,6 +1306,24 @@
             <form id="dispatchForm" method="POST" action="" class="space-y-3.5">
                 @csrf
                 
+                <!-- 0. Kewenangan Ruas Jalan (Otomatis oleh AI & Terkunci) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Kewenangan Ruas Jalan</label>
+                    <div class="relative">
+                        <select id="dispatchAuthoritySelect" name="authority" onchange="updateDispatchActionLabel()"
+                            class="w-full text-xs rounded-xl border border-slate-200 py-2 pl-3 pr-8 bg-slate-100/70 text-slate-600 font-semibold pointer-events-none appearance-none cursor-not-allowed">
+                            <option value="KABUPATEN" selected>Jalan Kabupaten - ditangani PUPR Kabupaten</option>
+                            <option value="PROVINSI">Jalan Provinsi - teruskan ke Dinas Bina Marga Provinsi</option>
+                            <option value="NASIONAL">Jalan Nasional - teruskan ke BPJN</option>
+                            <option value="DESA">Jalan Desa - teruskan ke Pemerintah Desa</option>
+                        </select>
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">Ditentukan otomatis oleh AI saat laporan masuk. Bila bukan kewenangan kabupaten, laporan diteruskan dan tidak masuk antrean regu.</p>
+                </div>
+
                 <!-- 1. Dinas Teknis -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">
@@ -1478,7 +1433,7 @@
                         <button type="button" onclick="closeDispatchModal()" class="py-2.5 px-3 sm:px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
                             Tutup
                         </button>
-                        <button type="submit" 
+                        <button type="submit" id="dispatchSubmitBtn"
                             class="py-2.5 px-3.5 sm:px-5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                             <i data-lucide="check-circle" class="w-4 h-4"></i>
                             <span class="sm:hidden">Verifikasi</span>
@@ -1530,7 +1485,7 @@
                     @endif
                     @foreach($teams as $tm)
                         <option value="{{ $tm->id }}">
-                            [{{ $tm->code }}] {{ $tm->name }} ({{ $tm->members->count() }} Personil - Ketua Regu: {{ $tm->leader?->name ?? 'Belum ada' }}) - Wilayah: {{ $tm->district ?? $tm->coverage_area ?? 'Kecamatan Terkait' }}
+                            [{{ $tm->code }}] {{ $tm->name }} ({{ $tm->members->count() }} Personil - Pengawas Lapangan: {{ $tm->leader?->name ?? 'Belum ada' }}) - Wilayah: {{ $tm->district ?? $tm->coverage_area ?? 'Kecamatan Terkait' }}
                         </option>
                     @endforeach
                 </select>
@@ -1573,256 +1528,6 @@
         </form>
     </div>
 </div>
-
-<!-- MODAL VALIDASI HASIL PENGERJAAN LAPANGAN (Desain 760px Side-by-Side SI-APPIK V2 + Aksi Tutup, Revisi & Selesai) -->
-<div id="operatorValidationModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-3.5 sm:p-5 bg-slate-900/65 overscroll-contain">
-    <div class="bg-white w-full sm:max-w-[760px] rounded-[24px] shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#E2E8F0] overflow-hidden flex flex-col max-h-[86vh] sm:max-h-[90vh]">
-
-        <!-- Drag Handle Khusus Mobile -->
-        <div class="sm:hidden flex justify-center pt-3 pb-1 bg-white shrink-0">
-            <span class="w-11 h-1 rounded-full bg-[#CBD5E1]"></span>
-        </div>
-
-        <!-- Sticky Modal Top Header (3 Badge 1 Baris + Tanggal & Kode Aduan + Tombol X di Tengah Kanan) -->
-        <div class="px-4 sm:px-7 pt-2.5 pb-3.5 sm:py-5 border-b border-[#E2E8F0] bg-white flex items-center justify-between gap-2.5 shrink-0">
-            <div class="min-w-0 flex-1 space-y-2">
-                <div class="flex items-center gap-1 sm:gap-2 flex-nowrap overflow-x-auto no-scrollbar">
-                    <span id="valModalTypeBadge" class="shrink-0 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] inline-flex items-center gap-1 whitespace-nowrap">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#DC2626] shrink-0"></span>
-                        <span>Kerusakan Ringan</span>
-                    </span>
-                    <span id="valModalCategoryBadge" class="shrink min-w-0 truncate px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#F1F5F9] text-[#475569] font-semibold text-[10.5px] sm:text-xs border border-[#E2E8F0]">
-                        Kategori
-                    </span>
-                    <span class="shrink-0 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold bg-amber-50 text-[#D97706] border border-amber-200 whitespace-nowrap">
-                        MENUNGGU VALIDASI
-                    </span>
-                </div>
-                <div class="flex items-center flex-wrap gap-2 text-[11.5px] sm:text-[13px] text-[#475569]">
-                    <div class="flex items-center gap-1.5 font-medium">
-                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#64748B] shrink-0"></i>
-                        <span id="valModalDate">03 Sep 2026</span>
-                    </div>
-                    <span class="text-slate-300">&bull;</span>
-                    <span id="valModalCode" class="font-mono font-bold text-[#2563EB] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px]">#ADU-0000</span>
-                </div>
-            </div>
-            <button type="button" onclick="closeValidationModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[#F8FAFC] hover:bg-slate-100 text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] flex items-center justify-center transition cursor-pointer shrink-0" title="Tutup Detail" aria-label="Tutup Rincian">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-        </div>
-
-        <!-- Modal Scrollable Body -->
-        <div class="px-5 py-4 sm:px-7 sm:py-5 overflow-y-auto space-y-4 flex-1 overscroll-contain bg-white" style="-webkit-overflow-scrolling: touch;">
-
-            <!-- Judul Aduan -->
-            <h3 id="valModalTitle" class="font-outfit font-bold text-lg sm:text-xl text-[#0F172A] leading-snug">
-                Judul Laporan
-            </h3>
-
-            <!-- 1. Galeri Foto Berdampingan 2 Kolom (Rasio 16:10 Side-by-Side) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
-                <div id="valModalCitizenPhotoSection" class="space-y-1.5">
-                    <div class="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#1E293B] relative flex items-center justify-center">
-                        <img id="valModalCitizenPhoto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Foto Kondisi Lokasi" class="w-full h-full object-cover">
-                        <div class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#0F172A]/85 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
-                            <i data-lucide="camera" class="w-3 h-3 shrink-0 hidden sm:inline"></i>
-                            <span id="valModalCitizenPhotoLabel">Foto Kondisi Lokasi</span>
-                        </div>
-                    </div>
-                    <div id="valModalCitizenGallery" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
-                </div>
-
-                <div id="valModalOfficerPhotoSection" class="space-y-1.5">
-                    <div class="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center">
-                        <img id="valModalOfficerPhoto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Foto Hasil Pengerjaan" class="w-full h-full object-cover">
-                        <div class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
-                            <i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i>
-                            <span id="valModalOfficerPhotoLabel">Foto Hasil Pengerjaan</span>
-                        </div>
-                    </div>
-                    <div id="valModalOfficerGallery" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
-                </div>
-            </div>
-
-            <!-- 2. Grid Informasi Pelapor & Lokasi (2 Kolom Seimbang) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
-                <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#475569] uppercase tracking-wider">
-                        <i data-lucide="user" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-                        <span>Pelapor Aduan</span>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span id="valModalCitizenName" class="font-outfit font-bold text-sm sm:text-base text-[#0F172A] truncate">Nama Pelapor</span>
-                        <span id="valModalAnonymousBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Anonim</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-[#047857]">
-                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#10B981] shrink-0"></i>
-                        <a id="valModalCitizenPhone" href="#" class="font-mono hover:underline text-[#047857]">08123456789</a>
-                    </div>
-                </div>
-
-                <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 flex flex-col justify-between">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#475569] uppercase tracking-wider">
-                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-                            <span>Lokasi Kerusakan</span>
-                        </div>
-                        <p id="valModalFullAddress" class="text-xs sm:text-[13px] font-semibold text-[#0F172A] leading-relaxed">
-                            Alamat lokasi kerusakan...
-                        </p>
-                        <span id="valModalRoad" class="hidden"></span>
-                        <span id="valModalVillage" class="hidden"></span>
-                        <span id="valModalDistrict" class="hidden"></span>
-                        <span id="valModalRegency" class="hidden"></span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 pt-0.5">
-                        <span id="valModalCoords" class="hidden">-</span>
-                        <button type="button" onclick="const c = (document.getElementById('valModalCoords')?.textContent || '').trim(); if(c && c !== '-') window.open('https://www.google.com/maps?q=' + encodeURIComponent(c.replace(/\s+/g,'')), '_blank', 'noopener');"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] border border-[#BFDBFE] text-xs font-bold transition cursor-pointer">
-                            <i data-lucide="map" class="w-3.5 h-3.5"></i>
-                            <span>Buka di Peta</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 3. Regu Penanganan Lapangan -->
-            <div id="valModalOfficerCard" class="p-4 rounded-2xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2.5">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
-                            <i data-lucide="hard-hat" class="w-4 h-4"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] text-[#2563EB] font-extrabold uppercase tracking-wider block">Regu Lapangan Pelaksana</span>
-                            <h4 id="valModalTeamName" class="font-outfit font-bold text-xs sm:text-sm text-[#0F172A] truncate leading-tight">Regu Lapangan PUPR</h4>
-                            <span id="valModalOfficerDept" class="text-[11px] font-medium text-[#475569] block truncate">Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)</span>
-                        </div>
-                    </div>
-                    <div id="valModalDeadlineBox" class="text-right shrink-0">
-                        <span class="text-[10px] text-[#64748B] block font-medium">Target Waktu:</span>
-                        <span id="valModalOfficerDeadline" class="text-xs font-bold text-[#2563EB] bg-white px-2.5 py-0.5 rounded-lg border border-[#BFDBFE] inline-block mt-0.5">-</span>
-                    </div>
-                </div>
-
-                <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <div class="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
-                            <i data-lucide="crown" class="w-3.5 h-3.5"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] text-[#64748B] font-bold block leading-none">Ketua Regu:</span>
-                            <span id="valModalTeamLeader" class="font-bold text-[#0F172A] truncate block mt-0.5">Nama Ketua Regu</span>
-                        </div>
-                    </div>
-                    <a id="valModalTeamPhone" href="#" class="px-2.5 py-1 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] font-bold font-mono text-xs flex items-center gap-1.5 transition shrink-0">
-                        <i data-lucide="phone-call" class="w-3 h-3"></i>
-                        <span id="valModalTeamPhoneText">081234567890</span>
-                    </a>
-                </div>
-
-                <span id="valModalOfficerName" class="hidden"></span>
-                <span id="valModalOfficerPhone" class="hidden"></span>
-
-                <div id="valModalInstructionRow" class="hidden text-xs text-[#475569] flex items-start gap-1.5 pt-1.5 border-t border-[#BFDBFE]/60">
-                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5"></i>
-                    <span>Instruksi: <span id="valModalOfficerInstruction" class="text-[#0F172A] font-medium italic">Lakukan perbaikan</span></span>
-                </div>
-            </div>
-
-            <!-- 4. Detail Kerusakan Berat Ruas Panjang (Major) -->
-            <div id="valModalMajorRoadBox" class="hidden p-4 rounded-2xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2 text-xs">
-                <div class="flex items-center justify-between font-bold text-[#2563EB]">
-                    <span class="flex items-center gap-1.5">
-                        <i data-lucide="route" class="w-4 h-4 text-[#2563EB]"></i>
-                        <span>Kerusakan Ruas Panjang</span>
-                    </span>
-                    <span id="valModalRoadLengthBadge" class="text-[10px] text-white bg-[#2563EB] px-2.5 py-0.5 rounded-full font-bold">≥ 500 Meter</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Estimasi Panjang:</span>
-                        <span id="valModalRoadLength" class="font-bold text-[#0F172A]">-</span>
-                    </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Kondisi:</span>
-                        <span id="valModalRoadCondition" class="font-bold text-[#0F172A]">-</span>
-                    </div>
-                </div>
-                <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] font-mono text-[11px] text-[#334155] space-y-0.5">
-                    <div><span class="font-bold text-[#2563EB]">Awal:</span> <span id="valModalStartCoords">-</span></div>
-                    <div><span class="font-bold text-[#0F172A]">Akhir:</span> <span id="valModalEndCoords">-</span></div>
-                </div>
-            </div>
-
-            <!-- 5. Deskripsi Lengkap -->
-            <div class="space-y-1.5">
-                <h4 class="text-[11px] font-bold text-[#475569] uppercase tracking-wider flex items-center gap-1.5">
-                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#64748B]"></i>
-                    <span>Deskripsi Kondisi Kerusakan</span>
-                </h4>
-                <div id="valModalDescription" class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-[13px] text-[#334155] leading-relaxed whitespace-pre-line font-sans">
-                    Deskripsi lengkap...
-                </div>
-            </div>
-
-            <!-- 6. Analisis AI Vision -->
-            <div id="valModalAiBox" class="p-4 rounded-2xl bg-[#EFF6FF]/50 border border-[#BFDBFE] space-y-2 text-xs">
-                <div class="flex items-center justify-between font-bold text-[#2563EB]">
-                    <span class="flex items-center gap-1.5">
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
-                        <span>Analisis AI Vision</span>
-                    </span>
-                    <span id="valModalAiConfidence" class="text-[10px] text-[#047857] bg-white px-2 py-0.5 rounded-full border border-[#A7F3D0] font-bold">Akurasi 90%</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Tipe:</span>
-                        <span id="valModalAiType" class="font-bold text-[#0F172A]">-</span>
-                    </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Prioritas:</span>
-                        <span id="valModalAiPriority" class="font-bold text-[#0F172A]">-</span>
-                    </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] col-span-2">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Estimasi Dimensi &amp; Material:</span>
-                        <span id="valModalAiEstimate" class="font-medium text-[#334155] text-[11px]">-</span>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Modal Footer: Tombol Tutup, Revisi, & Selesai -->
-        <div class="px-5 py-3.5 sm:px-7 border-t border-[#E2E8F0] bg-white flex items-center justify-between gap-2 flex-nowrap shrink-0">
-            <button type="button" onclick="closeValidationModal()" class="px-4 sm:px-5 py-2.5 rounded-xl bg-[#F1F5F9] hover:bg-slate-200 text-[#334155] font-bold text-xs transition cursor-pointer shrink-0 whitespace-nowrap">
-                <span class="sm:hidden">Tutup</span>
-                <span class="hidden sm:inline">Tutup Rincian</span>
-            </button>
-            <div class="flex items-center gap-2 shrink-0">
-                <button type="button" onclick="openRevisionFromValidationModal()" 
-                    class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#B45309] border border-amber-200 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                    <span>Revisi</span>
-                </button>
-                <button type="button" onclick="approveFromValidationModal()" 
-                    class="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
-                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-                    <span>Selesai</span>
-                </button>
-            </div>
-        </div>
-
-    </div>
-</div>
-
-<!-- Form Submit Aksi Validasi (Selesai / Revisi) -->
-<form id="validationActionForm" method="POST" action="" class="hidden">
-    @csrf
-    <input type="hidden" name="decision" id="validationDecisionInput" value="COMPLETED">
-    <input type="hidden" name="notes" id="validationNotesInput" value="">
-</form>
 
 <!-- Form Tolak Cepat (Hoax) -->
 <form id="quickRejectForm" method="POST" action="" class="hidden">
@@ -1903,7 +1608,7 @@
                     Instruksi Revisi Lapangan
                 </h3>
                 <p class="text-xs text-slate-500 leading-relaxed">
-                    Kirimkan instruksi perbaikan kepada pekerja lapangan untuk menyempurnakan hasil pekerjaan fisik.
+                    Kirimkan instruksi perbaikan kepada pengawas lapangan untuk menyempurnakan hasil pekerjaan fisik.
                 </p>
             </div>
         </div>
@@ -1957,7 +1662,12 @@
 <script>
     // Data seluruh aduan dari semua tab agar modal detail berfungsi instan di mana pun
     @php
-        $allComplaints = $pendingVerification->concat($dispatched)->concat($inProgress)->concat($waitingValidation)->concat($completed)->unique('id');
+        // Sertakan aduan yang siap ditugaskan; tanpa ini modal Tugaskan/Detail di tab
+        // pertama tidak menemukan datanya dan tombolnya tampak mati.
+        $allComplaints = $pendingVerification
+            ->concat($readyToDispatch ?? collect())
+            ->concat($dispatched)->concat($inProgress)->concat($waitingValidation)->concat($completed)
+            ->unique('id');
         $operatorComplaintsJson = $allComplaints->map(function($c) {
             $citizenPhotos = $c->photos->filter(function($p) {
                 return $p->type !== 'resolution_after';
@@ -1968,7 +1678,7 @@
             })->map(fn($p) => $p->url ?? asset('storage/' . $p->storage_key))->values();
 
             $firstPhoto = $citizenPhotos->first() ?? ($c->photos->first() ? ($c->photos->first()->url ?? asset('storage/' . $c->photos->first()->storage_key)) : null);
-            $completionPhoto = $officerPhotos->first() ?? null;
+            $completionPhoto = $officerPhotos->last() ?? null;
 
             $disp = $c->latestDisposition;
             $team = $disp?->team ?? $disp?->assignee?->teams?->first();
@@ -1979,6 +1689,7 @@
                 'public_code' => $c->public_code,
                 'title' => $c->title,
                 'status' => $c->status,
+                'authority' => $c->authority ?? 'KABUPATEN',
                 'category_name' => $c->category?->name ?? 'Infrastruktur',
                 'category_id' => $c->category_id,
                 'created_at_human' => $c->created_at->diffForHumans(),
@@ -2085,13 +1796,17 @@
                 title: 'Daftar Pengaduan Telah Ditugaskan ke Petugas',
                 subtitle: 'Laporan yang telah diverifikasi dan diterbitkan instruksi penugasan, menunggu dimulainya pengerjaan fisik di lapangan'
             },
+            'ready': {
+                title: 'Penugasan (Verifikasi Otomatis AI)',
+                subtitle: 'Laporan yang sudah lolos verifikasi AI. Operator hanya menugaskan regu atau menolak bila lokasi di luar wewenang.'
+            },
             'inprogress': {
                 title: 'Pemantauan Pelaksanaan Penanganan Lapangan',
                 subtitle: 'Pengawasan progres fisik penanganan dan kepatuhan batas waktu Service Level Agreement (SLA)'
             },
             'validation': {
-                title: 'Validasi Kelayakan Hasil Pekerjaan Teknis',
-                subtitle: 'Verifikasi komparasi visual sebelum-sesudah dan pemeriksaan berita acara penyelesaian lapangan'
+                title: 'Validasi Hasil Pengerjaan (AI & Lokasi)',
+                subtitle: 'Pemeriksaan kesesuaian foto perbaikan AI, titik lokasi, dan radius 50 meter'
             },
             'archive': {
                 title: 'Arsip Resmi Pengaduan & Rekam Jejak Pelayanan',
@@ -2121,11 +1836,11 @@
         const unifiedCard = document.getElementById('operatorUnifiedCard');
         const filterBar = document.getElementById('operatorFilterBar');
         const paginationBar = document.getElementById('operatorPaginationBar');
-        const isListTab = ['verify', 'dispatched', 'inprogress', 'validation', 'archive'].includes(tabId);
+        const isListTab = ['ready', 'verify', 'dispatched', 'inprogress', 'validation', 'archive'].includes(tabId);
         if (unifiedCard) unifiedCard.classList.toggle('hidden', !isListTab);
         if (filterBar) filterBar.classList.toggle('hidden', !isListTab);
         if (paginationBar) paginationBar.classList.toggle('hidden', !isListTab);
-        const opTabTitles = { verify: 'Antrean Verifikasi', dispatched: 'Daftar Ditugaskan', inprogress: 'Sedang Dikerjakan', validation: 'Validasi Hasil Kerja', archive: 'Arsip Aduan' };
+        const opTabTitles = { ready: 'Daftar Penugasan', verify: 'Antrean Verifikasi', dispatched: 'Daftar Ditugaskan', inprogress: 'Sedang Dikerjakan', validation: 'Daftar Validasi', archive: 'Arsip Aduan' };
         const opTitleEl = document.getElementById('operatorUnifiedTitle');
         if (opTitleEl && opTabTitles[tabId]) opTitleEl.textContent = opTabTitles[tabId];
         if (typeof operatorPaginationState !== 'undefined') operatorPaginationState.page = 1;
@@ -2186,6 +1901,9 @@
                 attribution: '© OpenStreetMap | GIS Kabupaten'
             }).addTo(window.opMap);
 
+            // Jaringan jalan OSM beserta perkiraan kewenangan (nasional/provinsi/kabupaten).
+            if (typeof attachRoadsLayer === 'function') attachRoadsLayer(window.opMap);
+
             // Batas Administratif Resmi Wilayah Kabupaten (OpenStreetMap GeoJSON Polygon)
             fetch('{{ asset("geojson/kolaka_utara.geojson") }}')
                 .then(res => res.json())
@@ -2203,7 +1921,12 @@
                 })
                 .catch(err => console.log('Gagal memuat polygon batas Kabupaten:', err));
 
+            window.__roleMarkerLayers = window.__roleMarkerLayers || {};
+            if (!window.__roleMarkerLayers['operator']) {
+                window.__roleMarkerLayers['operator'] = L.featureGroup().addTo(window.opMap);
+            }
             const points = @json($mapPoints ?? []);
+            window.operatorComplaintsList = points;
             if (points && points.length > 0) {
                 const bounds = [];
                 points.forEach(p => {
@@ -2271,7 +1994,7 @@
                             `;
                         } else if (p.status === 'WAITING_VERIFICATION') {
                             color = '#F59E0B';
-                            statusText = 'VALIDASI';
+                            statusText = 'DIPROSES';
                             statusBg = '#FEF3C7';
                             statusColor = '#92400E';
                             statusBorder = '#FDE68A';
@@ -2306,7 +2029,12 @@
                             iconAnchor: [13, 13]
                         });
 
-                        const marker = L.marker([lat, lng], { icon: customPinIcon }).addTo(window.opMap);
+                        const marker = L.marker([lat, lng], { icon: customPinIcon });
+                        if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                            window.__roleMarkerLayers['operator'].addLayer(marker);
+                        } else {
+                            marker.addTo(window.opMap);
+                        }
 
                         // Render Polyline untuk Kerusakan Ruas Panjang / Parah (Major)
                         if (p.damage_type === 'major' && p.end_latitude && p.end_longitude) {
@@ -2320,7 +2048,12 @@
                                 opacity: 0.85,
                                 dashArray: '6, 8',
                                 lineCap: 'round'
-                            }).addTo(window.opMap);
+                            });
+                            if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                                window.__roleMarkerLayers['operator'].addLayer(polyline);
+                            } else {
+                                polyline.addTo(window.opMap);
+                            }
 
                             polyline.bindTooltip(`Ruas Jalan: ${p.road_length || 'Panjang'} • ${statusText}`, {
                                 direction: 'top',
@@ -2330,63 +2063,28 @@
                             bounds.push([p.end_latitude, p.end_longitude]);
                         }
 
-                        const photoHtml = p.photo_url 
-                            ? `<div style="position:relative;width:100%;height:125px;background:#0F172A;overflow:hidden;">
-                                   <img src="${p.photo_url}" alt="Foto Bukti" style="width:100%;height:100%;object-fit:cover;display:block;"
-                                        onload="if(marker && marker.getPopup()) marker.getPopup().update();">
-                                   <div style="position:absolute;bottom:8px;left:8px;z-index:2;">
-                                       <span style="background:rgba(15,23,42,0.85);backdrop-filter:blur(4px);color:#FFFFFF;font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.25);">
-                                           ${p.category_name}
-                                       </span>
-                                   </div>
-                               </div>`
-                            : `<div style="position:relative;width:100%;height:44px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;">
-                                   <span style="font-size:10px;font-weight:700;color:#64748B;background:#E2E8F0;padding:2px 8px;border-radius:6px;">
-                                       ${p.category_name}
-                                   </span>
-                                   <span style="font-size:10px;color:#94A3B8;">Foto tidak dilampirkan</span>
-                               </div>`;
-
+                        const badgeSolidBg = p.status === 'DISPATCHED' ? '#2563EB' : (color || '#2563EB');
+                        const officerSub = p.team_name ? `Personil Lapangan · ${p.team_name}` : `Pelapor · ${p.reporter_name || 'Warga'}`;
                         const popupHtml = `
-                            <div style="width:280px;background:#FFFFFF;border-radius:16px;overflow:hidden;font-family:'Outfit',system-ui,sans-serif;box-sizing:border-box;">
-                                ${photoHtml}
-                                <div style="padding:12px 14px 14px 14px;background:#FFFFFF;">
-                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                                        <span style="font-size:11px;font-weight:800;color:#2563EB;background:#EFF6FF;border:1px solid #DBEAFE;padding:2px 8px;border-radius:6px;font-family:monospace;">
-                                            #${p.public_code}
-                                        </span>
-                                        <span style="font-size:10px;font-weight:700;background:${statusBg};color:${statusColor};border:1px solid ${statusBorder};padding:2px 8px;border-radius:999px;white-space:nowrap;">
-                                            ${statusText}
-                                        </span>
-                                    </div>
-                                    <div style="margin-bottom:6px;">
-                                        <span style="font-size:10px;font-weight:700;color:#B91C1C;background:#FEF2F2;border:1px solid #FECACA;padding:2px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;">
-                                            <span style="width:6px;height:6px;border-radius:999px;background:#EF4444;display:inline-block;"></span>
-                                            ${p.damage_type === 'major' ? ('Kerusakan Berat (' + (p.road_length ? (String(p.road_length).toLowerCase().includes('m') ? p.road_length : p.road_length + 'm') : '≥ 500m') + ')') : 'Kerusakan Ringan'}
-                                        </span>
-                                    </div>
-                                    <h4 style="font-size:13px;font-weight:700;color:#0F172A;line-height:1.35;margin:0 0 4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
-                                        ${p.title}
-                                    </h4>
-                                    <div style="font-size:11px;color:#64748B;display:flex;align-items:flex-start;gap:4px;margin-bottom:8px;line-height:1.3;">
-                                        <span style="flex-shrink:0;color:#EF4444;font-size:12px;">📍</span>
-                                        <span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${p.address}</span>
-                                    </div>
-                                    <div style="font-size:10.5px;color:#64748B;border-top:1px solid #F1F5F9;padding-top:6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
-                                        <span>Pelapor: <strong style="color:#1E293B;">${p.reporter_name}</strong></span>
-                                        <span style="color:#94A3B8;">${p.created_at_human}</span>
-                                    </div>
-                                    <button type="button" onclick="openOperatorModal(${p.id})" 
-                                        style="width:100%;background:#2563EB;color:#FFFFFF;border:none;padding:8px 12px;border-radius:10px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 5px rgba(30,58,138,0.25);transition:background 0.15s;"
-                                        onmouseover="this.style.background='#1D4ED8'" onmouseout="this.style.background='#2563EB'">
-                                        <span>Buka Detail Lengkap</span>
-                                        <span>&rarr;</span>
-                                    </button>
+                            <div style="width:100%;background:#FFFFFF;border-top:3.5px solid #2563EB;border-radius:10px;overflow:hidden;font-family:'Inter','Outfit',system-ui,sans-serif;box-sizing:border-box;padding:16px 18px 14px 18px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                                    <span style="font-size:12px;font-weight:700;color:#475569;font-family:monospace;">#${p.public_code}</span>
+                                    <span style="font-size:11px;font-weight:700;background:${badgeSolidBg};color:#FFFFFF;padding:3px 10px;border-radius:5px;white-space:nowrap;">${statusText}</span>
+                                </div>
+                                <h4 style="font-size:14.5px;font-weight:800;color:#0F172A;line-height:1.35;margin:0 0 7px 0;font-family:'Outfit',system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+                                    ${p.title}
+                                </h4>
+                                <p style="font-size:12px;color:#475569;line-height:1.45;margin:0 0 12px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+                                    ${p.address}
+                                </p>
+                                <div style="border-top:1px solid #E2E8F0;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                                    <span style="font-size:11.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${officerSub}</span>
+                                    <button type="button" onclick="openOperatorModal(${p.id})" style="background:none;border:none;padding:0;color:#2563EB;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Lihat Detail &rarr;</button>
                                 </div>
                             </div>
                         `;
 
-                        marker.bindPopup(popupHtml, { minWidth: 280, maxWidth: 280, autoPan: true, autoPanPadding: [20, 20] });
+                        marker.bindPopup(popupHtml, { className: 'siappik-clean-popup', minWidth: 300, maxWidth: 300, closeButton: false, autoPan: true, autoPanPadding: [20, 20] });
                         bounds.push([lat, lng]);
                     }
                 });
@@ -2401,6 +2099,125 @@
         }
     }
 
+    // Live Auto-Update & Sound Alert untuk Peta Operator
+    let lastKnownComplaintId = null;
+    let liveSyncInterval = null;
+
+    function startOperatorLiveSync() {
+        if (liveSyncInterval) clearInterval(liveSyncInterval);
+
+        if (window.operatorComplaintsList && window.operatorComplaintsList.length > 0) {
+            lastKnownComplaintId = Math.max(...window.operatorComplaintsList.map(c => c.id || 0));
+        }
+
+        liveSyncInterval = setInterval(async () => {
+            try {
+                const res = await fetch('/api/v1/dashboard/live-check');
+                if (!res.ok) return;
+                const json = await res.json();
+                const data = json.data;
+                if (!data) return;
+
+                if (lastKnownComplaintId !== null && data.latest_id && data.latest_id > lastKnownComplaintId) {
+                    lastKnownComplaintId = data.latest_id;
+                    playNotificationBeep();
+                    showOperatorLiveToast(data.latest_code, data.latest_title);
+                    refreshOperatorMapPoints();
+                } else if (lastKnownComplaintId === null && data.latest_id) {
+                    lastKnownComplaintId = data.latest_id;
+                }
+            } catch (_) {}
+        }, 10000);
+    }
+
+    function playNotificationBeep() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+            osc.frequency.setValueAtTime(880.00, ctx.currentTime + 0.12);
+
+            gain.gain.setValueAtTime(0.18, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start();
+            osc.stop(ctx.currentTime + 0.35);
+        } catch (_) {}
+    }
+
+    function showOperatorLiveToast(code, title) {
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-6 right-6 z-[999999] max-w-sm p-4 rounded-2xl bg-[#0F172A] text-white shadow-2xl border border-blue-500/40 flex items-start gap-3 animate-bounce';
+        toast.innerHTML = `
+            <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center shrink-0">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-white"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-mono font-bold text-blue-400">#${code || 'ADUAN'}</span>
+                    <span class="text-[10px] text-slate-400">Baru Saja</span>
+                </div>
+                <p class="text-xs font-bold text-white truncate mt-0.5">${title || 'Aduan Baru Masuk dari Warga'}</p>
+                <span class="text-[10px] text-emerald-400 font-medium block">Peta diperbarui otomatis</span>
+            </div>
+        `;
+        document.body.appendChild(toast);
+        if (window.lucide) lucide.createIcons({ root: toast });
+        setTimeout(() => toast.remove(), 6000);
+    }
+
+    async function refreshOperatorMapPoints() {
+        if (!window.opMap) return;
+        try {
+            const res = await fetch('/api/v1/dashboard/map');
+            if (!res.ok) return;
+            const json = await res.json();
+            const newPoints = json.data || [];
+            if (!Array.isArray(newPoints)) return;
+
+            window.mapPoints = newPoints;
+            window.operatorComplaintsList = newPoints;
+
+            if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                window.__roleMarkerLayers['operator'].clearLayers();
+            }
+
+            // Re-render markers with new data
+            newPoints.forEach(p => {
+                const lat = parseFloat(p.latitude);
+                const lng = parseFloat(p.longitude);
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    let color = (p.status === 'COMPLETED' || p.status === 'CLOSED') ? '#10B981' : (p.status === 'DISPATCHED' ? '#2563EB' : '#F59E0B');
+                    const pinIcon = L.divIcon({
+                        className: 'custom-pin',
+                        html: `<div style="background-color:${color};width:26px;height:26px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.35);"></div>`,
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13]
+                    });
+                    const m = L.marker([lat, lng], { icon: pinIcon });
+                    if (window.__roleMarkerLayers && window.__roleMarkerLayers['operator']) {
+                        window.__roleMarkerLayers['operator'].addLayer(m);
+                    }
+                }
+            });
+
+            if (window.__roleIsHeatmap && window.__roleIsHeatmap['operator']) {
+                window.__roleIsHeatmap['operator'] = false;
+                if (typeof toggleRoleHeatmap === 'function') {
+                    toggleRoleHeatmap('operator');
+                }
+            }
+        } catch (_) {}
+    }
+
     // Auto-inisialisasi saat halaman pertama dibuka
     document.addEventListener('DOMContentLoaded', function() {
         const currentTab = '{{ $activeTab }}';
@@ -2412,7 +2229,113 @@
         if (currentTab === 'monitoring') {
             setTimeout(() => { initExecutiveMonitoringCharts(); }, 150);
         }
+        startOperatorLiveSync();
     });
+
+    let _opCitizenPhotos = [];
+    let _opCitizenPhotoIdx = 0;
+    let _opOfficerPhotos = [];
+    let _opOfficerPhotoIdx = 0;
+
+    function updateOpCitizenPhotoView() {
+        const img = document.getElementById('opModalCitizenPhoto');
+        const prevBtn = document.getElementById('opPhotoPrevBtn');
+        const nextBtn = document.getElementById('opPhotoNextBtn');
+        const counter = document.getElementById('opPhotoCounter');
+        const label = document.getElementById('opModalCitizenPhotoLabel');
+        if (!_opCitizenPhotos.length) return;
+        if (img) img.src = _opCitizenPhotos[_opCitizenPhotoIdx];
+        if (label) label.innerText = 'Kondisi Dilaporkan';
+        const multi = _opCitizenPhotos.length > 1;
+        if (prevBtn) { prevBtn.classList.toggle('hidden', !multi); prevBtn.classList.toggle('inline-flex', multi); }
+        if (nextBtn) { nextBtn.classList.toggle('hidden', !multi); nextBtn.classList.toggle('inline-flex', multi); }
+        if (counter) {
+            counter.classList.toggle('hidden', !multi);
+            counter.innerText = `${_opCitizenPhotoIdx + 1}/${_opCitizenPhotos.length}`;
+        }
+    }
+
+    function stepOpCitizenPhoto(delta) {
+        if (_opCitizenPhotos.length <= 1) return;
+        _opCitizenPhotoIdx = (_opCitizenPhotoIdx + delta + _opCitizenPhotos.length) % _opCitizenPhotos.length;
+        updateOpCitizenPhotoView();
+    }
+
+    function updateOpOfficerPhotoView() {
+        const img = document.getElementById('opModalOfficerPhoto');
+        const prevBtn = document.getElementById('opOfficerPhotoPrevBtn');
+        const nextBtn = document.getElementById('opOfficerPhotoNextBtn');
+        const counter = document.getElementById('opOfficerPhotoCounter');
+        if (!_opOfficerPhotos.length) return;
+        if (img) img.src = _opOfficerPhotos[_opOfficerPhotoIdx];
+        const multi = _opOfficerPhotos.length > 1;
+        if (prevBtn) { prevBtn.classList.toggle('hidden', !multi); prevBtn.classList.toggle('inline-flex', multi); }
+        if (nextBtn) { nextBtn.classList.toggle('hidden', !multi); nextBtn.classList.toggle('inline-flex', multi); }
+        if (counter) {
+            counter.classList.toggle('hidden', !multi);
+            counter.innerText = `${_opOfficerPhotoIdx + 1}/${_opOfficerPhotos.length}`;
+        }
+    }
+
+    function stepOpOfficerPhoto(delta) {
+        if (_opOfficerPhotos.length <= 1) return;
+        _opOfficerPhotoIdx = (_opOfficerPhotoIdx + delta + _opOfficerPhotos.length) % _opOfficerPhotos.length;
+        updateOpOfficerPhotoView();
+    }
+
+    function renderOpModalProgress(status, createdAtLabel) {
+        const timeline = document.getElementById('opModalTimeline');
+        if (!timeline) return;
+        const statusUpper = String(status || '').toUpperCase();
+        const isRejected = statusUpper === 'REJECTED' || statusUpper === 'CANCELLED';
+        const isCompleted = statusUpper === 'COMPLETED' || statusUpper === 'CLOSED';
+        let activeStep = 1;
+        if (isCompleted) activeStep = 4;
+        else if (['IN_PROGRESS', 'WAITING_VERIFICATION', 'REVISION_REQUIRED'].includes(statusUpper)) activeStep = 3;
+        else if (['VERIFIED', 'DISPATCHED'].includes(statusUpper)) activeStep = 2;
+        else if (isRejected) activeStep = 2;
+
+        const fill = document.getElementById('opProgressFill');
+        if (fill) {
+            const pct = isCompleted ? 100 : (activeStep === 3 ? 66.6 : (activeStep === 2 ? 33.3 : 0));
+            fill.style.width = pct + '%';
+            fill.className = `h-full rounded-full transition-all duration-500 ${isRejected ? 'bg-[#C9483B]' : 'bg-[#3368A0]'}`;
+        }
+
+        const step1Sub = timeline.querySelector('[data-step="1"] .step-sub');
+        if (step1Sub && createdAtLabel) {
+            step1Sub.innerText = String(createdAtLabel).split(',')[0] || 'Tercatat';
+        }
+        const step4Label = timeline.querySelector('[data-step="4"] .step-label');
+        const step4Sub = timeline.querySelector('[data-step="4"] .step-sub');
+        if (step4Label) step4Label.innerText = isRejected ? (statusUpper === 'CANCELLED' ? 'Dibatalkan' : 'Ditolak') : 'Selesai Validasi';
+        if (step4Sub) step4Sub.innerText = isRejected ? 'Tidak Diproses' : 'Uji Mutu';
+
+        timeline.querySelectorAll('[data-step]').forEach(el => {
+            const stepNum = parseInt(el.dataset.step, 10);
+            const dot = el.querySelector('.step-dot');
+            const label = el.querySelector('.step-label');
+            const reached = stepNum <= activeStep;
+            const isFinalDone = isCompleted && stepNum === 4;
+
+            if (dot) {
+                dot.className = 'step-dot w-3.5 h-3.5 rounded-full ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block ' + (
+                    isRejected && stepNum === 2 ? 'bg-[#C9483B]' : (isFinalDone ? 'bg-[#047857]' : (reached ? 'bg-[#3368A0]' : 'bg-[#C8DFDB]'))
+                );
+            }
+            if (label) {
+                label.className = 'step-label block text-[13px] sm:text-[12.5px] leading-tight ' + (
+                    isFinalDone ? 'font-bold text-[#047857]' : (reached ? 'font-bold text-[#183654]' : 'font-medium text-[#49637A]')
+                );
+            }
+            const mConn = el.querySelector('[data-mobile-connector]');
+            if (mConn) {
+                mConn.className = 'sm:hidden w-[2.5px] flex-1 min-h-[22px] my-1 rounded-full ' + (
+                    stepNum < activeStep ? (isRejected ? 'bg-[#C9483B]' : 'bg-[#3368A0]') : 'bg-[#E6E2D8]'
+                );
+            }
+        });
+    }
 
     function openOperatorModal(id) {
         const item = operatorComplaints.find(c => c.id === id);
@@ -2422,48 +2345,60 @@
 
         const typeBadge = document.getElementById('opModalTypeBadge');
         if (typeBadge) {
-            typeBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1.5 whitespace-nowrap';
-            typeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span><span>${item.damage_type === 'major' ? 'Kerusakan Berat' : 'Kerusakan Ringan'}</span>`;
+            typeBadge.innerText = item.damage_type === 'major' ? 'Kerusakan Berat' : 'Kerusakan Titik';
         }
 
-        // Terjemahkan Status ke Bahasa Indonesia dan Terapkan Warna Badge yang Sesuai Landing Page
+        // Solid Status Pill 1:1 Landing Page Blue & Cream V2
         const statusBadge = document.getElementById('opModalStatusBadge');
         let statusLabel = item.status;
-        let statusClass = 'bg-slate-100 text-slate-700 border-slate-200';
+        let statusClass = 'bg-[#3368A0] text-white';
 
         if (item.status === 'REJECTED') {
-            statusLabel = 'DITOLAK';
-            statusClass = 'bg-red-50 text-red-700 border-red-200';
+            statusLabel = 'Ditolak';
+            statusClass = 'bg-[#C9483B] text-white';
         } else if (item.status === 'CANCELLED') {
-            statusLabel = 'DIBATALKAN';
-            statusClass = 'bg-slate-100 text-slate-600 border-slate-200';
+            statusLabel = 'Dibatalkan';
+            statusClass = 'bg-[#64748B] text-white';
         } else if (item.status === 'COMPLETED' || item.status === 'CLOSED') {
-            statusLabel = 'SELESAI';
-            statusClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+            statusLabel = 'Selesai';
+            statusClass = 'bg-[#047857] text-white';
         } else if (item.status === 'WAITING_VERIFICATION') {
-            statusLabel = 'VALIDASI';
-            statusClass = 'bg-amber-50 text-amber-700 border-amber-300';
+            statusLabel = 'Validasi';
+            statusClass = 'bg-[#B45309] text-white';
         } else if (item.status === 'IN_PROGRESS') {
-            statusLabel = 'DIKERJAKAN';
-            statusClass = 'bg-amber-50 text-amber-800 border-amber-300';
+            statusLabel = 'Dikerjakan';
+            statusClass = 'bg-[#B45309] text-white';
         } else if (item.status === 'DISPATCHED') {
-            statusLabel = 'DITUGASKAN';
-            statusClass = 'bg-blue-50 text-[#2563EB] border-blue-200';
-        } else if (item.status === 'SUBMITTED' || item.status === 'VERIFICATION') {
-            statusLabel = 'VERIFIKASI';
-            statusClass = 'bg-red-50 text-red-700 border-red-200';
+            statusLabel = 'Ditugaskan';
+            statusClass = 'bg-[#3368A0] text-white';
+        } else if (item.status === 'SUBMITTED') {
+            statusLabel = 'Verifikasi';
+            statusClass = 'bg-[#C9483B] text-white';
         } else if (item.status === 'REVISION_REQUIRED') {
-            statusLabel = 'PERLU REVISI';
-            statusClass = 'bg-amber-50 text-amber-800 border-amber-300';
+            statusLabel = 'Revisi';
+            statusClass = 'bg-[#B45309] text-white';
+        } else if (item.status === 'VERIFIED') {
+            statusLabel = 'Terverifikasi';
+            statusClass = 'bg-[#3368A0] text-white';
         }
 
         statusBadge.innerText = statusLabel;
-        statusBadge.className = `shrink-0 px-2.5 py-1 rounded-md text-xs font-bold border whitespace-nowrap ${statusClass}`;
+        statusBadge.className = `shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold leading-none whitespace-nowrap ${statusClass}`;
         document.getElementById('opModalCategoryBadge').innerText = item.category_name;
         document.getElementById('opModalDate').innerText = item.created_at_full;
         document.getElementById('opModalTitle').innerText = item.title;
         document.getElementById('opModalCoords').innerText = (item.latitude && item.longitude) ? `${item.latitude}, ${item.longitude}` : 'Tidak tercatat';
         document.getElementById('opModalDescription').innerText = item.description;
+
+        // Ringkasan "Ditangani oleh" pada Warm Cream Info Block
+        const handledByEl = document.getElementById('opModalHandledBy');
+        if (handledByEl) {
+            const deptShort = (item.department_name || 'Dinas PUPR').replace('Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)', 'Dinas PUPR');
+            handledByEl.innerText = item.team_name ? `${item.team_name}, ${deptShort}` : `Menunggu Penugasan Regu, ${deptShort}`;
+        }
+
+        // Progres 4-Step
+        renderOpModalProgress(item.status, item.created_at_full);
 
         // Uraian Wilayah Administrasi 4-Kotak
         function parseAdministrativeAddress(rawAddress) {
@@ -2537,7 +2472,7 @@
 
                 // Ketua Regu & Nomor Telepon (hanya tampil setelah diambil/dikerjakan)
                 const showOfficerIdentity = ['IN_PROGRESS', 'WAITING_VERIFICATION', 'COMPLETED', 'CLOSED'].includes(item.status);
-                const leaderName = item.team_leader_name || item.officer_name || 'Pekerja Lapangan';
+                const leaderName = item.team_leader_name || item.officer_name || 'Pengawas Lapangan';
                 const leaderPhone = item.team_leader_phone || item.officer_phone || '-';
 
                 if (teamLeaderEl) {
@@ -2589,134 +2524,87 @@
             }
         }
 
-        // 1. Foto Bukti Kerusakan Warga (Bagian Atas)
+        // 1. Foto Kondisi Dilaporkan (Kiri — Carousel Panah Dalam Kotak)
         const citizenPhotoSection = document.getElementById('opModalCitizenPhotoSection');
-        const citizenPhotoImg = document.getElementById('opModalCitizenPhoto');
-        const citizenGallery = document.getElementById('opModalCitizenGallery');
-        const citizenLabel = document.getElementById('opModalCitizenPhotoLabel');
-
-        const citizenPhotos = item.citizen_photos && item.citizen_photos.length > 0 
-            ? item.citizen_photos 
+        _opCitizenPhotos = item.citizen_photos && item.citizen_photos.length > 0
+            ? item.citizen_photos
             : (item.photo_url ? [item.photo_url] : []);
+        _opCitizenPhotoIdx = 0;
 
-        if (citizenPhotos.length > 0) {
-            citizenPhotoImg.src = citizenPhotos[0];
-            if (citizenLabel) citizenLabel.innerText = `Foto Bukti 1 dari ${citizenPhotos.length}`;
-            if (citizenGallery) {
-                citizenGallery.innerHTML = '';
-                if (citizenPhotos.length > 1) {
-                    citizenGallery.classList.remove('hidden');
-                    citizenPhotos.forEach((url, idx) => {
-                        const thumb = document.createElement('img');
-                        thumb.src = url;
-                        thumb.className = `w-14 h-14 rounded-xl object-cover cursor-pointer border-2 transition ${idx === 0 ? 'border-[#2563EB] ring-2 ring-blue-200' : 'border-slate-200 opacity-70 hover:opacity-100'}`;
-                        thumb.onclick = () => {
-                            citizenPhotoImg.src = url;
-                            if (citizenLabel) citizenLabel.innerText = `Foto Bukti ${idx + 1} dari ${citizenPhotos.length}`;
-                            citizenGallery.querySelectorAll('img').forEach(img => {
-                                img.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-slate-200 opacity-70 hover:opacity-100 transition';
-                            });
-                            thumb.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-[#2563EB] ring-2 ring-blue-200 transition';
-                        };
-                        citizenGallery.appendChild(thumb);
-                    });
-                } else {
-                    citizenGallery.classList.add('hidden');
-                }
-            }
-            citizenPhotoSection.classList.remove('hidden');
+        if (_opCitizenPhotos.length > 0) {
+            updateOpCitizenPhotoView();
+            if (citizenPhotoSection) citizenPhotoSection.classList.remove('hidden');
         } else {
-            citizenPhotoSection.classList.add('hidden');
+            if (citizenPhotoSection) citizenPhotoSection.classList.add('hidden');
         }
 
-        // 2. Foto Bukti Penanganan Pekerja Lapangan (Selalu tampil berdampingan)
+        // 2. Foto Hasil Perbaikan (Kanan — Ukuran 1:1 Sama + Carousel Panah Dalam Kotak)
         const officerPhotoSection = document.getElementById('opModalOfficerPhotoSection');
         const officerPhotoImg = document.getElementById('opModalOfficerPhoto');
         const officerPlaceholder = document.getElementById('opModalOfficerPlaceholder');
-        const officerGallery = document.getElementById('opModalOfficerGallery');
-        const officerLabel = document.getElementById('opModalOfficerPhotoLabel');
-
-        const officerPhotos = item.officer_photos && item.officer_photos.length > 0 
-            ? item.officer_photos 
-            : (item.completion_photo_url ? [item.completion_photo_url] : []);
-
         const opBox = document.getElementById('opModalOfficerBox');
         const opPill = document.getElementById('opModalOfficerPill');
+        const opPrev = document.getElementById('opOfficerPhotoPrevBtn');
+        const opNext = document.getElementById('opOfficerPhotoNextBtn');
+        const opCnt = document.getElementById('opOfficerPhotoCounter');
+
+        _opOfficerPhotos = item.officer_photos && item.officer_photos.length > 0
+            ? item.officer_photos
+            : (item.completion_photo_url ? [item.completion_photo_url] : []);
+        _opOfficerPhotoIdx = Math.max(0, _opOfficerPhotos.length - 1);
 
         if (officerPhotoSection) officerPhotoSection.classList.remove('hidden');
-        if (officerPhotos.length > 0) {
-            officerPhotoImg.src = officerPhotos[0];
-            officerPhotoImg.classList.remove('hidden');
+        if (_opOfficerPhotos.length > 0) {
+            if (officerPhotoImg) officerPhotoImg.classList.remove('hidden');
             if (officerPlaceholder) officerPlaceholder.classList.add('hidden');
-            if (opBox) opBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center';
+            if (opBox) opBox.className = 'aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#183654] relative flex items-center justify-center group';
             if (opPill) {
-                opPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                opPill.innerHTML = '<i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="opModalOfficerPhotoLabel">Foto Hasil Pengerjaan</span>';
+                opPill.className = 'absolute bottom-3 left-3 bg-[#047857] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] inline-flex items-center gap-1 pointer-events-none';
+                opPill.innerHTML = '<span>&#10003;</span><span id="opModalOfficerPhotoLabel">Hasil Perbaikan</span>';
             }
-            if (officerGallery) {
-                officerGallery.innerHTML = '';
-                if (officerPhotos.length > 1) {
-                    officerGallery.classList.remove('hidden');
-                    officerPhotos.forEach((url, idx) => {
-                        const thumb = document.createElement('img');
-                        thumb.src = url;
-                        thumb.className = `w-14 h-14 rounded-xl object-cover cursor-pointer border-2 transition ${idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200 opacity-70 hover:opacity-100'}`;
-                        thumb.onclick = () => {
-                            officerPhotoImg.src = url;
-                            const lbl = document.getElementById('opModalOfficerPhotoLabel');
-                            if (lbl) lbl.innerText = `Foto Hasil Petugas ${idx + 1} dari ${officerPhotos.length}`;
-                            officerGallery.querySelectorAll('img').forEach(img => {
-                                img.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-slate-200 opacity-70 hover:opacity-100 transition';
-                            });
-                            thumb.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-emerald-600 ring-2 ring-emerald-200 transition';
-                        };
-                        officerGallery.appendChild(thumb);
-                    });
-                } else {
-                    officerGallery.classList.add('hidden');
-                }
-            }
-            if (window.lucide) window.lucide.createIcons();
+            updateOpOfficerPhotoView();
         } else {
-            officerPhotoImg.classList.add('hidden');
+            if (officerPhotoImg) officerPhotoImg.classList.add('hidden');
             if (officerPlaceholder) officerPlaceholder.classList.remove('hidden');
-            if (officerGallery) officerGallery.classList.add('hidden');
+            if (opPrev) { opPrev.classList.add('hidden'); opPrev.classList.remove('inline-flex'); }
+            if (opNext) { opNext.classList.add('hidden'); opNext.classList.remove('inline-flex'); }
+            if (opCnt) opCnt.classList.add('hidden');
 
             const statusUpper = String(item.status || '').toUpperCase();
 
             if (statusUpper === 'CANCELLED') {
-                if (opBox) opBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 relative flex items-center justify-center';
+                if (opBox) opBox.className = 'aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#F2EFE7] relative flex items-center justify-center group';
                 if (officerPlaceholder) {
-                    officerPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-slate-600 bg-slate-50';
-                    officerPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-6 h-6 mb-1 text-slate-400"></i><span id="opModalOfficerPlaceholderText" class="text-[11px] sm:text-xs font-semibold leading-tight">Laporan Dibatalkan</span>';
+                    officerPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#F2EFE7] text-[#49637A]';
+                    officerPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-5 h-5 mb-1.5 text-[#64748B]"></i><span id="opModalOfficerPlaceholderText" class="text-xs font-bold text-[#183654] leading-tight">Laporan Dibatalkan</span>';
                 }
                 if (opPill) {
-                    opPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-slate-600/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                    opPill.innerHTML = '<i data-lucide="x-circle" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="opModalOfficerPhotoLabel">Laporan Dibatalkan</span>';
+                    opPill.className = 'absolute bottom-3 left-3 bg-[#64748B] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] pointer-events-none';
+                    opPill.innerHTML = '<span id="opModalOfficerPhotoLabel">Laporan Dibatalkan</span>';
                 }
             } else if (statusUpper === 'REJECTED') {
-                if (opBox) opBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-red-200 bg-red-50 relative flex items-center justify-center';
+                if (opBox) opBox.className = 'aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#FEF2F2] relative flex items-center justify-center group';
                 if (officerPlaceholder) {
-                    officerPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-red-700 bg-red-50';
-                    officerPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-6 h-6 mb-1 text-red-500"></i><span id="opModalOfficerPlaceholderText" class="text-[11px] sm:text-xs font-semibold leading-tight">Laporan Ditolak</span>';
+                    officerPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#FEF2F2] text-[#C9483B]';
+                    officerPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-5 h-5 mb-1.5 text-[#C9483B]"></i><span id="opModalOfficerPlaceholderText" class="text-xs font-bold text-[#991B1B] leading-tight">Laporan Ditolak</span>';
                 }
                 if (opPill) {
-                    opPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-red-600/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                    opPill.innerHTML = '<i data-lucide="x-circle" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="opModalOfficerPhotoLabel">Laporan Ditolak</span>';
+                    opPill.className = 'absolute bottom-3 left-3 bg-[#C9483B] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] pointer-events-none';
+                    opPill.innerHTML = '<span id="opModalOfficerPhotoLabel">Laporan Ditolak</span>';
                 }
             } else {
-                if (opBox) opBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center';
+                if (opBox) opBox.className = 'aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#F2EFE7] relative flex items-center justify-center group';
                 if (officerPlaceholder) {
-                    officerPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-[#047857] bg-[#ECFDF5]';
-                    officerPlaceholder.innerHTML = '<i data-lucide="clock" class="w-5 h-5 mb-1 text-[#10B981]"></i><span id="opModalOfficerPlaceholderText" class="text-[11px] sm:text-xs font-semibold leading-tight">Menunggu Foto Hasil Pengerjaan</span>';
+                    officerPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#F2EFE7] text-[#49637A]';
+                    officerPlaceholder.innerHTML = '<i data-lucide="clock" class="w-5 h-5 mb-1.5 text-[#3368A0]"></i><span id="opModalOfficerPlaceholderText" class="text-xs font-bold text-[#183654] leading-tight">Menunggu Dokumentasi Perbaikan</span>';
                 }
                 if (opPill) {
-                    opPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                    opPill.innerHTML = '<i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="opModalOfficerPhotoLabel">Foto Hasil Pengerjaan</span>';
+                    opPill.className = 'absolute bottom-3 left-3 bg-[#047857] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] inline-flex items-center gap-1 pointer-events-none';
+                    opPill.innerHTML = '<span>&#10003;</span><span id="opModalOfficerPhotoLabel">Hasil Perbaikan</span>';
                 }
             }
-            if (window.lucide) window.lucide.createIcons();
         }
+        if (window.lucide) window.lucide.createIcons();
 
         // Ruas Panjang Box
         const majorBox = document.getElementById('opModalMajorRoadBox');
@@ -2742,16 +2630,27 @@
             }
         }
 
-        // AI Info
+        // Hasil Pemeriksaan AI (berdasarkan hasil triase AI & standar SDI PUPR)
         const aiBox = document.getElementById('opModalAiBox');
-        if (item.ai_damage_type || item.ai_category || item.ai_repair_estimate) {
+        if (aiBox) {
             aiBox.classList.remove('hidden');
-            document.getElementById('opModalAiType').innerText = item.ai_damage_type || item.ai_category || '-';
-            document.getElementById('opModalAiPriority').innerText = (item.severity_text || ('Tingkat ' + (item.severity_level || 3) + '/5')) + (item.priority_score ? ` (Skor: ${item.priority_score})` : '');
-            document.getElementById('opModalAiEstimate').innerText = item.ai_repair_estimate || 'Penanganan standar teknis';
-            document.getElementById('opModalAiConfidence').innerText = `Akurasi ${item.ai_confidence}%`;
-        } else {
-            aiBox.classList.add('hidden');
+            const sevRaw = Number(item.severity_level || 0);
+            const sevStr = String(item.severity_text || '').toUpperCase();
+            let sdiLevel = 1;
+            if (sevRaw >= 3 || sevStr.includes('BERAT') || sevStr.includes('PARAH')) sdiLevel = 3;
+            else if (sevRaw === 2 || sevStr.includes('SEDANG')) sdiLevel = 2;
+            else sdiLevel = 1;
+
+            const bentukLabel = item.damage_type === 'major' ? 'Ruas Panjang' : 'Kerusakan Titik';
+            const kategoriKerusakan = sdiLevel === 3
+                ? `Rusak Berat (${bentukLabel})`
+                : (sdiLevel === 2 ? `Rusak Sedang (${bentukLabel})` : `Rusak Ringan (${bentukLabel})`);
+            const prioritasSdi = sdiLevel === 3
+                ? 'Prioritas Tinggi (SDI > 150)'
+                : (sdiLevel === 2 ? 'Prioritas Sedang (SDI 100-150)' : 'Prioritas Rendah (SDI 50-100)');
+
+            document.getElementById('opModalAiType').innerText = kategoriKerusakan;
+            document.getElementById('opModalAiPriority').innerText = prioritasSdi;
         }
 
         window.currentDetailComplaintId = id;
@@ -2774,287 +2673,33 @@
     }
 
     // ==========================================
-    // LOGIKA MODAL VALIDASI HASIL PENGERJAAN
-    // ==========================================
-    let currentValidationComplaintId = null;
-
-    function openValidationModal(id) {
-        const item = operatorComplaints.find(c => c.id === id);
-        if (!item) return;
-
-        currentValidationComplaintId = id;
-
-        const form = document.getElementById('validationActionForm');
-        if (form) {
-            form.action = `/operator/complaints/${id}/validate`;
-        }
-
-        const codeEl = document.getElementById('valModalCode');
-        if (codeEl) codeEl.innerText = '#' + item.public_code;
-
-        const typeBadge = document.getElementById('valModalTypeBadge');
-        if (typeBadge) {
-            typeBadge.className = 'shrink-0 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1 whitespace-nowrap';
-            typeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span><span>${item.damage_type === 'major' ? 'Kerusakan Berat' : 'Kerusakan Ringan'}</span>`;
-        }
-
-        const catBadge = document.getElementById('valModalCategoryBadge');
-        if (catBadge) catBadge.innerText = item.category_name || 'Infrastruktur';
-
-        // 1. Foto Bukti Kerusakan Warga (Atas)
-        const citizenPhotoSection = document.getElementById('valModalCitizenPhotoSection');
-        const citizenPhotoImg = document.getElementById('valModalCitizenPhoto');
-        const citizenGallery = document.getElementById('valModalCitizenGallery');
-        const citizenLabel = document.getElementById('valModalCitizenPhotoLabel');
-
-        const citizenPhotos = item.citizen_photos && item.citizen_photos.length > 0 
-            ? item.citizen_photos 
-            : (item.photo_url ? [item.photo_url] : []);
-
-        if (citizenPhotos.length > 0) {
-            citizenPhotoImg.src = citizenPhotos[0];
-            if (citizenLabel) citizenLabel.innerText = `Foto Bukti 1 dari ${citizenPhotos.length}`;
-            if (citizenGallery) {
-                citizenGallery.innerHTML = '';
-                if (citizenPhotos.length > 1) {
-                    citizenGallery.classList.remove('hidden');
-                    citizenPhotos.forEach((url, idx) => {
-                        const thumb = document.createElement('img');
-                        thumb.src = url;
-                        thumb.className = `w-14 h-14 rounded-xl object-cover cursor-pointer border-2 transition ${idx === 0 ? 'border-[#2563EB] ring-2 ring-blue-200' : 'border-slate-200 opacity-70 hover:opacity-100'}`;
-                        thumb.onclick = () => {
-                            citizenPhotoImg.src = url;
-                            if (citizenLabel) citizenLabel.innerText = `Foto Bukti ${idx + 1} dari ${citizenPhotos.length}`;
-                            citizenGallery.querySelectorAll('img').forEach(img => {
-                                img.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-slate-200 opacity-70 hover:opacity-100 transition';
-                            });
-                            thumb.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-[#2563EB] ring-2 ring-blue-200 transition';
-                        };
-                        citizenGallery.appendChild(thumb);
-                    });
-                } else {
-                    citizenGallery.classList.add('hidden');
-                }
-            }
-            citizenPhotoSection.classList.remove('hidden');
-        } else {
-            citizenPhotoSection.classList.add('hidden');
-        }
-
-        // 2. Foto Bukti Penanganan Pekerja Lapangan (Bawah)
-        const officerPhotoSection = document.getElementById('valModalOfficerPhotoSection');
-        const officerPhotoImg = document.getElementById('valModalOfficerPhoto');
-        const officerGallery = document.getElementById('valModalOfficerGallery');
-        const officerLabel = document.getElementById('valModalOfficerPhotoLabel');
-
-        const officerPhotos = item.officer_photos && item.officer_photos.length > 0 
-            ? item.officer_photos 
-            : (item.completion_photo_url ? [item.completion_photo_url] : []);
-
-        if (officerPhotos.length > 0) {
-            officerPhotoImg.src = officerPhotos[0];
-            if (officerLabel) officerLabel.innerText = `Bukti Hasil Petugas 1 dari ${officerPhotos.length}`;
-            if (officerGallery) {
-                officerGallery.innerHTML = '';
-                if (officerPhotos.length > 1) {
-                    officerGallery.classList.remove('hidden');
-                    officerPhotos.forEach((url, idx) => {
-                        const thumb = document.createElement('img');
-                        thumb.src = url;
-                        thumb.className = `w-14 h-14 rounded-xl object-cover cursor-pointer border-2 transition ${idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200 opacity-70 hover:opacity-100'}`;
-                        thumb.onclick = () => {
-                            officerPhotoImg.src = url;
-                            if (officerLabel) officerLabel.innerText = `Bukti Hasil Petugas ${idx + 1} dari ${officerPhotos.length}`;
-                            officerGallery.querySelectorAll('img').forEach(img => {
-                                img.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-slate-200 opacity-70 hover:opacity-100 transition';
-                            });
-                            thumb.className = 'w-14 h-14 rounded-xl object-cover cursor-pointer border-2 border-emerald-600 ring-2 ring-emerald-200 transition';
-                        };
-                        officerGallery.appendChild(thumb);
-                    });
-                } else {
-                    officerGallery.classList.add('hidden');
-                }
-            }
-            officerPhotoSection.classList.remove('hidden');
-        } else {
-            officerPhotoSection.classList.add('hidden');
-        }
-
-        // Judul & Tanggal
-        document.getElementById('valModalTitle').innerText = item.title;
-        document.getElementById('valModalDate').innerText = item.created_at_full;
-
-        // Identitas Pelapor
-        document.getElementById('valModalCitizenName').innerText = item.citizen_name || 'Warga Terdaftar';
-        document.getElementById('valModalCitizenPhone').innerText = item.citizen_phone || '-';
-        const anonBadge = document.getElementById('valModalAnonymousBadge');
-        if (anonBadge) {
-            if (item.is_anonymous) anonBadge.classList.remove('hidden');
-            else anonBadge.classList.add('hidden');
-        }
-
-        // Regu Penanganan Lapangan (Sesuai Permintaan: Menampilkan Regu, Ketua Regu, & Nomor HP)
-        const valTeamNameEl = document.getElementById('valModalTeamName');
-        const valOfficerDeptEl = document.getElementById('valModalOfficerDept');
-        const valTeamLeaderEl = document.getElementById('valModalTeamLeader');
-        const valTeamPhoneLink = document.getElementById('valModalTeamPhone');
-        const valTeamPhoneText = document.getElementById('valModalTeamPhoneText');
-
-        const teamDisplayName = item.team_name 
-            ? (item.team_code ? `[${item.team_code}] ${item.team_name}` : item.team_name)
-            : (item.officer_name ? `Regu Petugas (${item.officer_name})` : 'Regu Lapangan Terpadu');
-
-        if (valTeamNameEl) valTeamNameEl.innerText = teamDisplayName;
-        if (valOfficerDeptEl) valOfficerDeptEl.innerText = item.department_name || 'Dinas Terkait (PUPR / PRKP)';
-
-        const leaderName = item.team_leader_name || item.officer_name || 'Pekerja Lapangan';
-        const leaderPhone = item.team_leader_phone || item.officer_phone || '-';
-
-        if (valTeamLeaderEl) valTeamLeaderEl.innerText = leaderName;
-        if (valTeamPhoneLink && valTeamPhoneText) {
-            valTeamPhoneText.innerText = (leaderPhone && leaderPhone !== '-') ? leaderPhone : '-';
-            if (leaderPhone && leaderPhone !== '-') {
-                valTeamPhoneLink.href = 'tel:' + leaderPhone;
-                valTeamPhoneLink.classList.remove('hidden');
-            } else {
-                valTeamPhoneLink.removeAttribute('href');
-            }
-        }
-
-        // Legacy fallback elements
-        const valOfficerNameEl = document.getElementById('valModalOfficerName');
-        if (valOfficerNameEl) valOfficerNameEl.innerText = leaderName;
-        const valOfficerPhoneEl = document.getElementById('valModalOfficerPhone');
-        if (valOfficerPhoneEl) valOfficerPhoneEl.innerText = leaderPhone;
-
-        if (item.deadline) {
-            document.getElementById('valModalDeadlineBox').classList.remove('hidden');
-            document.getElementById('valModalOfficerDeadline').innerText = item.deadline;
-        } else {
-            document.getElementById('valModalDeadlineBox').classList.add('hidden');
-        }
-        if (item.instruction) {
-            document.getElementById('valModalInstructionRow').classList.remove('hidden');
-            document.getElementById('valModalOfficerInstruction').innerText = item.instruction;
-        } else {
-            document.getElementById('valModalInstructionRow').classList.add('hidden');
-        }
-
-        // Alamat & Koordinat
-        function parseAdminAddress(rawAddress) {
-            let road = 'Jalan / Area Kerusakan';
-            let village = 'Desa Wilayah';
-            let district = 'Kecamatan Terkait';
-            let regency = 'Kabupaten';
-            if (!rawAddress) return { road, village, district, regency };
-            const parts = rawAddress.split(',').map(s => s.trim());
-            parts.forEach(p => {
-                if (p.toLowerCase().startsWith('desa') || p.toLowerCase().startsWith('kel.')) village = p;
-                else if (p.toLowerCase().startsWith('kec.')) district = p;
-                else if (p.toLowerCase().startsWith('kab.')) regency = p;
-                else if (!p.toLowerCase().includes('sulawesi') && !p.toLowerCase().includes('indonesia')) road = p;
-            });
-            return { road, village, district, regency };
-        }
-        const adm = parseAdminAddress(item.address);
-        const valRoadEl = document.getElementById('valModalRoad');
-        const valVillageEl = document.getElementById('valModalVillage');
-        const valDistrictEl = document.getElementById('valModalDistrict');
-        const valRegencyEl = document.getElementById('valModalRegency');
-        if (valRoadEl) valRoadEl.innerText = adm.road;
-        if (valVillageEl) valVillageEl.innerText = adm.village;
-        if (valDistrictEl) valDistrictEl.innerText = adm.district;
-        if (valRegencyEl) valRegencyEl.innerText = adm.regency;
-
-        // Alamat Lengkap & Koordinat Bersih
-        const valFullAddressEl = document.getElementById('valModalFullAddress');
-        if (valFullAddressEl) valFullAddressEl.innerText = item.address || 'Alamat lokasi tidak tersedia';
-        const valCoordsEl = document.getElementById('valModalCoords');
-        if (valCoordsEl) valCoordsEl.innerText = (item.latitude && item.longitude) ? `${item.latitude}, ${item.longitude}` : '-';
-
-        // Major Road
-        const majorBox = document.getElementById('valModalMajorRoadBox');
-        if (majorBox) {
-            if (item.damage_type === 'major' || item.road_length) {
-                majorBox.classList.remove('hidden');
-                const rlClean = (item.road_length || '').toString().replace(/\s*(meter|m)\s*$/i, '').trim();
-                document.getElementById('valModalRoadLength').innerText = rlClean ? rlClean + ' Meter' : '\u2265 500 Meter';
-                document.getElementById('valModalRoadCondition').innerText = item.road_condition || 'Jalan Tanah / Rusak';
-                document.getElementById('valModalStartCoords').innerText = `${item.latitude}, ${item.longitude}`;
-                document.getElementById('valModalEndCoords').innerText = (item.end_latitude && item.end_longitude) ? `${item.end_latitude}, ${item.end_longitude}` : 'Tidak ditentukan';
-            } else {
-                majorBox.classList.add('hidden');
-            }
-        }
-
-        // Deskripsi
-        document.getElementById('valModalDescription').innerText = item.description;
-
-        // AI Box
-        const aiBox = document.getElementById('valModalAiBox');
-        if (item.ai_damage_type || item.ai_category || item.ai_repair_estimate) {
-            aiBox.classList.remove('hidden');
-            document.getElementById('valModalAiType').innerText = item.ai_damage_type || item.ai_category || '-';
-            document.getElementById('valModalAiPriority').innerText = (item.severity_text || ('Tingkat ' + (item.severity_level || 3) + '/5')) + (item.priority_score ? ` (Skor: ${item.priority_score})` : '');
-            document.getElementById('valModalAiEstimate').innerText = item.ai_repair_estimate || 'Penanganan standar teknis';
-            document.getElementById('valModalAiConfidence').innerText = `Akurasi ${item.ai_confidence}%`;
-        } else {
-            aiBox.classList.add('hidden');
-        }
-
-        const modal = document.getElementById('operatorValidationModal');
-        if (modal) {
-            const scrollBox = modal.querySelector('.overflow-y-auto');
-            if (scrollBox) scrollBox.scrollTop = 0;
-            modal.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            if (window.lucide) lucide.createIcons({ root: modal });
-        }
-    }
-
-    function closeValidationModal() {
-        const modal = document.getElementById('operatorValidationModal');
-        if (modal) modal.classList.add('hidden');
-        document.body.style.overflow = '';
-        currentValidationComplaintId = null;
-    }
-
-    function approveFromValidationModal() {
-        if (!currentValidationComplaintId) return;
-        const form = document.getElementById('validationActionForm');
-        const decisionInput = document.getElementById('validationDecisionInput');
-        if (form && decisionInput) {
-            form.action = `/operator/complaints/${currentValidationComplaintId}/validate`;
-            decisionInput.value = 'COMPLETED';
-            form.submit();
-        }
-    }
-
-    function openRevisionFromValidationModal() {
-        if (!currentValidationComplaintId) return;
-        const item = operatorComplaints.find(c => c.id === currentValidationComplaintId);
-        if (!item) return;
-
-        closeValidationModal();
-
-        // Siapkan modal revisi dengan target form validationActionForm
-        const form = document.getElementById('validationActionForm');
-        form.action = `/operator/complaints/${currentValidationComplaintId}/validate`;
-        const decisionInput = document.getElementById('validationDecisionInput');
-        decisionInput.value = 'REVISION_REQUIRED';
-
-        openRevisionModal(form, item.public_code);
-    }
-
-    // ==========================================
     // LOGIKA MODAL DISPOSISI & PENUGASAN PETUGAS
     // ==========================================
     let currentDispatchComplaintId = null;
 
+    function updateDispatchActionLabel() {
+        const sel = document.getElementById('dispatchAuthoritySelect');
+        const btn = document.getElementById('dispatchSubmitBtn');
+        if (!sel || !btn) return;
+        const teruskan = sel.value !== 'KABUPATEN';
+        btn.querySelectorAll('span').forEach(sp => {
+            sp.innerText = teruskan ? 'Teruskan' : (sp.classList.contains('sm:hidden') ? 'Verifikasi' : 'Konfirmasi & Verifikasi');
+        });
+        btn.classList.toggle('bg-amber-600', teruskan);
+        btn.classList.toggle('hover:bg-amber-700', teruskan);
+        btn.classList.toggle('bg-[#2563EB]', !teruskan);
+        btn.classList.toggle('hover:bg-[#1D4ED8]', !teruskan);
+    }
+
     function openDispatchModal(id) {
         const item = operatorComplaints.find(c => c.id === id);
         if (!item) return;
+
+        const authSel = document.getElementById('dispatchAuthoritySelect');
+        if (authSel) {
+            authSel.value = (item.authority && ['KABUPATEN', 'PROVINSI', 'NASIONAL', 'DESA'].includes(item.authority)) ? item.authority : 'KABUPATEN';
+            updateDispatchActionLabel();
+        }
 
         currentDispatchComplaintId = id;
         
@@ -3071,7 +2716,7 @@
         const typeBadge = document.getElementById('dispatchModalTypeBadge');
         if (typeBadge) {
             typeBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1.5 whitespace-nowrap';
-            typeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span><span>${item.damage_type === 'major' ? 'Kerusakan Berat' : 'Kerusakan Ringan'}</span>`;
+            typeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span><span>${item.damage_type === 'major' ? 'Kerusakan Berat' : 'Kerusakan Titik'}</span>`;
         }
 
         const catBadge = document.getElementById('dispatchModalCategoryBadge');
@@ -3238,10 +2883,6 @@
         if (e.target === modal) {
             closeOperatorModal();
         }
-        const valModal = document.getElementById('operatorValidationModal');
-        if (e.target === valModal) {
-            closeValidationModal();
-        }
         const dispatchModal = document.getElementById('dispatchModal');
         if (e.target === dispatchModal) {
             closeDispatchModal();
@@ -3263,7 +2904,6 @@
     window.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeOperatorModal();
-            closeValidationModal();
             closeDispatchModal();
             closeAssignTeamModal();
             closeRejectModal();
@@ -3271,9 +2911,9 @@
         }
     });
 
-    // Filter Kategori & Pencarian Real-time untuk Semua Tab (Verifikasi, Dikerjakan, Validasi, Arsip)
+    // Filter Kategori & Pencarian Real-time untuk Semua Tab (Verifikasi, Dikerjakan, Arsip)
     function setOperatorLayout(mode) {
-        const tabs = ['verify', 'dispatched', 'inprogress', 'validation', 'archive'];
+        const tabs = ['verify', 'ready', 'dispatched', 'inprogress', 'validation', 'archive'];
         tabs.forEach(tab => {
             const tableWrap = document.getElementById(`operatorTableWrap-${tab}`);
             const cardsEl = document.getElementById(`${tab}CardsContainer`);
@@ -3382,6 +3022,9 @@
         if (currentTab === 'dispatched') {
             selector = '.complaint-dispatched-card';
             rowSelector = '.operator-dispatched-row';
+        } else if (currentTab === 'ready') {
+            selector = '.complaint-ready-card';
+            rowSelector = '.operator-ready-row';
         } else if (currentTab === 'inprogress') {
             selector = '.complaint-inprogress-card';
             rowSelector = '.operator-inprogress-row';
@@ -3446,7 +3089,7 @@
         }
 
         // Update notifikasi filter kosong sesuai tab aktif
-        const allTabs = ['verify', 'dispatched', 'inprogress', 'validation', 'archive'];
+        const allTabs = ['verify', 'ready', 'dispatched', 'inprogress', 'validation', 'archive'];
         allTabs.forEach(tab => {
             const noticeId = tab === 'verify' ? 'emptyFilterNotice' : `emptyFilterNotice-${tab}`;
             const el = document.getElementById(noticeId);
@@ -3522,7 +3165,7 @@
         }
     }
 
-    // Modal Konfirmasi Minta Revisi Pekerja Lapangan
+    // Modal Konfirmasi Minta Revisi Pengawas Lapangan
     let currentRevisionForm = null;
 
     function openRevisionModal(formElement, code) {
@@ -3560,4 +3203,7 @@
 
 {{-- Inklusi Script JS Monitoring Eksekutif & Pelaporan Resmi --}}
 @include('partials.executive_monitoring_reporting_js')
+
+{{-- Lapisan jaringan jalan OSM (klasifikasi kewenangan perkiraan) --}}
+@include('partials.roads_layer_js')
 @endsection

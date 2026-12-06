@@ -30,11 +30,8 @@ class WebAuthController extends Controller
 
         $loginInput = trim($request->input('email'));
 
-        // Mendukung login aman berbasis Email atau Nomor Handphone (nama dikecualikan agar tidak terjadi tabrakan nama)
-        $user = User::where(function ($q) use ($loginInput) {
-            $q->where('email', $loginInput)
-              ->orWhere('phone', $loginInput);
-        })->first();
+        // Email/HP dicocokkan tanpa membedakan huruf besar-kecil (PostgreSQL peka huruf).
+        $user = User::findByLogin($loginInput);
 
         if ($user && Hash::check($request->password, $user->password)) {
             if (!($user->is_active ?? true)) {
@@ -103,7 +100,7 @@ class WebAuthController extends Controller
 
         $email = strtolower(trim($request->input('email')));
 
-        $user = User::where('email', $email)->first();
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
         if (!$user) {
             return response()->json([
@@ -112,14 +109,14 @@ class WebAuthController extends Controller
             ], 404);
         }
 
-        // Khusus Akun WARGA: Portal website khusus aparatur internal (Operator, Pekerja Lapangan, Kepala Daerah).
+        // Khusus Akun WARGA: Portal website khusus aparatur internal (Operator, Pengawas Lapangan, Kepala Daerah).
         // Warga masyarakat wajib diarahkan menggunakan Aplikasi Mobile SI-APPIK.
         if ($user->isWarga()) {
             return response()->json([
                 'status'   => 'warga_blocked',
                 'is_warga' => true,
                 'name'     => $user->name,
-                'message'  => 'Akun Anda terdaftar sebagai Warga Masyarakat. Portal website ini khusus diperuntukkan bagi Operator, Pekerja Lapangan, dan Kepala Daerah. Silakan gunakan Aplikasi Mobile SI-APPIK untuk mengatur ulang kata sandi Anda.',
+                'message'  => 'Akun Anda terdaftar sebagai Warga Masyarakat. Portal website ini khusus diperuntukkan bagi Operator, Pengawas Lapangan, dan Kepala Daerah. Silakan gunakan Aplikasi Mobile SI-APPIK untuk mengatur ulang kata sandi Anda.',
             ], 403);
         }
 
@@ -208,7 +205,7 @@ class WebAuthController extends Controller
     }
 
     /**
-     * Alur wajib login pertama kali: Verifikasi Nama, No. WhatsApp, dan Sandi Baru (Operator & Pekerja Lapangan)
+     * Alur wajib login pertama kali: Verifikasi Nama, No. WhatsApp, dan Sandi Baru (Operator & Pengawas Lapangan)
      */
     public function completeFirstLoginSetup(Request $request): RedirectResponse
     {
@@ -239,6 +236,7 @@ class WebAuthController extends Controller
         $user->name = $validated['name'];
         $user->phone = $validated['phone'];
         $user->password = Hash::make($validated['password']);
+        $user->must_change_password = false;
         $user->save();
 
         // Kirim email konfirmasi perubahan sandi dengan deteksi lokasi dinamis
@@ -272,12 +270,26 @@ class WebAuthController extends Controller
             return redirect()->intended('/operator');
         }
 
+        // Kepala Daerah bekerja dari panel admin (fitur Super Admin minus log & pengaturan);
+        // portal /bupati tetap ada bila dibuka langsung.
         if ($user->isBupati()) {
-            return redirect()->intended('/bupati');
+            return redirect()->intended('/admin');
         }
 
         if ($user->isPetugas()) {
             return redirect()->intended('/petugas');
+        }
+
+        if ($user->isPengawas()) {
+            return redirect()->intended('/petugas');
+        }
+
+        if ($user->isMonitoring()) {
+            return redirect()->intended('/monitoring');
+        }
+
+        if ($user->isKepalaDinas()) {
+            return redirect()->intended('/operator');
         }
 
         return redirect()->route('home');
@@ -299,7 +311,7 @@ class WebAuthController extends Controller
                 'is_warga' => true,
                 'name'     => $user->name,
                 'email'    => $user->email,
-                'message'  => 'Akun ini terdaftar sebagai Warga Masyarakat. Portal website ini khusus diperuntukkan bagi Operator, Pekerja Lapangan, dan Kepala Daerah. Silakan gunakan Aplikasi Mobile SI-APPIK pada smartphone Anda.',
+                'message'  => 'Akun ini terdaftar sebagai Warga Masyarakat. Portal website ini khusus diperuntukkan bagi Operator, Pengawas Lapangan, dan Kepala Daerah. Silakan gunakan Aplikasi Mobile SI-APPIK pada smartphone Anda.',
             ]);
         }
 

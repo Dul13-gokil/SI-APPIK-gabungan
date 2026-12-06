@@ -2,17 +2,13 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Domain\Complaints\Services\ComplaintStateMachine;
+use App\Domain\Complaints\Services\WorkflowService;
 use App\Http\Controllers\Controller;
 use App\Models\Complaint;
-use App\Models\ComplaintPhoto;
-use App\Models\ComplaintStatusHistory;
 use App\Models\Disposition;
-use App\Models\Notification;
 use App\Models\Region;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class WebPetugasController extends Controller
@@ -21,10 +17,10 @@ class WebPetugasController extends Controller
     {
         $user = auth()->user();
 
-        // Jika Super Admin, tampilkan SEMUA tugas penanganan fisik aktif
-        if ($user->isSuperAdmin()) {
-            $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'citizen'])
-                ->whereIn('status', ['VERIFIED', 'DISPATCHED'])
+        // Super Admin, Kepala Daerah, dan Kepala Dinas memantau SEMUA tugas penanganan fisik aktif (read-only).
+        if ($user->hasFullAdminAccess()) {
+            $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'latestDisposition.team', 'citizen'])
+                ->where('status', 'DISPATCHED')
                 ->latest('updated_at')
                 ->get();
 
@@ -44,7 +40,7 @@ class WebPetugasController extends Controller
                 ->take(15)
                 ->get();
         } else {
-            // Pekerja lapangan: ambil tugas yang di-disposisi ke dirinya atau ke regunya
+            // Pengawas lapangan: ambil tugas yang di-disposisi ke dirinya atau ke regunya
             $myTeam = $user->currentTeam();
             $teamId = $myTeam?->id;
 
@@ -55,10 +51,20 @@ class WebPetugasController extends Controller
                 }
             })->pluck('complaint_id')->unique();
 
-            // 1. Tugas Penugasan Baru (Belum dimulai)
+            $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
+            $allowSelfClaim = in_array($dispatchMode, ['HYBRID', 'SELF_CLAIM_ONLY'], true);
+
+            // 1. Tugas Penugasan Baru (HANYA status DISPATCHED yang ditugaskan ke regu ini atau terbuka klaim mandiri)
             $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'latestDisposition.team', 'citizen'])
-                ->whereIn('status', ['VERIFIED', 'DISPATCHED'])
-                ->whereIn('id', $assignedComplaintIds)
+                ->where('status', 'DISPATCHED')
+                ->where(function ($q) use ($assignedComplaintIds, $allowSelfClaim) {
+                    $q->whereIn('id', $assignedComplaintIds);
+                    if ($allowSelfClaim) {
+                        $q->orWhereHas('latestDisposition', function ($dq) {
+                            $dq->whereNull('team_id')->whereNull('assigned_to');
+                        });
+                    }
+                })
                 ->latest('updated_at')
                 ->get();
 
@@ -90,12 +96,20 @@ class WebPetugasController extends Controller
         $categories = \App\Models\Category::all();
 
         // 6 KPI Summary Metrics (Persis Gambar 5 dengan DITUGASKAN)
-        $total = Complaint::count();
-        $completedCount = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
-        $dispatchedCount = Complaint::where('status', 'DISPATCHED')->count();
-        $inProgressCount = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
-        $pendingCount = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION'])->count();
-        $waitingVerificationCount = Complaint::where('status', 'WAITING_VERIFICATION')->count();
+        // Angka ringkasan hanya menghitung tugas milik regu/pengguna ini. Dulu memakai
+        // Complaint::count() sehingga pengawas lapangan melihat total aduan seluruh
+        // kabupaten, termasuk laporan regu lain yang bukan tugasnya.
+        $scopeIds = $user->hasFullAdminAccess() ? null : ($assignedComplaintIds ?? collect());
+        $scoped = fn () => $scopeIds === null
+            ? Complaint::query()
+            : Complaint::whereIn('id', $scopeIds);
+
+        $total = $scoped()->count();
+        $completedCount = $scoped()->whereIn('status', ['COMPLETED', 'CLOSED'])->count();
+        $dispatchedCount = $scoped()->where('status', 'DISPATCHED')->count();
+        $inProgressCount = $scoped()->whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
+        $pendingCount = 0; // verifikasi manual dihapus; tak ada antrean milik regu
+        $waitingVerificationCount = $scoped()->where('status', 'WAITING_VERIFICATION')->count();
         $completionRate = $total > 0 ? round(($completedCount / $total) * 100, 1) : 0;
 
         $summary = [
@@ -125,6 +139,7 @@ class WebPetugasController extends Controller
                     'address'           => $c->address ?? 'Wilayah Kabupaten',
                     'damage_type'       => $c->damage_type ?? 'minor',
                     'road_length'       => $c->road_length,
+                    'technical_estimation' => $c->technical_estimation,
                     'road_condition'    => $c->road_condition,
                     'latitude'          => (float) $c->latitude,
                     'longitude'         => (float) $c->longitude,
@@ -187,7 +202,7 @@ class WebPetugasController extends Controller
                     'deadline'             => $disp?->deadline ? $disp->deadline->translatedFormat('d M Y') : null,
                     'instruction'          => $disp?->instruction ?? 'Lakukan penanganan fisik sesuai standar teknis.',
                     'department_name'      => $disp?->department?->name ?? 'Dinas Teknis',
-                    'assignee_name'        => $disp?->assignee?->name ?? 'Pekerja Lapangan',
+                    'assignee_name'        => $disp?->assignee?->name ?? 'Pengawas Lapangan',
                     'assignee_phone'       => $disp?->assignee?->phone ?? null,
                     'ai_repair_estimate'   => $c->ai_repair_estimate,
                     'photo_url'            => $photo,
@@ -202,6 +217,7 @@ class WebPetugasController extends Controller
                     'damage_type'          => $c->damage_type ?? 'minor',
                     'damage_type_label'    => $c->damage_type_label,
                     'road_length'          => $c->road_length,
+                    'technical_estimation' => $c->technical_estimation,
                     'road_condition'       => $c->road_condition,
                     'end_latitude'         => $c->end_latitude,
                     'end_longitude'        => $c->end_longitude,
@@ -250,135 +266,45 @@ class WebPetugasController extends Controller
 
     public function startWork(int $id): RedirectResponse
     {
+        abort_if(auth()->user()->hasFullAdminAccess(), 403, 'Super Admin hanya dapat memantau tugas lapangan (tidak dapat memulai pekerjaan).');
         $complaint = Complaint::findOrFail($id);
-        $oldStatus = $complaint->status;
 
-        if (!in_array($oldStatus, ['VERIFIED', 'DISPATCHED', 'REVISION_REQUIRED'], true)) {
-            return back()->with('error', "Pekerjaan belum dapat dimulai. Status saat ini: {$oldStatus} (Menunggu verifikasi operator).");
-        }
-
-        $worker = auth()->user();
-
-        // Team shield + kuota tugas aktif, aturan yang sama dengan API.
-        app(\App\Domain\Complaints\Services\FieldTaskAuthorizer::class)->assertCanStart($worker, $complaint);
-
-        $newStatus = 'IN_PROGRESS';
-        ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
-
-        DB::transaction(function () use ($complaint, $oldStatus, $newStatus) {
-            $complaint->update(['status' => $newStatus]);
-            $worker = auth()->user();
-            $workerName = $worker?->name ?? 'Pekerja Lapangan';
-            $workerTeam = $worker?->currentTeam();
-
-            if ($complaint->latestDisposition) {
-                $dispUpdate = ['status' => 'IN_PROGRESS'];
-                if (!$complaint->latestDisposition->assigned_to && $worker) {
-                    $dispUpdate['assigned_to'] = $worker->id;
-                }
-                if (!$complaint->latestDisposition->team_id && $workerTeam) {
-                    $dispUpdate['team_id'] = $workerTeam->id;
-                }
-                $complaint->latestDisposition->update($dispUpdate);
-            }
-
-            $teamStr = $workerTeam ? " dari {$workerTeam->name}" : "";
-            ComplaintStatusHistory::create([
-                'complaint_id' => $complaint->id,
-                'from_status'  => $oldStatus,
-                'to_status'    => $newStatus,
-                'note'         => "Pekerja lapangan {$workerName}{$teamStr} telah mengambil laporan dan memulai proses penanganan fisik di lokasi.",
-                'changed_by'   => auth()->id(),
-            ]);
-
-            // Kirim notifikasi ke pemilik laporan bahwa laporan telah diambil dan sedang dikerjakan
-            if ($complaint->user_id) {
-                Notification::create([
-                    'user_id'   => $complaint->user_id,
-                    'type'      => 'COMPLAINT_IN_PROGRESS',
-                    'title'     => 'Laporan Sedang Dikerjakan',
-                    'body'      => "Pekerja Lapangan {$workerName}{$teamStr} telah mengambil laporan Anda (#{$complaint->public_code}: \"{$complaint->title}\") dan saat ini berstatus Dikerjakan untuk segera dilakukan perbaikan fisik di lokasi.",
-                    'data_json' => [
-                        'complaint_id'   => $complaint->id,
-                        'public_code'    => $complaint->public_code,
-                        'worker_name'    => $workerName,
-                        'team_name'      => $workerTeam?->name,
-                        'status'         => 'IN_PROGRESS',
-                    ],
-                ]);
-            }
-        });
+        app(WorkflowService::class)->startWork($complaint, auth()->user(), request()->ip());
 
         return back()->with('success', "Pekerjaan untuk laporan #{$complaint->public_code} resmi DIMULAI.");
     }
 
     public function finishWork(Request $request, int $id): RedirectResponse
     {
+        abort_if(auth()->user()->hasFullAdminAccess(), 403, 'Super Admin hanya dapat memantau tugas lapangan (tidak dapat menyelesaikan pekerjaan).');
         $validated = $request->validate([
-            'note'     => 'required|string',
-            'photos.*' => 'nullable|file|image|max:10240',
+            'note'      => 'required|string',
+            'photo'     => 'nullable|file|image|max:10240',
+            'photos.*'  => 'nullable|file|image|max:10240',
+            'latitude'  => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $complaint = Complaint::findOrFail($id);
-        $oldStatus = $complaint->status;
-        $newStatus = 'WAITING_VERIFICATION';
 
-        // Otorisasi lebih dulu: regu lain selalu 403, bukan bocor status 422.
-        $user = auth()->user();
-        app(\App\Domain\Complaints\Services\FieldTaskAuthorizer::class)->assertCanFinish($user, $complaint);
+        $result = app(WorkflowService::class)->finishWork(
+            $complaint,
+            auth()->user(),
+            $validated['note'],
+            WorkflowService::photosFrom($request),
+            isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+            isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+            $request->ip()
+        );
 
-        ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
-
-        $hasFileDataCol = ComplaintPhoto::ensureFileDataColumnExists();
-
-        DB::transaction(function () use ($complaint, $validated, $oldStatus, $newStatus, $request, $hasFileDataCol) {
-            $complaint->update(['status' => $newStatus]);
-
-            if ($complaint->latestDisposition) {
-                $complaint->latestDisposition->update(['status' => 'WAITING_VERIFICATION']);
+        return back()->with(
+            'success',
+            match ($result) {
+                'COMPLETED'            => "Pekerjaan laporan #{$complaint->public_code} dinyatakan selesai otomatis oleh AI.",
+                'WAITING_VERIFICATION' => "Bukti laporan #{$complaint->public_code} diterima. AI tidak dapat memeriksa foto, laporan masuk antrean validasi operator.",
+                default                => "Bukti laporan #{$complaint->public_code} diterima, tetapi AI masih mendeteksi kerusakan. Perbaikan dikembalikan untuk diulang.",
             }
-
-            if ($request->hasFile('photos')) {
-                foreach ($request->file('photos') as $photo) {
-                    $path = $photo->store('resolutions', 'public');
-                    $storedAbsPath = \Illuminate\Support\Facades\Storage::disk('public')->path($path);
-                    app(\App\Services\ImageWatermarkService::class)->applyFieldWatermark(
-                        $storedAbsPath,
-                        (string) $complaint->public_code,
-                        $complaint->latitude ? (float) $complaint->latitude : null,
-                        $complaint->longitude ? (float) $complaint->longitude : null,
-                        auth()->user()?->name
-                    );
-                    $realPath = is_file($storedAbsPath) ? $storedAbsPath : $photo->getRealPath();
-                    $fileData = ($hasFileDataCol && $realPath && file_exists($realPath)) ? base64_encode(file_get_contents($realPath)) : null;
-                    $photoAttrs = [
-                        'complaint_id' => $complaint->id,
-                        'storage_key'  => $path,
-                        'url'          => null,
-                        'caption'      => 'Bukti Penyelesaian Lapangan',
-                        'type'         => 'resolution_after',
-                        'mime'         => $photo->getClientMimeType(),
-                        'size'         => $photo->getSize(),
-                        'checksum'     => $realPath ? md5_file($realPath) : null,
-                        'captured_at'  => now(),
-                    ];
-                    if ($hasFileDataCol) {
-                        $photoAttrs['file_data'] = $fileData;
-                    }
-                    ComplaintPhoto::create($photoAttrs);
-                }
-            }
-
-            ComplaintStatusHistory::create([
-                'complaint_id' => $complaint->id,
-                'from_status'  => $oldStatus,
-                'to_status'    => $newStatus,
-                'note'         => "Pekerjaan lapangan selesai: {$validated['note']}. Menunggu validasi Operator.",
-                'changed_by'   => auth()->id(),
-            ]);
-        });
-
-        return back()->with('success', "Bukti pengerjaan laporan #{$complaint->public_code} berhasil dikirim ke Operator untuk validasi akhir.");
+        );
     }
 
     public function updateProfile(Request $request): RedirectResponse

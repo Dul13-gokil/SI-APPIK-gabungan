@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,6 +13,7 @@ import '../../../core/offline/offline_resolution_queue_service.dart';
 import '../../../shared/models/complaint_model.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/report_pagination_controls.dart';
+import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../../shared/widgets/v2_toast.dart';
@@ -44,7 +47,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
   String _taskScope = 'ALL'; // 'ALL' = Semua Tugas, 'MY' = Tugas Regu Saya
   String _searchQuery = '';
 
-  // Status KPI Pekerja Lapangan
+  // Status KPI Pengawas Lapangan
   int _totalTasks = 0;
   int _dispatchedCount = 0;
   int _inProgressCount = 0;
@@ -58,12 +61,23 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
   bool _isGridView = false;
   int _currentPage = 1;
   int _pageSize = 5;
+  Timer? _autoSyncTimer;
 
   @override
   void initState() {
     super.initState();
     _loadUserAndData();
     _loadAndSyncOfflineQueue(silent: true);
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted || _isLoading) return;
+      _fetchTasks();
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAndSyncOfflineQueue({bool silent = false}) async {
@@ -200,13 +214,12 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
   Map<int, String> get _activeCategoryMap {
     return const {
       1: 'Jalan & Jembatan',
-      2: 'Penerangan Jalan Umum (PJU)',
-      3: 'Fasilitas Umum',
+      3: 'Fasilitas Umum Lainnya',
     };
   }
 
   List<ComplaintModel> get _filteredTasks {
-    var list = _tasks.where((t) => !['SUBMITTED', 'VERIFICATION'].contains(t.status)).toList();
+    var list = _tasks.where((t) => !['SUBMITTED'].contains(t.status)).toList();
     if (_taskScope == 'MY') {
       list = list.where((t) {
         // Tab Tugas Regu Saya: hanya laporan yang sudah diambil/dikerjakan oleh regu saya atau akun saya
@@ -721,6 +734,34 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
       return;
     }
 
+    // Validasi radius 50 meter untuk kerusakan titik (ringan/minor) sebelum membuka kamera.
+    final isPointDamage = (task.damageType ?? 'minor').toLowerCase() != 'major';
+    if (isPointDamage && task.latitude != 0.0 && task.longitude != 0.0) {
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 10),
+        );
+        final distM = Geolocator.distanceBetween(
+          task.latitude,
+          task.longitude,
+          pos.latitude,
+          pos.longitude,
+        );
+        if (distM > 50.0 && mounted) {
+          showV2Toast(
+            context,
+            message: 'Jarak Anda ${distM.round()} meter dari titik aduan. Unggah bukti perbaikan kerusakan titik wajib dalam radius 50 meter.',
+            type: V2ToastType.error,
+            duration: const Duration(seconds: 4),
+          );
+          return;
+        }
+      } catch (_) {
+        // Jika GPS belum siap saat pra-cek, tetap dicek ulang saat pengiriman ke server.
+      }
+    }
+
     final photo = await _mediaService.takePhoto();
     if (photo == null || !mounted) return;
     final photoBytes = await photo.readAsBytes();
@@ -925,6 +966,21 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
     if (confirmed != true || !mounted) return;
 
+    // Radius foto pengerjaan: ambil titik GPS saat bukti dikirim agar server dapat
+    // memastikan foto diambil di lokasi aduan (berlaku untuk kirim online & antrean offline).
+    double? gpsLat;
+    double? gpsLon;
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 12),
+      );
+      gpsLat = pos.latitude;
+      gpsLon = pos.longitude;
+    } catch (_) {
+      // Biarkan server menolak dengan pesan yang jelas bila lokasi tidak tersedia.
+    }
+
     try {
       final fileName = photo.name.isNotEmpty ? photo.name : 'resolution.jpg';
       final formData = FormData();
@@ -932,6 +988,12 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
         'note',
         noteController.text.isNotEmpty ? noteController.text : 'Pekerjaan perbaikan fisik telah diselesaikan di lapangan',
       ));
+
+      if (gpsLat != null && gpsLon != null) {
+        formData.fields.add(MapEntry('latitude', gpsLat.toStringAsFixed(6)));
+        formData.fields.add(MapEntry('longitude', gpsLon.toStringAsFixed(6)));
+      }
+
       formData.files.add(MapEntry(
         'photos[]',
         MultipartFile.fromBytes(photoBytes, filename: fileName),
@@ -963,6 +1025,8 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
             note: finalNote,
             photoPath: photo.path,
             queuedAt: DateTime.now().toIso8601String(),
+            latitude: gpsLat,
+            longitude: gpsLon,
           ),
         );
         final updatedQueue = await _offlineQueueService.getQueue();
@@ -1142,11 +1206,11 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
               ),
             ],
 
-            // Hero Banner Sambutan Pekerja Lapangan
+            // Hero Banner Sambutan Pengawas Lapangan
             _buildWelcomeCard(),
             const SizedBox(height: 14),
 
-            // 4 Top KPI Cards for Pekerja Lapangan
+            // 4 Top KPI Cards for Pengawas Lapangan
             _buildKpiSection(),
             const SizedBox(height: 14),
 
@@ -1292,12 +1356,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
             // Task list items
             if (_isLoading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(40),
-                  child: CircularProgressIndicator(),
-                ),
-              )
+              const ComplaintListSkeleton(itemCount: 4)
             else if (_filteredTasks.isEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
@@ -1358,7 +1417,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
   Widget _buildWelcomeCard() {
     final fullName = (_currentUser?.name ?? '').trim();
-    final userName = fullName.isNotEmpty ? fullName : 'Pekerja Lapangan';
+    final userName = fullName.isNotEmpty ? fullName : 'Personil Lapangan';
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1515,12 +1574,12 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
     final damageTypeChips = [
       {'label': 'Semua Tipe', 'value': 'ALL'},
-      {'label': 'Kerusakan Ringan', 'value': 'minor'},
+      {'label': 'Kerusakan Titik', 'value': 'minor'},
       {'label': 'Kerusakan Berat', 'value': 'major'},
     ];
 
     String selectedDamageTypeLabel = 'Semua Tipe';
-    if (_selectedDamageType == 'minor') selectedDamageTypeLabel = 'Kerusakan Ringan';
+    if (_selectedDamageType == 'minor') selectedDamageTypeLabel = 'Kerusakan Titik';
     if (_selectedDamageType == 'major') selectedDamageTypeLabel = 'Kerusakan Berat';
 
     final hasActiveSubFilter = _selectedCategoryFilter != null || _selectedDamageType != 'ALL';
@@ -1653,7 +1712,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
             ),
             const SizedBox(width: 8),
 
-            // Dropdown Filter Tipe Laporan (Kerusakan Ringan vs Berat)
+            // Dropdown Filter Tipe Laporan (Kerusakan Titik vs Berat)
             Expanded(
               child: PopupMenuButton<String>(
                 tooltip: 'Pilih Tipe Laporan',

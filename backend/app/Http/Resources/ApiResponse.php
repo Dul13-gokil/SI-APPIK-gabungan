@@ -18,13 +18,11 @@ class ApiResponse
         ], $extraMeta);
 
         $payload = [
-            'data' => $data,
-            'meta' => $meta,
+            'status'  => 'success',
+            'message' => $message,
+            'data'    => $data,
+            'meta'    => $meta,
         ];
-
-        if ($message && $status !== 200) {
-            $payload['message'] = $message;
-        }
 
         return response()->json($payload, $status);
     }
@@ -45,9 +43,11 @@ class ApiResponse
         ], $extraMeta);
 
         $payload = [
+            'status'  => 'error',
             'message' => $message,
-            'errors' => empty($errors) ? (object)[] : $errors,
-            'meta' => $meta,
+            'data'    => null,
+            'errors'  => empty($errors) ? (object)[] : $errors,
+            'meta'    => $meta,
         ];
 
         return response()->json($payload, $status);

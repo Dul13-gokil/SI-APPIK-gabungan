@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Domain\Complaints\Services\ComplaintStateMachine;
+use App\Domain\Complaints\Services\WorkflowService;
 use App\Http\Controllers\Controller;
 use App\Models\Complaint;
 use App\Models\ComplaintStatusHistory;
@@ -20,11 +20,22 @@ class WebOperatorController extends Controller
 {
     public function index(Request $request): View
     {
-        $activeTab = $request->input('tab', 'verify');
+        $activeTab = $request->input('tab', 'ready');
+
+        // Tab Validasi dihapus: validasi hasil kerja dilakukan AI saat pekerjaan selesai.
+        if ($activeTab === 'validation') {
+            $activeTab = 'inprogress';
+        }
 
         // 1. Antrean Verifikasi Laporan Masuk
         $pendingVerification = Complaint::with(['category', 'user', 'citizen', 'photos', 'aiAssessments'])
-            ->whereIn('status', ['SUBMITTED', 'VERIFICATION'])
+            ->whereIn('status', ['SUBMITTED'])
+            ->latest()
+            ->get();
+
+        // 1b. Laporan yang sudah diverifikasi AI dan siap ditugaskan (tanpa verifikasi manual)
+        $readyToDispatch = Complaint::with(['category', 'user', 'citizen', 'photos', 'aiAssessments', 'latestDisposition'])
+            ->where('status', 'VERIFIED')
             ->latest()
             ->get();
 
@@ -48,7 +59,7 @@ class WebOperatorController extends Controller
 
         // 5. Riwayat Arsip (Selesai & Ditolak)
         $completed = Complaint::with(['category', 'user', 'citizen', 'photos', 'latestDisposition.team.leader', 'latestDisposition.assignee.teams.leader', 'latestDisposition.department', 'statusHistories', 'aiAssessments'])
-            ->whereIn('status', ['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED'])
+            ->whereIn('status', ['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED', 'REFERRED'])
             ->latest()
             ->take(100)
             ->get();
@@ -60,7 +71,7 @@ class WebOperatorController extends Controller
         $completedCount = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $dispatchedCount = Complaint::where('status', 'DISPATCHED')->count();
         $inProgressCount = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
-        $pendingCount = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION'])->count();
+        $pendingCount = Complaint::whereIn('status', ['SUBMITTED'])->count();
         $rejectedCount = Complaint::where('status', 'REJECTED')->count();
         $completionRate = $total > 0 ? round(($completedCount / $total) * 100, 1) : 0;
 
@@ -70,6 +81,7 @@ class WebOperatorController extends Controller
             'dispatched'      => $dispatchedCount,
             'in_progress'     => $inProgressCount,
             'pending'         => $pendingCount,
+            'ready'           => $readyToDispatch->count(),
             'waiting_verification' => $waitingValidation->count(),
             'rejected'        => $rejectedCount,
             'completion_rate' => $completionRate,
@@ -119,6 +131,7 @@ class WebOperatorController extends Controller
                     'address'          => $c->address ?? 'Wilayah Kabupaten',
                     'damage_type'      => $c->damage_type ?? 'minor',
                     'road_length'      => $c->road_length,
+                    'technical_estimation' => $c->technical_estimation,
                     'road_condition'   => $c->road_condition,
                     'latitude'         => (float) $c->latitude,
                     'longitude'        => (float) $c->longitude,
@@ -136,14 +149,19 @@ class WebOperatorController extends Controller
                     'photo_url'        => $photo ? ($photo->url ?? asset('storage/' . $photo->storage_key)) : null,
                     'photo_after_url'  => $afterPhoto && $afterPhoto->id !== ($photo?->id) ? ($afterPhoto->url ?? asset('storage/' . $afterPhoto->storage_key)) : null,
                     'department_name'  => $c->latestDisposition?->department?->name ?? 'Dinas Terkait',
-                    'assignee_name'    => $c->latestDisposition?->assignee?->name ?? 'Pekerja Lapangan',
+                    'assignee_name'    => $c->latestDisposition?->assignee?->name ?? 'Pengawas Lapangan',
                     'instruction'      => $c->latestDisposition?->instruction ?? '-',
                 ];
             });
 
         // Agregasi Sebaran Pengaduan per Wilayah Kecamatan & Desa (Kabupaten)
         $regionsDb = \App\Models\Region::orderBy('district')->get();
-        $allComplaintsForStats = Complaint::all();
+        // Pakai koleksi yang sudah dimuat di atas; jangan query seluruh tabel dua kali.
+        $allComplaintsForStats = $allComplaintsForReport;
+        // strtolower() dipanggil sekali per aduan, bukan 15x (sekali per kecamatan).
+        $statAddressLower = $allComplaintsForStats->mapWithKeys(
+            fn ($c) => [$c->id => strtolower((string) $c->address)]
+        );
 
         $districtStats = [];
         foreach ($regionsDb as $r) {
@@ -159,7 +177,7 @@ class WebOperatorController extends Controller
             $rejectedDistrict = 0;
 
             foreach ($allComplaintsForStats as $cmp) {
-                $addr = strtolower($cmp->address ?? '');
+                $addr = $statAddressLower[$cmp->id] ?? '';
                 if ($cmp->region_id === $r->id || str_contains($addr, $distName) || str_contains($addr, $villName)) {
                     $totalDistrict++;
                     if (in_array($cmp->status, ['COMPLETED', 'CLOSED'], true)) {
@@ -173,7 +191,7 @@ class WebOperatorController extends Controller
                     } elseif ($cmp->status === 'REJECTED') {
                         $rejectedDistrict++;
                     } else {
-                        $pendingDistrict++; // SUBMITTED, VERIFICATION, VERIFIED
+                        $pendingDistrict++; // SUBMITTED, VERIFIED
                     }
                 }
             }
@@ -193,12 +211,24 @@ class WebOperatorController extends Controller
         ];
     }
 
-    $teams = \App\Models\Team::where('is_active', true)->with(['leader', 'members.user', 'department'])->get();
+    $teams = \App\Models\Team::where('is_active', true)->with(['leader', 'members.user', 'department'])->orderBy('code')->orderBy('id')->get();
     $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
+
+    // Peringatan bila klasifikasi AI terakhir gagal dalam 24 jam terakhir.
+    $aiFailureAt = \App\Models\SystemSetting::get('ai_last_failure_at');
+    $aiDegraded = false;
+    if ($aiFailureAt) {
+        try {
+            $aiDegraded = \Illuminate\Support\Carbon::parse($aiFailureAt)->gt(now()->subDay());
+        } catch (\Throwable $e) {
+            $aiDegraded = false;
+        }
+    }
 
     return view('operator.dashboard', compact(
         'activeTab',
         'pendingVerification',
+        'readyToDispatch',
         'dispatched',
         'inProgress',
         'waitingValidation',
@@ -212,12 +242,14 @@ class WebOperatorController extends Controller
         'mapPoints',
         'districtStats',
         'avgPerformance',
-        'allComplaintsForReport'
+        'allComplaintsForReport',
+        'aiDegraded',
+        'aiFailureAt'
     ));
 }
 
     /**
-     * Operator melakukan verifikasi awal dan mendisposisikan ke pekerja lapangan / regu dengan deadline.
+     * Operator melakukan verifikasi awal dan mendisposisikan ke pengawas lapangan / regu dengan deadline.
      */
     public function verifyAndDispatch(Request $request, int $id): RedirectResponse
     {
@@ -230,16 +262,33 @@ class WebOperatorController extends Controller
             'deadline_days' => 'nullable|integer|min:1|max:30',
             'deadline_date' => 'nullable|date',
             'instruction'   => 'required|string',
+            'authority'     => 'nullable|in:KABUPATEN,PROVINSI,NASIONAL,DESA',
         ];
 
         $validated = $request->validate($rules);
 
         $complaint = Complaint::findOrFail($id);
+
+        // Ruas provinsi/nasional/desa bukan kewenangan kabupaten: teruskan, jangan ditugaskan.
+        $authority = strtoupper((string) ($validated['authority'] ?? 'KABUPATEN'));
+        if ($authority !== 'KABUPATEN') {
+            app(WorkflowService::class)->refer(
+                $complaint,
+                auth()->user(),
+                $authority,
+                $validated['instruction'],
+                $request->ip()
+            );
+
+            return redirect()->route('operator.dashboard', ['tab' => 'dispatched'])
+                ->with('success', "Laporan #{$complaint->public_code} diteruskan ke {$complaint->fresh()->referred_to}, bukan ditugaskan ke regu.");
+        }
+
         $oldStatus = $complaint->status;
         $newStatus = 'DISPATCHED';
 
         // Guard: pastikan complaint masih dalam status yang bisa di-dispatch
-        $allowedFromStatuses = ['SUBMITTED', 'VERIFICATION', 'VERIFIED'];
+        $allowedFromStatuses = ['SUBMITTED', 'VERIFIED'];
         if (!in_array($oldStatus, $allowedFromStatuses, true)) {
             $statusLabel = match($oldStatus) {
                 'DISPATCHED'           => 'sudah ditugaskan ke petugas',
@@ -254,101 +303,25 @@ class WebOperatorController extends Controller
                 ->with('error', "Laporan #{$complaint->public_code} tidak dapat ditugaskan karena {$statusLabel}. Silakan refresh halaman.");
         }
 
-        ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
-
         $deadline = !empty($validated['deadline_date'])
             ? Carbon::parse($validated['deadline_date'])
             : now()->addDays((int) ($validated['deadline_days'] ?? 3));
 
-        DB::transaction(function () use ($complaint, $validated, $oldStatus, $newStatus, $deadline, $request) {
-            $complaint->update(['status' => $newStatus]);
+        app(WorkflowService::class)->dispatch(
+            $complaint,
+            auth()->user(),
+            (int) $validated['department_id'],
+            isset($validated['team_id']) ? (int) $validated['team_id'] : null,
+            isset($validated['assigned_to']) ? (int) $validated['assigned_to'] : null,
+            $validated['instruction'],
+            $deadline,
+            $request->ip()
+        );
 
-            $team = !empty($validated['team_id']) ? \App\Models\Team::with('members.user')->find($validated['team_id']) : null;
-            $assignedTo = $validated['assigned_to'] ?? ($team?->leader_id ?? null);
-
-            Disposition::create([
-                'complaint_id'  => $complaint->id,
-                'department_id' => $validated['department_id'],
-                'team_id'       => $team?->id ?? null,
-                'assigned_by'   => auth()->id(),
-                'assigned_to'   => $assignedTo,
-                'instruction'   => $validated['instruction'],
-                'deadline'      => $deadline,
-                'status'        => 'PENDING',
-            ]);
-
-            $targetName = $team ? "ke Regu {$team->name}" : ($assignedTo ? "ke Petugas " . (User::find($assignedTo)?->name ?? '') : "terbuka untuk klaim regu lapangan");
-            ComplaintStatusHistory::create([
-                'complaint_id' => $complaint->id,
-                'from_status'  => $oldStatus,
-                'to_status'    => $newStatus,
-                'note'         => "Laporan diverifikasi valid oleh Operator & ditugaskan {$targetName} dengan tenggat: " . $deadline->translatedFormat('d F Y H:i') . ". Instruksi: {$validated['instruction']}",
-                'changed_by'   => auth()->id(),
-            ]);
-
-            // Notifikasi ke seluruh personil dalam tim
-            if ($team && $team->members->isNotEmpty()) {
-                foreach ($team->members as $member) {
-                    Notification::create([
-                        'user_id'   => $member->user_id,
-                        'type'      => 'FIELD_TASK_ASSIGNED',
-                        'title'     => 'Tugas Lapangan untuk ' . $team->name,
-                        'body'      => "Laporan #{$complaint->public_code} (\"{$complaint->title}\") ditugaskan ke regu Anda dengan batas waktu penanganan hingga " . $deadline->translatedFormat('d F Y, H:i') . " ({$deadline->diffForHumans()}).",
-                        'data_json' => [
-                            'complaint_id' => $complaint->id,
-                            'public_code'  => $complaint->public_code,
-                            'team_id'      => $team->id,
-                            'team_name'    => $team->name,
-                            'deadline'     => $deadline->toIso8601String(),
-                        ],
-                    ]);
-                }
-            } elseif (!empty($assignedTo)) {
-                // Notifikasi ke Pekerja Lapangan individual
-                Notification::create([
-                    'user_id'   => $assignedTo,
-                    'type'      => 'FIELD_TASK_ASSIGNED',
-                    'title'     => 'Tugas Lapangan Baru',
-                    'body'      => "Laporan #{$complaint->public_code} (\"{$complaint->title}\") telah ditugaskan. Silakan mengambil dan mengerjakan laporan ini dengan batas waktu penanganan hingga " . $deadline->translatedFormat('d F Y, H:i') . " ({$deadline->diffForHumans()}).",
-                    'data_json' => [
-                        'complaint_id' => $complaint->id,
-                        'public_code'  => $complaint->public_code,
-                        'deadline'     => $deadline->toIso8601String(),
-                    ],
-                ]);
-            } else {
-                // Open claim: notifikasi ke semua pekerja lapangan
-                $allPetugas = User::where('role', 'PETUGAS')->get();
-                foreach ($allPetugas as $p) {
-                    Notification::create([
-                        'user_id'   => $p->id,
-                        'type'      => 'FIELD_TASK_ASSIGNED',
-                        'title'     => 'Tugas Baru Tersedia untuk Regu',
-                        'body'      => "Laporan baru #{$complaint->public_code} di {$complaint->address} terbuka untuk diambil oleh regu lapangan yang siap.",
-                        'data_json' => [
-                            'complaint_id' => $complaint->id,
-                            'public_code'  => $complaint->public_code,
-                            'deadline'     => $deadline->toIso8601String(),
-                        ],
-                    ]);
-                }
-            }
-
-            // Notifikasi ke Pelapor
-            if ($complaint->user_id) {
-                $teamInfo = $team ? " ({$team->name})" : "";
-                Notification::create([
-                    'user_id'   => $complaint->user_id,
-                    'type'      => 'COMPLAINT_DISPATCHED',
-                    'title'     => 'Laporan Diverifikasi & Ditugaskan',
-                    'body'      => "Laporan #{$complaint->public_code} telah diverifikasi oleh Operator dan ditugaskan ke tim teknis lapangan{$teamInfo} dengan estimasi selesai {$deadline->diffForHumans()}.",
-                    'data_json' => ['complaint_id' => $complaint->id],
-                ]);
-            }
-        });
-
-        return redirect()->route('operator.dashboard', ['tab' => 'inprogress'])
-            ->with('success', "Laporan #{$complaint->public_code} berhasil diverifikasi dan ditugaskan dengan deadline {$deadline->diffForHumans()}!");
+        // Tugas yang baru ditugaskan tampil di tab "Ditugaskan"; dulu diarahkan ke
+        // "Dikerjakan" sehingga daftarnya kosong dan operator mengira gagal.
+        return redirect()->route('operator.dashboard', ['tab' => 'dispatched'])
+            ->with('success', "Laporan #{$complaint->public_code} berhasil ditugaskan dengan deadline {$deadline->diffForHumans()}.");
     }
 
     /**
@@ -361,104 +334,11 @@ class WebOperatorController extends Controller
         ]);
 
         $complaint = Complaint::findOrFail($id);
-        $oldStatus = $complaint->status;
-        $newStatus = 'REJECTED';
 
-        ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
-
-        DB::transaction(function () use ($complaint, $validated, $oldStatus, $newStatus) {
-            $complaint->update(['status' => $newStatus]);
-
-            ComplaintStatusHistory::create([
-                'complaint_id' => $complaint->id,
-                'from_status'  => $oldStatus,
-                'to_status'    => $newStatus,
-                'note'         => "Laporan ditolak oleh Operator: {$validated['reason']}",
-                'changed_by'   => auth()->id(),
-            ]);
-
-            if ($complaint->user_id) {
-                Notification::create([
-                    'user_id'   => $complaint->user_id,
-                    'type'      => 'COMPLAINT_REJECTED',
-                    'title'     => 'Laporan Ditolak Operator',
-                    'body'      => "Laporan #{$complaint->public_code} tidak dapat diproses. Alasan: {$validated['reason']}",
-                    'data_json' => ['complaint_id' => $complaint->id],
-                ]);
-            }
-        });
+        app(WorkflowService::class)->reject($complaint, auth()->user(), $validated['reason'], $request->ip());
 
         return redirect()->route('operator.dashboard', ['tab' => 'archive'])
             ->with('success', "Laporan #{$complaint->public_code} berhasil ditolak dan dipindahkan ke Arsip.");
-    }
-
-    /**
-     * Operator melakukan validasi akhir setelah pekerja lapangan menyelesaikan pekerjaan.
-     */
-    public function validateCompletion(Request $request, int $id): RedirectResponse
-    {
-        $validated = $request->validate([
-            'decision' => 'required|in:COMPLETED,REVISION_REQUIRED',
-            'notes'    => 'nullable|string',
-        ]);
-
-        $complaint = Complaint::findOrFail($id);
-        $oldStatus = $complaint->status;
-        $newStatus = $validated['decision'];
-
-        ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
-
-        DB::transaction(function () use ($complaint, $validated, $oldStatus, $newStatus) {
-            $complaint->update(['status' => $newStatus]);
-
-            if ($complaint->latestDisposition) {
-                $complaint->latestDisposition->update([
-                    'status' => $newStatus === 'COMPLETED' ? 'COMPLETED' : 'REVISION_REQUIRED',
-                ]);
-            }
-
-            $note = $validated['notes'] ?? ($newStatus === 'COMPLETED'
-                ? 'Operator memvalidasi pekerjaan lapangan telah selesai dan sesuai standar kelayakan teknis.'
-                : 'Pekerjaan belum memenuhi standar dan dikembalikan ke petugas untuk revisi.');
-
-            ComplaintStatusHistory::create([
-                'complaint_id' => $complaint->id,
-                'from_status'  => $oldStatus,
-                'to_status'    => $newStatus,
-                'note'         => $note,
-                'changed_by'   => auth()->id(),
-            ]);
-
-            // Notifikasi ke Pelapor
-            if ($complaint->user_id) {
-                if ($newStatus === 'COMPLETED') {
-                    Notification::create([
-                        'user_id'   => $complaint->user_id,
-                        'type'      => 'COMPLAINT_COMPLETED',
-                        'title'     => 'Laporan Anda Telah SELESAI!',
-                        'body'      => "Laporan #{$complaint->public_code} \"{$complaint->title}\" telah selesai ditangani dan diverifikasi tuntas oleh Operator Dinas.",
-                        'data_json' => ['complaint_id' => $complaint->id],
-                    ]);
-                }
-            }
-
-            // Notifikasi ke Pekerja Lapangan jika butuh revisi
-            if ($newStatus === 'REVISION_REQUIRED' && $complaint->latestDisposition?->assigned_to) {
-                Notification::create([
-                    'user_id'   => $complaint->latestDisposition->assigned_to,
-                    'type'      => 'TASK_REVISION_REQUIRED',
-                    'title'     => 'Perbaikan Memerlukan Revisi',
-                    'body'      => "Operator meminta revisi perbaikan untuk laporan #{$complaint->public_code}: {$note}",
-                    'data_json' => ['complaint_id' => $complaint->id],
-                ]);
-            }
-        });
-
-        $msg = $newStatus === 'COMPLETED'
-            ? "Laporan #{$complaint->public_code} berhasil divalidasi dan dinyatakan SELESAI!"
-            : "Laporan #{$complaint->public_code} dikembalikan ke Pekerja Lapangan untuk REVISI.";
-
-        return back()->with('success', $msg);
     }
 
     /**
@@ -488,6 +368,7 @@ class WebOperatorController extends Controller
         DB::transaction(function () use ($complaint, $validated) {
             $team = !empty($validated['team_id']) ? \App\Models\Team::with('members.user')->find($validated['team_id']) : null;
             $assignedTo = $team?->leader_id ?? null;
+            $previousTeamId = $complaint->latestDisposition?->team_id;
             $instruction = !empty($validated['instruction']) ? $validated['instruction'] : ($complaint->latestDisposition?->instruction ?? 'Lakukan penanganan fisik infrastruktur sesuai standar teknis.');
 
             $deadline = !empty($validated['deadline_days'])
@@ -535,6 +416,17 @@ class WebOperatorController extends Controller
                 'changed_by'   => auth()->id(),
             ]);
 
+            // Aturan repo: mutasi penugasan wajib berjejak di audit_logs.
+            \App\Models\AuditLog::create([
+                'actor_id'    => auth()->id(),
+                'action'      => 'TEAM_ASSIGNED',
+                'entity_type' => Complaint::class,
+                'entity_id'   => $complaint->id,
+                'before_json' => ['team_id' => $previousTeamId],
+                'after_json'  => ['team_id' => $team?->id, 'assigned_to' => $assignedTo],
+                'ip'          => request()->ip(),
+            ]);
+
             // Notifikasi ke seluruh personil dalam tim yang ditugaskan
             if ($team && $team->members->isNotEmpty()) {
                 foreach ($team->members as $member) {
@@ -555,5 +447,44 @@ class WebOperatorController extends Controller
 
         return redirect()->route('operator.dashboard', ['tab' => 'dispatched'])
             ->with('success', "Penugasan regu untuk laporan #{$complaint->public_code} berhasil diperbarui.");
+    }
+
+    /**
+     * Form tambah akun pengawas lapangan (khusus Operator).
+     */
+    /**
+     * Operator PUPR mengelola regu beserta identitas personilnya.
+     */
+    public function teams(): View
+    {
+        $teams = \App\Models\Team::with(['leader', 'members.user', 'department'])
+            ->withCount('members')
+            ->orderBy('code')
+            ->orderBy('id')
+            ->get();
+
+        $availableOfficers = User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $unassignedOfficers = User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
+            ->where('is_active', true)
+            ->whereNotIn('id', \App\Models\TeamMember::query()->select('user_id'))
+            ->orderBy('name')
+            ->get();
+
+        $dispatchMode = \App\Models\SystemSetting::where('key', 'dispatch_mode')->value('value') ?? 'HYBRID';
+        $districts = \App\Models\Region::distinct()->orderBy('district')->pluck('district');
+        $departments = \App\Models\Department::orderBy('name')->get();
+
+        return view('operator.teams', compact(
+            'teams',
+            'availableOfficers',
+            'unassignedOfficers',
+            'dispatchMode',
+            'districts',
+            'departments'
+        ));
     }
 }

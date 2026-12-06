@@ -3,6 +3,9 @@
 namespace App\Domain\Chatbot\Services;
 
 use App\Models\Complaint;
+use App\Models\SystemSetting;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class ChatbotService
 {
@@ -15,10 +18,16 @@ class ChatbotService
     public const STATE_DONE = 'DONE';
 
     /**
-     * Proses pesan chat cerdas: panduan aplikasi, FAQ alur/SLA, cek kode tiket, dan asisten pembuatan draf laporan.
+     * Proses pesan chat cerdas berbasis Gemini AI + cek tiket langsung ke database.
      */
-    public function handleMessage(string $currentState, string $userMessage, array $draftData = [], ?string $role = null): array
-    {
+    public function handleMessage(
+        string $currentState,
+        string $userMessage,
+        array $draftData = [],
+        ?string $role = null,
+        array $history = [],
+        ?string $fieldPosition = null
+    ): array {
         $msg = trim($userMessage);
         $lower = strtolower($msg);
 
@@ -33,12 +42,14 @@ class ChatbotService
 
             if ($found) {
                 $statusMap = [
-                    'SUBMITTED' => '⏳ Menunggu Verifikasi Operator Dinas',
-                    'VERIFIED' => '✅ Terverifikasi, Menunggu Disposisi Pekerja Lapangan',
-                    'DISPATCHED' => '🚚 Ditugaskan ke Pekerja Lapangan PUPR/Dishub',
+                    'SUBMITTED' => '⏳ Menunggu Pemeriksaan Otomatis (AI)',
+                    'VERIFIED' => '✅ Terverifikasi AI, Menunggu Penugasan Regu',
+                    'DISPATCHED' => '🚚 Ditugaskan ke Regu Lapangan PUPR',
                     'IN_PROGRESS' => '🛠️ Sedang Dikerjakan Secara Fisik di Lokasi',
-                    'WAITING_VERIFICATION' => '🔍 Pekerjaan Selesai, Menunggu Validasi Operator',
+                    'WAITING_VERIFICATION' => '🔍 Pekerjaan Selesai, Sedang Diperiksa Validasi AI & Lokasi',
+                    'REVISION_REQUIRED' => '⚠️ Perlu Revisi Pekerjaan Lapangan',
                     'COMPLETED' => '🎉 SELESAI TUNTAS (Pekerjaan Telah Tervalidasi)',
+                    'CLOSED' => '🎉 SELESAI & DIARSIPKAN',
                     'REJECTED' => '❌ Laporan Ditolak (Tidak Memenuhi Kriteria / Duplikat)',
                 ];
                 $statusText = $statusMap[$found->status] ?? $found->status;
@@ -53,26 +64,39 @@ class ChatbotService
                         . "• **Tanggal Lapor:** {$found->created_at->format('d M Y H:i')} WITA\n"
                         . ($found->damage_type ? "• **Tipe Kerusakan:** {$found->damage_type}\n" : "")
                         . ($found->road_length ? "• **Estimasi Panjang:** {$found->road_length}\n" : "")
-                        . "\n💡 *Notifikasi perkembangan tiket ini otomatis dikirim ke akun Warga Terdaftar Anda.* Ada hal lain yang ingin Anda tanyakan?",
+                        . "\nAda hal lain yang ingin Anda tanyakan?",
                     'draft' => [],
                     'is_complete' => false,
                 ];
             } else {
                 return [
                     'next_state' => self::STATE_START,
-                    'reply' => "Maaf, nomor tiket aduan **{$rawCode}** tidak ditemukan di database. Pastikan format nomor tiket sudah tepat (contoh: ADU-0001 atau ADU-202609-0001).",
+                    'reply' => "Maaf, nomor tiket aduan **{$rawCode}** tidak ditemukan di database. Pastikan format nomor tiket sudah tepat (contoh: 0005/ringan/2026).",
                     'draft' => [],
                     'is_complete' => false,
                 ];
             }
         }
 
-        // 2. Tanya Apa Itu Pekerja Lapangan (Peran, Tugas, & Wewenang)
-        if (str_contains($lower, 'apa itu petugas') || str_contains($lower, 'pekerja lapangan') || str_contains($lower, 'peran petugas') || str_contains($lower, 'tugas petugas') || str_contains($lower, 'siapa petugas')) {
+        // 2. Jika bukan inisialisasi sesi ('START'), gunakan model Gemini AI aktif dari CMS
+        if (strtoupper($msg) !== 'START' && $currentState === self::STATE_START) {
+            $geminiReply = $this->askGemini($msg, $role, $fieldPosition, $history);
+            if ($geminiReply !== null && trim($geminiReply) !== '') {
+                return [
+                    'next_state' => self::STATE_START,
+                    'reply' => trim($geminiReply),
+                    'draft' => $draftData,
+                    'is_complete' => false,
+                ];
+            }
+        }
+
+        // 2. Tanya Apa Itu Pengawas Lapangan (Peran, Tugas, & Wewenang)
+        if (str_contains($lower, 'apa itu petugas') || str_contains($lower, 'pengawas lapangan') || str_contains($lower, 'peran petugas') || str_contains($lower, 'tugas petugas') || str_contains($lower, 'siapa petugas')) {
             return [
                 'next_state' => self::STATE_START,
-                'reply' => "👷‍♂️ **Mengenal Peran Pekerja Lapangan (Dinas PUPR & PRKP):**\n\n"
-                    . "Pekerja Lapangan adalah **tim teknis operasional resmi** Pemerintah Kabupaten yang bertugas langsung di lokasi kejadian untuk menangani perbaikan fisik infrastruktur publik (jalan, jembatan, lampu penerangan jalan, drainase) berdasarkan Surat Perintah Kerja (SPK) dari Operator Dinas.\n\n"
+                'reply' => "👷‍♂️ **Mengenal Peran Pengawas Lapangan (Dinas PUPR & PRKP):**\n\n"
+                    . "Pengawas Lapangan adalah **tim teknis operasional resmi** Pemerintah Kabupaten yang bertugas langsung di lokasi kejadian untuk menangani perbaikan fisik infrastruktur publik (jalan, jembatan, lampu penerangan jalan, drainase) berdasarkan Surat Perintah Kerja (SPK) dari Operator Dinas.\n\n"
                     . "🔑 **Wewenang & Fitur Khusus di Aplikasi Mobile:**\n"
                     . "1. **Menerima Disposisi Tugas:** Memantau SPK penugasan pada tab *Tugas Aktif* lengkap dengan data koordinat GPS satelit dan foto laporan warga.\n"
                     . "2. **Navigasi Rute Nyata GIS (OSRM):** Menghubungkan langsung ke rute jalan nyata menuju titik kerusakan.\n"
@@ -99,7 +123,7 @@ class ChatbotService
                     . "   • Sistem akan otomatis mengirimkan kode OTP 6 digit ke email Anda.\n"
                     . "   • Masukkan kode OTP pada halaman verifikasi di aplikasi mobile sebelum waktu kedaluwarsa (5 menit).\n"
                     . "   • Akun Anda langsung aktif dan resmi menjadi **Warga Terdaftar**.\n\n"
-                    . "2. **Untuk Lupa / Reset Kata Sandi (Warga & Pekerja Lapangan):**\n"
+                    . "2. **Untuk Lupa / Reset Kata Sandi (Warga & Pengawas Lapangan):**\n"
                     . "   • Pada halaman login aplikasi, tekan **'Lupa Kata Sandi?'**.\n"
                     . "   • Masukkan alamat email akun terdaftar Anda.\n"
                     . "   • Cek kotak masuk (Inbox) atau folder Spam pada email Anda untuk melihat 6 digit kode OTP.\n"
@@ -127,7 +151,7 @@ class ChatbotService
                     . "   • Masukkan alamat email akun Anda yang terdaftar.\n"
                     . "   • Buka email Anda dan salin 6 digit **Kode OTP** yang dikirimkan sistem.\n"
                     . "   • Masukkan kode OTP tersebut di aplikasi mobile dan masukkan kata sandi baru Anda.\n\n"
-                    . "👷‍♂️ **Catatan Khusus Pekerja Lapangan:**\n"
+                    . "👷‍♂️ **Catatan Khusus Pengawas Lapangan:**\n"
                     . "Meskipun akun Petugas dibuatkan oleh Superadmin Dinas PUPR, Anda dapat mengubah atau mereset kata sandi Anda sendiri kapan saja melalui fitur di atas!",
                 'draft' => [],
                 'is_complete' => false,
@@ -142,11 +166,11 @@ class ChatbotService
                     . "Aplikasi ini merupakan platform digital terpadu milik Pemerintah Kabupaten (Dinas PUPR & PRKP) yang dirancang untuk mempercepat pelaporan dan penanganan kerusakan fasilitas publik secara transparan dan akuntabel.\n\n"
                     . "🌟 **Fitur Unggulan Aplikasi:**\n"
                     . "• 🤖 **AI Computer Vision (YOLOv8):** Mendeteksi lubang jalan, retakan aspal, lampu PJU rusak, jalan mulus, serta memfilter foto yang tidak relevan secara otomatis.\n"
-                    . "• 🛣️ **2 Tipe Pelaporan:** Kerusakan Ringan (< 500m, 1 titik GPS) dan Kerusakan Berat (≥ 500m, polyline rute jalan nyata 2 titik GPS).\n"
+                    . "• 🛣️ **2 Tipe Pelaporan:** Kerusakan Titik (< 500m, 1 titik GPS) dan Kerusakan Berat (≥ 500m, polyline rute jalan nyata 2 titik GPS).\n"
                     . "• 📍 **Geofencing Kabupaten:** Menjamin seluruh aduan berada di dalam batas administratif 15 kecamatan Kabupaten.\n"
                     . "• ⏱️ **Transparansi SLA:** Batas waktu penanganan terbuka (Jembatan darurat 24 jam, Jalan berlubang 48 jam, Lampu PJU 72 jam).\n"
                     . "• 🔒 **Perlindungan Privasi:** Nomor HP pelapor disamarkan untuk sesama warga demi menjaga keamanan data pribadi.\n"
-                    . "• 👷‍♂️ **Integrasi Pekerja Lapangan:** Petugas URC langsung menerima SPK disposisi dan menuju lokasi via navigasi GIS terintegrasi.",
+                    . "• 👷‍♂️ **Integrasi Pengawas Lapangan:** Petugas URC langsung menerima SPK disposisi dan menuju lokasi via navigasi GIS terintegrasi.",
                 'draft' => [],
                 'is_complete' => false,
             ];
@@ -160,18 +184,18 @@ class ChatbotService
                     . "Demi menjaga kenyamanan dan keamanan data pribadi masyarakat Kabupaten:\n"
                     . "• **Untuk Warga Lain:** Nomor telepon pelapor disamarkan (contoh: *******890) dan dikunci dengan ikon gembok privasi.\n"
                     . "• **Untuk Pelapor Asli:** Anda dapat melihat nomor telepon Anda sendiri pada rincian laporan yang Anda buat.\n"
-                    . "• **Untuk Pekerja Lapangan & Operator:** Nomor telepon pelapor dapat dilihat secara utuh agar petugas dapat menghubungi pelapor jika membutuhkan panduan titik lokasi kerusakan di lapangan.",
+                    . "• **Untuk Pengawas Lapangan & Operator:** Nomor telepon pelapor dapat dilihat secara utuh agar petugas dapat menghubungi pelapor jika membutuhkan panduan titik lokasi kerusakan di lapangan.",
                 'draft' => [],
                 'is_complete' => false,
             ];
         }
 
-        // 7. Tanya Perbedaan Tipe Pelaporan (Kerusakan Ringan vs Kerusakan Berat)
+        // 7. Tanya Perbedaan Tipe Pelaporan (Kerusakan Titik vs Kerusakan Berat)
         if (str_contains($lower, 'beda') || str_contains($lower, 'ruas panjang') || str_contains($lower, 'titik') || str_contains($lower, '500') || str_contains($lower, 'tipe pelaporan') || str_contains($lower, 'tipe laporan') || str_contains($lower, 'parah') || str_contains($lower, 'kerusakan ringan') || str_contains($lower, 'kerusakan berat')) {
             return [
                 'next_state' => self::STATE_START,
                 'reply' => "🛣️ **Perbedaan 2 Tipe Pelaporan Kerusakan:**\n\n"
-                    . "1. **Kerusakan Ringan (< 500 Meter):**\n"
+                    . "1. **Kerusakan Titik (< 500 Meter):**\n"
                     . "   • **Peruntukan:** Kerusakan skala lokal (lubang jalan tunggal/spot, retak lokal, amblas kecil, lampu jalan PJU padam, fasilitas umum).\n"
                     . "   • **Kategori:** Jalan & Jembatan, Penerangan Jalan Umum (PJU), Fasilitas Umum.\n"
                     . "   • **Titik GPS:** Cukup menentukan **1 titik koordinat** lokasi kejadian di peta.\n"
@@ -240,7 +264,7 @@ class ChatbotService
                 'reply' => "⏱️ **Alur Kerja & Standar Waktu Penanganan (SLA Dinas):**\n\n"
                     . "1. **Pengajuan Laporan (`SUBMITTED`)** → Warga mengirim laporan disertai foto & GPS.\n"
                     . "2. **Verifikasi Operator (`VERIFIED`)** → Operator Dinas PUPR/Dishub memeriksa keabsahan data (< 2 jam kerja).\n"
-                    . "3. **Disposisi Petugas (`DISPATCHED`)** → Diteruskan ke tim pekerja lapangan terkait.\n"
+                    . "3. **Disposisi Petugas (`DISPATCHED`)** → Diteruskan ke tim pengawas lapangan terkait.\n"
                     . "4. **Penanganan Fisik di Lapangan (`IN_PROGRESS`)**:\n"
                     . "   • **Lubang / Titik Ringan:** Maksimal 48 Jam (2 Hari Kerja)\n"
                     . "   • **Jembatan Darurat / Kritis:** Maksimal 24 Jam (Prioritas Darurat)\n"
@@ -260,7 +284,7 @@ class ChatbotService
                 'reply' => "👥 **Peran dalam Sistem Pengaduan Kabupaten:**\n\n"
                     . "• **Warga Terdaftar:** Warga yang login dengan akun terdaftar resmi. Memiliki akses penuh ke riwayat laporan terpusat, notifikasi real-time, preview identitas akun, foto profil, dan pemantauan tiket aduan.\n"
                     . "• **Mode Tamu / Anonim:** Pengguna yang melapor tanpa login. Identitas nama dan kontak tidak ditampilkan pada publik demi privasi.\n"
-                    . "• **Pekerja Lapangan:** Tim teknis lapangan Dinas PUPR/Dishub yang menerima surat perintah tugas, datang ke lokasi via GPS, melakukan pengerjaan fisik, dan mengunggah foto bukti penyelesaian.\n"
+                    . "• **Pengawas Lapangan:** Tim teknis lapangan Dinas PUPR/Dishub yang menerima surat perintah tugas, datang ke lokasi via GPS, melakukan pengerjaan fisik, dan mengunggah foto bukti penyelesaian.\n"
                     . "• **Operator Dinas:** Memverifikasi laporan masuk, menentukan prioritas, meneruskan disposisi, dan memvalidasi hasil kerja lapangan.\n"
                     . "• **Bupati / Pimpinan Daerah:** Memantau peta persebaran laporan GIS dan statistik kinerja penanganan se-Kabupaten secara real-time.",
                 'draft' => [],
@@ -315,7 +339,7 @@ class ChatbotService
         if (str_contains($lower, 'pakai aplikasi') || str_contains($lower, 'menggunakan aplikasi') || (str_contains($lower, 'aplikasi') && $role === 'PETUGAS')) {
             return [
                 'next_state' => self::STATE_START,
-                'reply' => "📱 **Panduan Penggunaan Aplikasi untuk Pekerja Lapangan:**\n\n"
+                'reply' => "📱 **Panduan Penggunaan Aplikasi untuk Pengawas Lapangan:**\n\n"
                     . "1. **Kotak Ringkasan (KPI):** Memantau Total Aduan, Menunggu Verifikasi, Ditugaskan, Dikerjakan, Menunggu Validasi, dan Tuntas se-Kabupaten.\n"
                     . "2. **Filter Tugas:** Beralih antara *Semua Tugas* (tugas tim) dan *Tugas Saya* (tugas yang ditugaskan khusus ke regu Anda).\n"
                     . "3. **Mulai Kerja & Peta GIS:** Tekan kartu tugas untuk rute jalan nyata (OSRM) menuju koordinat GPS.\n"
@@ -346,7 +370,7 @@ class ChatbotService
             return [
                 'next_state' => self::STATE_START,
                 'reply' => "⚠️ **Aturan Batas Maksimal 3 Tugas Aktif:**\n\n"
-                    . "• Setiap pekerja lapangan dibatasi maksimal mengerjakan **3 tugas berstatus 'Sedang Dikerjakan'** secara bersamaan.\n"
+                    . "• Setiap pengawas lapangan dibatasi maksimal mengerjakan **3 tugas berstatus 'Sedang Dikerjakan'** secara bersamaan.\n"
                     . "• Jika kuota 3 tugas terpenuhi, sistem akan memblokir tombol *Mulai Kerja Lapangan* untuk tugas ke-4.\n"
                     . "• Selesaikan dan kirimkan bukti foto minimal salah satu tugas terlebih dahulu agar kuota aktif kembali tersedia.",
                 'draft' => [],
@@ -359,7 +383,7 @@ class ChatbotService
             if ($role === 'PETUGAS') {
                 return [
                     'next_state' => self::STATE_START,
-                    'reply' => "📱 **Panduan Penggunaan Aplikasi untuk Pekerja Lapangan:**\n\n"
+                    'reply' => "📱 **Panduan Penggunaan Aplikasi untuk Pengawas Lapangan:**\n\n"
                         . "1. **Kotak Ringkasan (KPI):** Memantau Total Aduan, Menunggu Verifikasi, Ditugaskan, Dikerjakan, Menunggu Validasi, dan Tuntas se-Kabupaten.\n"
                         . "2. **Filter Tugas:** Beralih antara *Semua Tugas* (tugas tim) dan *Tugas Saya* (tugas yang sedang Anda kerjakan).\n"
                         . "3. **Mulai Kerja & Peta GIS:** Tekan kartu tugas untuk rute jalan nyata (OSRM) menuju koordinat GPS.\n"
@@ -374,7 +398,7 @@ class ChatbotService
                 'reply' => "📖 **Panduan Penggunaan Aplikasi Pengaduan Kabupaten:**\n\n"
                     . "1. **Tombol (+) Lapor:** Tekan tombol di tengah bawah untuk membuat laporan baru.\n"
                     . "2. **Pilih Tipe Laporan:**\n"
-                    . "   • *Kerusakan Ringan (< 500m)* untuk lubang/retak titik, lampu PJU, atau saluran drainase (1 titik GPS).\n"
+                    . "   • *Kerusakan Titik (< 500m)* untuk lubang/retak titik, lampu PJU, atau saluran drainase (1 titik GPS).\n"
                     . "   • *Kerusakan Berat (≥ 500m)* khusus jalan rusak kontinu (wajib 2 titik GPS: awal & akhir).\n"
                     . "3. **Ambil Foto Kerusakan:** AI Computer Vision otomatis memverifikasi kerusakan fasilitas.\n"
                     . "4. **Kirim & Pantau:** Pantau perkembangan tiket Anda di menu *Laporan Saya* atau tanyakan kepada saya dengan menyebut nomor tiket.\n\n"
@@ -384,11 +408,11 @@ class ChatbotService
             ];
         }
 
-        // 16. Tanya SOP Pekerja Lapangan & Teknis Pengerjaan
+        // 16. Tanya SOP Pengawas Lapangan & Teknis Pengerjaan
         if (str_contains($lower, 'sop') || str_contains($lower, 'spk') || str_contains($lower, 'pengerjaan') || str_contains($lower, 'tugas lapangan')) {
             return [
                 'next_state' => self::STATE_START,
-                'reply' => "🛠️ **Panduan Teknis & SOP Pekerja Lapangan PUPR:**\n\n"
+                'reply' => "🛠️ **Panduan Teknis & SOP Pengawas Lapangan PUPR:**\n\n"
                     . "1. **Penerimaan SPK Tugas:** Operator mendisposisikan tiket aduan ke akun Anda. Buka menu *Tugas Aktif* untuk melihat rincian lokasi GPS, foto kerusakan warga, dan batas waktu SLA.\n"
                     . "2. **Mulai Bekerja (`Mulai Kerjakan`):** Tekan tombol *Mulai Kerjakan* sesampainya di lokasi agar operator & warga mengetahui pengerjaan fisik sedang berjalan (`IN_PROGRESS`).\n"
                     . "3. **SOP Perbaikan Standar PUPR & Dishub:**\n"
@@ -396,7 +420,7 @@ class ChatbotService
                     . "   • **Jembatan Darurat/Kritis:** Pasang rambu pengaman segera, lakukan perbaikan darurat lantai/gelagar (Prioritas Utama < 24 jam).\n"
                     . "   • **Lampu Jalan PJU:** Periksa grounding, kabel tiang, dan ganti armature LED/konektor rusak (Maksimal 72 jam).\n"
                     . "4. **Upload Bukti Selesai:** Ambil foto hasil perbaikan di lokasi yang sama dari sudut yang jelas dan sertakan catatan teknis penyelesaian.\n"
-                    . "5. **Validasi Operator:** Status berubah menjadi `WAITING_VERIFICATION`. Setelah operator memverifikasi mutu fisik, tiket otomatis berpindah ke tab *Riwayat Selesai* (`COMPLETED`).",
+                    . "5. **Dinilai AI:** Foto hasil kerja diperiksa otomatis. Bila sesuai, tiket berpindah ke *Riwayat Selesai* (`COMPLETED`); bila belum, kembali dengan status perlu diperbaiki.",
                 'draft' => [],
                 'is_complete' => false,
             ];
@@ -436,7 +460,7 @@ class ChatbotService
         if (str_contains($lower, 'k3') || str_contains($lower, 'helm') || str_contains($lower, 'rompi') || str_contains($lower, 'safety') || str_contains($lower, 'rambu') || str_contains($lower, 'selamat')) {
             return [
                 'next_state' => self::STATE_START,
-                'reply' => "🛡️ **Standar K3 & Keselamatan Pekerja Lapangan PUPR:**\n\n"
+                'reply' => "🛡️ **Standar K3 & Keselamatan Pengawas Lapangan PUPR:**\n\n"
                     . "1. **APD Wajib:** Rompi keselamatan reflektif (high-visibility), helm proyek (hard hat), sarung tangan kerja, dan sepatu safety.\n"
                     . "2. **Rambu Pengaman Jalan:** Pasang traffic cone dan rambu peringatan pekerjaan jalan minimal 50 meter sebelum titik penanganan.\n"
                     . "3. **Petugas Pemandu (Flagman):** Tugaskan 1 orang rekan untuk mengatur buka-tutup lalu lintas jika jalan sempit.\n"
@@ -454,8 +478,8 @@ class ChatbotService
                 if ($isPetugas) {
                     return [
                         'next_state' => self::STATE_START,
-                        'reply' => "Halo Rekan Pekerja Lapangan Dinas PUPR! 👷‍♂️\nSaya **Asisten Teknis SI-APPIK** Kabupaten. Siap memandu operasional aplikasi Anda:\n\n"
-                            . "• 👷‍♂️ Ketik **'Apa Itu Pekerja Lapangan'** (peran, tugas, & wewenang)\n"
+                        'reply' => "Halo Rekan Pengawas Lapangan Dinas PUPR! 👷‍♂️\nSaya **Asisten Teknis SI-APPIK** Kabupaten. Siap memandu operasional aplikasi Anda:\n\n"
+                            . "• 👷‍♂️ Ketik **'Apa Itu Pengawas Lapangan'** (peran, tugas, & wewenang)\n"
                             . "• 📋 Ketik **'Cara Mengambil Tugas'** (panduan ambil & mulai tugas SPK)\n"
                             . "• 📱 Ketik **'Tentang Aplikasi'** (cara kerja aplikasi & navigasi GIS)\n"
                             . "• ✉️ Ketik **'Verifikasi OTP'** (panduan kode OTP & keamanan)\n"
@@ -475,7 +499,7 @@ class ChatbotService
                         'next_state' => self::STATE_IDENTIFY_TYPE,
                         'reply' => "Baik, saya siap membantu menyusun draf aduan Anda! 📋\n\n"
                             . "Pertama, pilih **Tipe Pelaporan** Anda:\n"
-                            . "1️⃣ Ketik **'Ringan'** untuk Kerusakan Ringan (< 500 meter, misal: lubang jalan, lampu PJU, trotoar)\n"
+                            . "1️⃣ Ketik **'Titik'** untuk Kerusakan Titik (< 500 meter, misal: lubang jalan, lampu PJU, trotoar)\n"
                             . "2️⃣ Ketik **'Berat'** untuk Kerusakan Berat (≥ 500 meter, khusus jalan & jembatan)",
                         'draft' => $draftData,
                         'is_complete' => false,
@@ -487,7 +511,7 @@ class ChatbotService
                         . "• 📱 Ketik **'Tentang Aplikasi'** untuk info menyeluruh & fitur unggulan sistem\n"
                         . "• ✉️ Ketik **'Cara Verifikasi OTP'** untuk panduan kode OTP pendaftaran & akun\n"
                         . "• 🔑 Ketik **'Ganti Password'** untuk panduan ubah & lupa kata sandi\n"
-                        . "• 🛣️ Ketik **'Beda Tipe'** untuk memahami Kerusakan Ringan vs Kerusakan Berat\n"
+                        . "• 🛣️ Ketik **'Beda Tipe'** untuk memahami Kerusakan Titik vs Kerusakan Berat\n"
                         . "• 📝 Ketik **'Panduan Lapor'** untuk tata cara pengaduan masyarakat\n"
                         . "• 🤖 Ketik **'AI'** untuk info Computer Vision & tips foto bukti\n"
                         . "• ⏱️ Ketik **'SLA'** untuk standar waktu penanganan dinas teknis\n"
@@ -509,10 +533,10 @@ class ChatbotService
                         'is_complete' => false,
                     ];
                 } else {
-                    $draftData['damage_type'] = 'Kerusakan Ringan (< 500m)';
+                    $draftData['damage_type'] = 'Kerusakan Titik (< 500m)';
                     return [
                         'next_state' => self::STATE_IDENTIFY_CATEGORY,
-                        'reply' => "Tipe terpilih: **Kerusakan Ringan (< 500m)**.\n\nFasilitas apa yang mengalami kerusakan? (Pilihan: **Jalan Berlubang**, **Jembatan**, **Lampu PJU**, atau **Trotoar & Saluran**)",
+                        'reply' => "Tipe terpilih: **Kerusakan Titik (< 500m)**.\n\nFasilitas apa yang mengalami kerusakan? (Pilihan: **Jalan Berlubang**, **Jembatan**, **Lampu PJU**, atau **Trotoar & Saluran**)",
                         'draft' => $draftData,
                         'is_complete' => false,
                     ];
@@ -569,10 +593,97 @@ class ChatbotService
             default:
                 return [
                     'next_state' => self::STATE_START,
-                    'reply' => "Ada yang bisa saya bantu terkait fasilitas infrastruktur Kabupaten?",
+                    'reply' => "Ada yang bisa saya bantu terkait fasilitas infrastruktur Kabupaten Kolaka Utara?",
                     'draft' => [],
                     'is_complete' => false,
                 ];
+        }
+    }
+
+    /**
+     * Panggil Google Gemini API untuk menjawab pertanyaan Asisten SI-APPIK (Warga & Personil Lapangan).
+     */
+    protected function askGemini(string $userMessage, ?string $role, ?string $fieldPosition, array $history = []): ?string
+    {
+        $apiKey = trim((string) SystemSetting::get('gemini_api_key', env('GEMINI_API_KEY', '')));
+        if ($apiKey === '') {
+            return null;
+        }
+
+        $model = trim((string) SystemSetting::get('gemini_model', env('GEMINI_MODEL', 'gemini-3.5-flash-lite')));
+        if ($model === '') {
+            $model = 'gemini-3.5-flash-lite';
+        }
+
+        $isField = in_array(strtoupper((string) $role), ['PETUGAS', 'PENGAWAS'], true);
+        $positionLabel = $fieldPosition ?: ($isField ? 'Personil Lapangan' : 'Warga');
+
+        $systemPrompt = $isField
+            ? "Kamu adalah Asisten Teknis SI-APPIK (Sistem Informasi Pengaduan & Penanganan Kerusakan Infrastruktur) Kabupaten Kolaka Utara, Sulawesi Tenggara (Dinas PUPR). "
+                . "Pengguna saat ini adalah {$positionLabel}. "
+                . "Jelaskan secara singkat, jelas, ramah, dan praktis dalam Bahasa Indonesia. "
+                . "Fakta sistem: dalam role Personil Lapangan terdapat 2 jabatan yaitu Pengawas Lapangan (1 penanggung jawab/ketua per regu) dan Personil Lapangan (anggota regu). "
+                . "Alur tugas: DISPATCHED -> IN_PROGRESS -> WAITING_VERIFICATION -> COMPLETED/REVISION_REQUIRED. "
+                . "Batas kuota aktif maksimal 3 tugas per regu. Hanya regu yang ditugaskan resmi yang boleh mengerjakan dan mengunggah bukti. "
+                . "Saat mengunggah foto bukti perbaikan kerusakan titik, personil wajib berada dalam radius 50 meter dari titik GPS laporan, lalu AI Gemini memvalidasi lokasi dan foto sebelum/sesudah. "
+                . "Jika pengguna ingin melacak tiket, sarankan mengetik kode tiket seperti 0005/ringan/2026. Jawab ringkas maksimal 6 poin atau 2 paragraf."
+            : "Kamu adalah Asisten SI-APPIK (Sistem Informasi Pengaduan & Penanganan Kerusakan Infrastruktur) Kabupaten Kolaka Utara, Sulawesi Tenggara (Dinas PUPR). "
+                . "Pengguna saat ini adalah Warga. Jawab dengan ramah, ringkas, dan jelas dalam Bahasa Indonesia. "
+                . "Fakta sistem: melayani 15 kecamatan di Kabupaten Kolaka Utara (Lasusua, Wawo, Ngapa, Kodeoha, Pakue, Pakue Tengah, Pakue Utara, Tiwu, Tolala, Ranteangin, Lambai, Katoi, Porehu, Watunohu, Batu Putih). "
+                . "Tersedia 2 tipe laporan: Kerusakan Titik (<500m, 1 titik GPS, kategori Jalan & Jembatan, Lampu PJU, atau Fasilitas Umum) dan Kerusakan Berat (>=500m, 2 titik GPS rute polyline, khusus Jalan & Jembatan). "
+                . "Foto laporan otomatis ditriase dan diverifikasi oleh AI Gemini Vision (kategori, tingkat kerusakan, dan kewenangan ruas jalan). "
+                . "Alur: SUBMITTED -> VERIFIED (AI) -> DISPATCHED -> IN_PROGRESS -> WAITING_VERIFICATION (validasi AI + radius 50m) -> COMPLETED. "
+                . "Untuk lacak status laporan, arahkan warga mengetik kode tiket (contoh: 0005/ringan/2026). Jawab ringkas dan mudah dipahami.";
+
+        $contents = [];
+        foreach (array_slice($history, -6) as $turn) {
+            $turnText = trim((string) ($turn['message'] ?? ''));
+            if ($turnText === '') {
+                continue;
+            }
+            $contents[] = [
+                'role' => strtoupper((string) ($turn['sender'] ?? 'USER')) === 'USER' ? 'user' : 'model',
+                'parts' => [['text' => $turnText]],
+            ];
+        }
+        $contents[] = [
+            'role' => 'user',
+            'parts' => [['text' => $userMessage]],
+        ];
+
+        try {
+            $http = Http::timeout(20)->acceptJson();
+            if (PHP_OS_FAMILY === 'Windows') {
+                $http = $http->withoutVerifying();
+            }
+
+            $response = $http->post(
+                "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}",
+                [
+                    'system_instruction' => [
+                        'parts' => [['text' => $systemPrompt]],
+                    ],
+                    'contents' => $contents,
+                    'generationConfig' => [
+                        'temperature' => 0.4,
+                        'maxOutputTokens' => 380,
+                    ],
+                ]
+            );
+
+            if (!$response->successful()) {
+                Log::warning('Chatbot Gemini API gagal', [
+                    'status' => $response->status(),
+                    'body' => substr($response->body(), 0, 300),
+                ]);
+                return null;
+            }
+
+            $text = $response->json('candidates.0.content.parts.0.text');
+            return is_string($text) && trim($text) !== '' ? trim($text) : null;
+        } catch (\Throwable $e) {
+            Log::warning('Chatbot Gemini exception: ' . $e->getMessage());
+            return null;
         }
     }
 }

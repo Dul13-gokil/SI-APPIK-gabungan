@@ -35,7 +35,7 @@ class DatabaseSeeder extends Seeder
 
         $firstRegion = null;
         foreach ($districtsKolakaUtara as $d) {
-            $r = Region::create([
+            $r = Region::firstOrCreate(['district' => $d['district'], 'village' => $d['village']], [
                 'province'  => 'Sulawesi Tenggara',
                 'regency'   => 'Kabupaten Kolaka Utara',
                 'district'  => $d['district'],
@@ -47,61 +47,15 @@ class DatabaseSeeder extends Seeder
         }
         $region = $firstRegion;
 
-        // 2. Initial Users per Role (SAP Section 5)
-        User::create([
-            'name' => 'Super Administrator',
-            'email' => 'admin@kabupaten.go.id',
-            'phone' => '081100000001',
-            'password' => Hash::make('Admin123!'),
-            'role' => 'ADMIN',
-            'region_id' => $region->id,
-        ]);
-
-        User::create([
-            'name' => 'Kepala Daerah Kabupaten',
-            'email' => 'bupati@kabupaten.go.id',
-            'phone' => '081100000002',
-            'password' => Hash::make('Bupati123!'),
-            'role' => 'KEPALA_DAERAH',
-            'region_id' => $region->id,
-        ]);
-
-        User::create([
-            'name' => 'Operator Verifikasi',
-            'email' => 'operator@kabupaten.go.id',
-            'phone' => '081100000003',
-            'password' => Hash::make('Operator123!'),
-            'role' => 'OPERATOR',
-            'region_id' => $region->id,
-        ]);
-
-        User::create([
-            'name' => 'Petugas Lapangan PUPR',
-            'email' => 'petugas@kabupaten.go.id',
-            'phone' => '081100000004',
-            'password' => Hash::make('Petugas123!'),
-            'role' => 'PETUGAS',
-            'region_id' => $region->id,
-        ]);
-
-        User::create([
-            'name' => 'Warga Masyarakat (Budi)',
-            'email' => 'warga@example.com',
-            'phone' => '081234567890',
-            'password' => Hash::make('Warga123!'),
-            'role' => 'WARGA',
-            'region_id' => $region->id,
-        ]);
-
-        // 3. Master Department (Hanya Dinas PUPR)
-        $deptPupr = Department::create([
+        // 2. Master Department (Hanya Dinas PUPR)
+        $deptPupr = Department::updateOrCreate(['code' => 'PUPR'], [
             'name' => 'Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)',
             'code' => 'PUPR',
             'description' => 'Penanganan jalan, jembatan, penerangan jalan umum, dan fasilitas umum.',
         ]);
 
-        // 4. Master Categories with Default Severity & AI Label (Seluruhnya di bawah naungan Dinas PUPR)
-        Category::create([
+        // 3. Master Categories with Default Severity & AI Label (Seluruhnya di bawah naungan Dinas PUPR)
+        Category::updateOrCreate(['id' => 1], [
             'id' => 1,
             'name' => 'Jalan & Jembatan',
             'department_id' => $deptPupr->id,
@@ -110,7 +64,7 @@ class DatabaseSeeder extends Seeder
             'sla_hours' => 48,
         ]);
 
-        Category::create([
+        Category::updateOrCreate(['id' => 2], [
             'id' => 2,
             'name' => 'Penerangan Jalan Umum (PJU)',
             'department_id' => $deptPupr->id,
@@ -119,7 +73,7 @@ class DatabaseSeeder extends Seeder
             'sla_hours' => 72,
         ]);
 
-        Category::create([
+        Category::updateOrCreate(['id' => 3], [
             'id' => 3,
             'name' => 'Fasilitas Umum',
             'department_id' => $deptPupr->id,
@@ -129,21 +83,21 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // 5. System Settings (SAP Section 32)
-        SystemSetting::create([
+        SystemSetting::updateOrCreate(['key' => 'duplicate_radius_m'], [
             'key' => 'duplicate_radius_m',
             'value' => '100',
             'type' => 'integer',
             'description' => 'Radius pencarian duplikasi laporan dalam meter',
         ]);
 
-        SystemSetting::create([
+        SystemSetting::updateOrCreate(['key' => 'upload_max_mb'], [
             'key' => 'upload_max_mb',
             'value' => '10',
             'type' => 'integer',
             'description' => 'Batas maksimal ukuran upload foto dalam MB',
         ]);
 
-        SystemSetting::create([
+        SystemSetting::updateOrCreate(['key' => 'priority_weights'], [
             'key' => 'priority_weights',
             'value' => json_encode([
                 'severity_weight' => 0.35,
@@ -155,5 +109,19 @@ class DatabaseSeeder extends Seeder
             'type' => 'json',
             'description' => 'Bobot kalkulasi skor prioritas',
         ]);
+
+        // 6. Akun Super Admin pertama. firstOrCreate supaya db:seed ulang tidak
+        // menimpa sandi yang sudah diganti pemiliknya.
+        User::firstOrCreate(
+            ['email' => 'superadmin@gmail.com'],
+            [
+                'name' => 'Super Admin',
+                'password' => Hash::make('password'),
+                'role' => 'SUPERADMIN',
+                'is_active' => true,
+                'email_verified_at' => now(),
+                'must_change_password' => false,
+            ],
+        );
     }
 }

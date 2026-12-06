@@ -1,162 +1,207 @@
-<!-- Modal Detail Dashboard Admin (Desain 1:1 Landing Page SI-APPIK V2 — 760px Desktop & Mobile Bottom Sheet) -->
-<div id="adminComplaintDetailModal" class="fixed inset-0 z-[99999] hidden flex items-end sm:items-center justify-center p-3.5 sm:p-5 bg-slate-900/65 overscroll-contain">
-    <div class="bg-white w-full sm:max-w-[760px] rounded-[24px] shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#E2E8F0] overflow-hidden flex flex-col max-h-[86vh] sm:max-h-[90vh]">
+<!-- Modal Detail Laporan Internal Admin & Kepala Dinas (1:1 Konsisten Landing Page Blue & Cream V2) -->
+<div id="adminComplaintDetailModal" class="fixed inset-0 z-[99999] hidden flex items-end sm:items-center justify-center p-0 sm:p-6 bg-[#183654]/65 backdrop-blur-[3px] overscroll-contain">
+    <div class="bg-white w-full sm:max-w-[820px] rounded-t-[14px] sm:rounded-[12px] border-t-[4px] border-t-[#3368A0] shadow-[0_24px_64px_rgba(12,28,46,0.36)] overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh]">
 
-        <!-- Drag Handle Khusus Mobile Bottom Sheet -->
-        <div class="sm:hidden flex justify-center pt-3 pb-1 bg-white shrink-0">
-            <span class="w-11 h-1 rounded-full bg-[#CBD5E1]"></span>
+        <!-- Subtle Mobile Bottom Sheet Drag Cue -->
+        <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-white shrink-0">
+            <span class="w-10 h-1 rounded-full bg-[#C8DFDB]"></span>
         </div>
 
-        <!-- Sticky Modal Top Header (3 Badge 1 Baris + Tanggal & Kode Aduan + Tombol X di Tengah Kanan) -->
-        <div class="px-4 sm:px-7 pt-2.5 pb-3.5 sm:py-5 border-b border-[#E2E8F0] bg-white flex items-center justify-between gap-2.5 shrink-0">
-            <div class="min-w-0 flex-1 space-y-2">
-                <!-- Baris 1: Selalu 1 Baris di Mobile & Desktop (Status Paling Kiri) -->
-                <div class="flex items-center gap-1 sm:gap-2 flex-nowrap overflow-x-auto no-scrollbar">
-                    <span id="admModalStatusBadge" class="shrink-0 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold whitespace-nowrap border bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]">
-                        STATUS
+        <!-- Scrollable Main Surface (1:1 Layout Landing Page: Header + Title + Photos + Warm Cream Info + 4-Step Progress + Internal Details) -->
+        <div class="px-5 pt-4 pb-5 sm:px-8 sm:pt-7 sm:pb-6 overflow-y-auto space-y-5 flex-1 overscroll-contain bg-white" style="-webkit-overflow-scrolling: touch;">
+
+            <!-- Top Row: Solid Status Badge + Code & Date + Close Button -->
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+                    <span id="admModalStatusBadge" class="shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#047857] text-white leading-none">
+                        Selesai
                     </span>
-                    <span id="admModalTypeBadge" class="shrink-0 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] inline-flex items-center gap-1 whitespace-nowrap">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#DC2626] shrink-0"></span>
-                        <span>Kerusakan Ringan</span>
-                    </span>
-                    <span id="admModalCategoryBadge" class="shrink min-w-0 truncate px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#F1F5F9] text-[#475569] font-semibold text-[10.5px] sm:text-xs border border-[#E2E8F0]">
-                        Kategori
+                    <span class="text-[12.5px] sm:text-[13px] text-[#49637A] font-normal">
+                        <span id="admModalCode" class="font-semibold text-[#183654]">#ADU-0000</span>
+                        <span class="mx-1.5">&bull;</span>
+                        <span>Dilaporkan <span id="admModalDate">03 Des 2026</span></span>
                     </span>
                 </div>
 
-                <!-- Baris 2: Tanggal Aduan + Kode Aduan -->
-                <div class="flex items-center flex-wrap gap-2 text-[11.5px] sm:text-[13px] text-[#475569]">
-                    <div class="flex items-center gap-1.5 font-medium">
-                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#64748B] shrink-0"></i>
-                        <span id="admModalDate">03 Sep 2026</span>
-                    </div>
-                    <span class="text-slate-300">&bull;</span>
-                    <span id="admModalCode" class="font-mono font-bold text-[#2563EB] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px]">#ADU-0000</span>
-                </div>
+                <button type="button" onclick="closeAdminDetailModal()" aria-label="Tutup Rincian"
+                    class="w-10 h-10 sm:w-9 sm:h-9 rounded-[8px] bg-[#F2EFE7] hover:bg-[#E6E2D8] text-[#183654] flex items-center justify-center transition cursor-pointer shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
             </div>
 
-            <button type="button" onclick="closeAdminDetailModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[#F8FAFC] hover:bg-slate-100 text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] flex items-center justify-center transition cursor-pointer shrink-0" title="Tutup Detail" aria-label="Tutup Rincian">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-        </div>
-
-        <!-- Modal Scrollable Body -->
-        <div class="px-5 py-4 sm:px-7 sm:py-5 overflow-y-auto space-y-4 flex-1 overscroll-contain bg-white" style="-webkit-overflow-scrolling: touch;">
-
-            <!-- Judul Aduan -->
-            <h3 id="admModalTitle" class="font-outfit font-bold text-lg sm:text-xl text-[#0F172A] leading-snug">
-                Judul Laporan
-            </h3>
-
-            <!-- 1. Galeri Foto Berdampingan 2 Kolom (Rasio 16:10 Side-by-Side) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
-                <!-- Kiri: Foto Kondisi Lokasi -->
-                <div id="admModalPhotoContainer" class="space-y-1.5">
-                    <div class="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#1E293B] relative flex items-center justify-center">
-                        <img id="admModalPhoto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Foto Kondisi Lokasi" class="w-full h-full object-cover">
-                        <div class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#0F172A]/85 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
-                            <i data-lucide="camera" class="w-3 h-3 shrink-0 hidden sm:inline"></i>
-                            <span id="admModalPhotoLabel">Foto Kondisi Lokasi</span>
-                        </div>
-                    </div>
-                    <div id="admModalPhotoGallery" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
-                </div>
-
-                <!-- Kanan: Foto Hasil Pengerjaan (Selalu tampil berdampingan, placeholder bila belum ada) -->
-                <div id="admModalCompletionPhotoContainer" class="space-y-1.5">
-                    <div id="admModalCompletionBox" class="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center">
-                        <img id="admModalCompletionPhoto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Foto Hasil Pengerjaan" class="w-full h-full object-cover">
-                        <div id="admModalCompletionPlaceholder" class="hidden inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-[#047857] bg-[#ECFDF5]">
-                            <i id="admModalCompletionIcon" data-lucide="clock" class="w-5 h-5 mb-1 text-[#10B981]"></i>
-                            <span id="admModalCompletionPlaceholderText" class="text-[11px] sm:text-xs font-semibold leading-tight">Menunggu Foto Hasil Pengerjaan</span>
-                        </div>
-                        <div id="admModalCompletionPill" class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
-                            <i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i>
-                            <span id="admModalCompletionPhotoLabel">Foto Hasil Pengerjaan</span>
-                        </div>
-                    </div>
-                    <div id="admModalOfficerGallery" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
-                </div>
+            <!-- Title & Category • Damage Type Subtitle -->
+            <div class="space-y-1">
+                <h3 id="admModalTitle" class="font-outfit font-bold text-[20px] sm:text-[24px] text-[#183654] leading-tight">
+                    Judul Laporan
+                </h3>
+                <p class="text-[13px] sm:text-[13.5px] text-[#49637A] flex items-center flex-wrap gap-1.5">
+                    <span id="admModalCategoryBadge">Infrastruktur</span>
+                    <span>&bull;</span>
+                    <span id="admModalTypeBadge">Kerusakan Titik</span>
+                </p>
             </div>
 
-            <!-- 2. Grid Informasi Pelapor & Lokasi (2 Kolom Seimbang) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
-                <!-- Kartu Kiri: Pelapor Aduan -->
-                <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
-                    <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#475569] uppercase tracking-wider">
-                        <i data-lucide="user" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-                        <span>Pelapor Aduan</span>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span id="admModalCitizenName" class="font-outfit font-bold text-sm sm:text-base text-[#0F172A] truncate">Nama Pelapor</span>
-                        <span id="admModalAnonymousBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Anonim</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-[#047857]">
-                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#10B981] shrink-0"></i>
-                        <a id="admModalCitizenPhone" href="#" class="font-mono hover:underline text-[#047857]" title="Hubungi / Kirim WhatsApp">-</a>
-                    </div>
-                </div>
-
-                <!-- Kartu Kanan: Lokasi Kerusakan -->
-                <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 flex flex-col justify-between">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#475569] uppercase tracking-wider">
-                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-                            <span>Lokasi Kerusakan</span>
-                        </div>
-                        <p id="admModalAddress" class="text-xs sm:text-[13px] font-semibold text-[#0F172A] leading-relaxed">
-                            Alamat lokasi kerusakan...
-                        </p>
-                        <span id="admModalRoad" class="hidden"></span>
-                        <span id="admModalVillage" class="hidden"></span>
-                        <span id="admModalDistrict" class="hidden"></span>
-                        <span id="admModalRegency" class="hidden"></span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 pt-0.5">
-                        <span id="admModalCoords" class="hidden">-</span>
-                        <button type="button" onclick="const c = (document.getElementById('admModalCoords')?.textContent || '').trim(); if(c && c !== '-') window.open('https://www.google.com/maps?q=' + encodeURIComponent(c.replace(/\s+/g,'')), '_blank', 'noopener');"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] border border-[#BFDBFE] text-xs font-bold transition cursor-pointer">
-                            <i data-lucide="map" class="w-3.5 h-3.5"></i>
-                            <span>Buka di Peta</span>
+            <!-- 1. Side-by-Side Before & After Photos (1:1 Landing Page + Panah Kiri/Kanan Saat > 1 Foto) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div id="admModalPhotoContainer">
+                    <div class="aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#183654] relative flex items-center justify-center group">
+                        <img id="admModalPhoto" onclick="window.openPhotoLightbox(this.src)" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Kondisi Dilaporkan" class="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.03]">
+                        <button type="button" id="admPhotoPrevBtn" onclick="event.stopPropagation(); stepAdmCitizenPhoto(-1)" aria-label="Foto sebelumnya"
+                            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
                         </button>
+                        <button type="button" id="admPhotoNextBtn" onclick="event.stopPropagation(); stepAdmCitizenPhoto(1)" aria-label="Foto berikutnya"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                        <span id="admPhotoCounter" class="hidden absolute top-2.5 right-2.5 bg-[#183654]/80 text-white text-[10.5px] font-bold px-2 py-0.5 rounded-[6px] pointer-events-none z-10">1/1</span>
+                        <div class="absolute bottom-3 left-3 bg-[#183654]/92 text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] pointer-events-none">
+                            <span id="admModalPhotoLabel">Kondisi Dilaporkan</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="admModalCompletionPhotoContainer">
+                    <div id="admModalCompletionBox" class="aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#F2EFE7] relative flex items-center justify-center group">
+                        <img id="admModalCompletionPhoto" onclick="window.openPhotoLightbox(this.src)" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Hasil Perbaikan" class="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-[1.03]">
+                        <button type="button" id="admOfficerPhotoPrevBtn" onclick="event.stopPropagation(); stepAdmOfficerPhoto(-1)" aria-label="Foto hasil sebelumnya"
+                            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" id="admOfficerPhotoNextBtn" onclick="event.stopPropagation(); stepAdmOfficerPhoto(1)" aria-label="Foto hasil berikutnya"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#183654]/80 hover:bg-[#183654] text-white items-center justify-center shadow-sm transition cursor-pointer z-10">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                        <span id="admOfficerPhotoCounter" class="hidden absolute top-2.5 right-2.5 bg-[#183654]/80 text-white text-[10.5px] font-bold px-2 py-0.5 rounded-[6px] pointer-events-none z-10">1/1</span>
+                        <div id="admModalCompletionPlaceholder" class="hidden inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#F2EFE7] text-[#49637A]">
+                            <i id="admModalCompletionIcon" data-lucide="clock" class="w-5 h-5 mb-1.5 text-[#3368A0]"></i>
+                            <span id="admModalCompletionPlaceholderText" class="text-xs font-bold text-[#183654] leading-tight">Menunggu Dokumentasi Perbaikan</span>
+                        </div>
+                        <div id="admModalCompletionPill" class="absolute bottom-3 left-3 bg-[#047857] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] inline-flex items-center gap-1 pointer-events-none">
+                            <span>&#10003;</span>
+                            <span id="admModalCompletionPhotoLabel">Hasil Perbaikan</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 3. Kartu Regu Lapangan Pelaksana -->
-            <div id="admModalOfficerCard" class="hidden p-3.5 sm:p-4 rounded-2xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2.5">
-                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                            <i data-lucide="hard-hat" class="w-4 h-4"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] text-[#2563EB] font-extrabold uppercase tracking-wider block">Regu Lapangan Pelaksana</span>
-                            <h4 id="admModalTeamName" class="font-outfit font-bold text-xs sm:text-sm text-[#0F172A] break-words leading-snug">
-                                Regu Aspal 01 - Lasusua
-                            </h4>
-                            <span id="admModalOfficerDept" class="text-[11px] font-medium text-[#475569] block break-words mt-0.5">
-                                Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
-                            </span>
+            <!-- 2. Warm Cream #F2EFE7 Info Block (1:1 Landing Page: Lokasi / Divider / Ditangani oleh + Warga Pelapor) -->
+            <div class="bg-[#F2EFE7] rounded-[8px] p-5 sm:px-6 sm:py-5 space-y-4">
+                <div class="space-y-1.5">
+                    <span class="text-[12px] font-semibold text-[#49637A] block">Lokasi Kerusakan</span>
+                    <p id="admModalAddress" class="text-[15px] font-bold text-[#183654] leading-snug">
+                        Alamat lokasi kerusakan...
+                    </p>
+                    <span id="admModalRoad" class="hidden"></span>
+                    <span id="admModalVillage" class="hidden"></span>
+                    <span id="admModalDistrict" class="hidden"></span>
+                    <span id="admModalRegency" class="hidden"></span>
+                    <span id="admModalCoords" class="hidden">-</span>
+                </div>
+
+                <div class="h-[1px] bg-[#C8DFDB] w-full"></div>
+
+                <div class="space-y-3.5">
+                    <div class="space-y-0.5">
+                        <span class="text-[12px] font-semibold text-[#49637A] block">Ditangani oleh</span>
+                        <p id="admModalHandledBy" class="text-[15px] font-bold text-[#183654] leading-snug">
+                            Menunggu Penugasan Regu, Dinas PUPR
+                        </p>
+                    </div>
+
+                    <div class="space-y-0.5">
+                        <span class="text-[12px] font-semibold text-[#49637A] block">Warga Pelapor</span>
+                        <div class="flex items-center gap-2 flex-wrap text-[14px] font-medium text-[#2E4A66] leading-snug">
+                            <span id="admModalCitizenName" class="font-semibold text-[#183654]">Nama Pelapor</span>
+                            <span id="admModalAnonymousBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] bg-[#183654] text-white">Anonim</span>
+                            <span class="text-[#C8DFDB]">&bull;</span>
+                            <a id="admModalCitizenPhone" href="#" class="font-mono text-[12.5px] font-semibold text-[#047857] hover:underline" title="Hubungi / Kirim WhatsApp">-</a>
                         </div>
                     </div>
-                    <div id="admModalDeadlineBox" class="flex sm:block items-center justify-between sm:text-right gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#BFDBFE]/50 shrink-0">
-                        <span class="text-[10px] text-[#64748B] font-medium sm:block">Batas Waktu:</span>
-                        <span id="admModalOfficerDeadline" class="text-xs font-bold text-[#2563EB] bg-white px-2.5 py-0.5 rounded-lg border border-[#BFDBFE] inline-block sm:mt-0.5">-</span>
+                </div>
+            </div>
+
+            <!-- 3. PROGRES PENANGANAN ADUAN (4-Step Connected Tracker — 1:1 Gambar 3) -->
+            <div class="pt-1 space-y-3">
+                <span class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#49637A] block">
+                    PROGRES PENANGANAN ADUAN
+                </span>
+                <div id="admModalTimeline" class="relative">
+                    <div class="hidden sm:block absolute top-[6px] left-[6px] right-[6px] h-[2.5px] bg-[#E6E2D8] rounded-full z-0" aria-hidden="true">
+                        <div id="admProgressFill" class="h-full bg-[#3368A0] rounded-full transition-all duration-500" style="width: 0%;"></div>
+                    </div>
+
+                    <div class="flex flex-col sm:grid sm:grid-cols-4 sm:gap-x-3 relative z-10">
+                        <div class="flex sm:flex-col items-stretch sm:items-start gap-3.5 sm:gap-2" data-step="1">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#3368A0] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                                <span data-mobile-connector="1" class="sm:hidden w-[2.5px] flex-1 min-h-[22px] bg-[#E6E2D8] my-1 rounded-full"></span>
+                            </div>
+                            <div class="flex-1 pb-3.5 sm:pb-0 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-bold text-[#183654] leading-tight">Dilaporkan</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Tercatat</span>
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-stretch sm:items-start gap-3.5 sm:gap-2" data-step="2">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                                <span data-mobile-connector="2" class="sm:hidden w-[2.5px] flex-1 min-h-[22px] bg-[#E6E2D8] my-1 rounded-full"></span>
+                            </div>
+                            <div class="flex-1 pb-3.5 sm:pb-0 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight">Diverifikasi</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Operator PUPR</span>
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-stretch sm:items-start gap-3.5 sm:gap-2" data-step="3">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                                <span data-mobile-connector="3" class="sm:hidden w-[2.5px] flex-1 min-h-[22px] bg-[#E6E2D8] my-1 rounded-full"></span>
+                            </div>
+                            <div class="flex-1 pb-3.5 sm:pb-0 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight">Dikerjakan Regu</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Personil Lapangan</span>
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-stretch sm:items-end sm:text-right gap-3.5 sm:gap-2" data-step="4">
+                            <div class="flex flex-col items-center shrink-0 sm:block">
+                                <span class="step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block"></span>
+                            </div>
+                            <div class="flex-1 flex items-baseline justify-between sm:block gap-2">
+                                <span class="step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight">Selesai Validasi</span>
+                                <span class="step-sub block text-[11.5px] sm:text-[11px] text-[#49637A] sm:mt-0.5 shrink-0">Uji Mutu</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Detail Internal: Regu Pelaksana, Pengawas & Instruksi -->
+            <div id="admModalOfficerCard" class="hidden p-4 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <span class="text-[10.5px] text-[#49637A] font-bold uppercase tracking-wider block">Koordinasi Regu Lapangan</span>
+                        <h4 id="admModalTeamName" class="font-outfit font-bold text-[14px] text-[#183654] break-words leading-snug">
+                            Regu Aspal 01 - Lasusua
+                        </h4>
+                        <span id="admModalOfficerDept" class="text-[11.5px] font-medium text-[#49637A] block break-words mt-0.5">
+                            Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
+                        </span>
+                    </div>
+                    <div id="admModalDeadlineBox" class="flex sm:block items-center justify-between sm:text-right gap-2 shrink-0">
+                        <span class="text-[10.5px] text-[#49637A] font-medium sm:block">Batas Waktu:</span>
+                        <span id="admModalOfficerDeadline" class="text-[11.5px] font-bold text-[#3368A0] bg-[#EAF2FA] px-2.5 py-0.5 rounded-[6px] inline-block sm:mt-0.5">-</span>
                     </div>
                 </div>
 
-                <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <div class="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
-                            <i data-lucide="crown" class="w-3.5 h-3.5"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="text-[10px] text-[#64748B] font-bold block leading-none">Ketua Regu:</span>
-                            <span id="admModalTeamLeader" class="font-bold text-[#0F172A] break-words block mt-0.5">Nama Ketua Regu</span>
-                        </div>
+                <div class="p-2.5 rounded-[8px] bg-white border border-[#E6E2D8] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <span class="text-[10px] text-[#49637A] font-bold block leading-none">Pengawas Lapangan:</span>
+                        <span id="admModalTeamLeader" class="font-bold text-[#183654] break-words block mt-0.5">Nama Pengawas Lapangan</span>
                     </div>
-                    <a id="admModalTeamPhone" href="#" class="px-2.5 py-1 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] font-bold font-mono text-xs flex items-center gap-1.5 transition shrink-0" title="Hubungi Petugas">
+                    <a id="admModalTeamPhone" href="#" class="px-2.5 py-1 rounded-[6px] bg-[#EAF2FA] hover:bg-[#3368A0] text-[#3368A0] hover:text-white font-bold font-mono text-xs flex items-center gap-1.5 transition shrink-0" title="Hubungi Petugas">
                         <i data-lucide="phone-call" class="w-3 h-3"></i>
                         <span id="admModalTeamPhoneText">-</span>
                     </a>
@@ -165,60 +210,67 @@
                 <span id="admModalOfficerName" class="hidden"></span>
                 <span id="admModalOfficerPhone" class="hidden"></span>
 
-                <div id="admModalInstructionRow" class="hidden text-xs text-[#475569] flex items-start gap-1.5 pt-1.5 border-t border-[#BFDBFE]/60">
-                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5"></i>
-                    <span>Instruksi: <span id="admModalOfficerInstruction" class="text-[#0F172A] font-medium italic">Lakukan perbaikan</span></span>
+                <div id="admModalInstructionRow" class="hidden text-xs text-[#49637A] flex items-start gap-1.5 pt-1.5 border-t border-[#E6E2D8]">
+                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-[#3368A0] shrink-0 mt-0.5"></i>
+                    <span>Instruksi: <span id="admModalOfficerInstruction" class="text-[#183654] font-medium italic">Lakukan perbaikan</span></span>
                 </div>
             </div>
 
-            <!-- 4. Detail Kerusakan Ruas Panjang (Tipe Major) -->
-            <div id="admModalMajorRoadBox" class="hidden p-4 rounded-2xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2">
-                <div class="flex items-center justify-between text-xs font-bold text-[#2563EB]">
-                    <span class="flex items-center gap-1.5">
-                        <i data-lucide="route" class="w-4 h-4 text-[#2563EB]"></i>
-                        <span>Detail Kerusakan Ruas Jalan</span>
-                    </span>
-                    <span id="admModalRoadLengthBadge" class="text-[10px] text-white bg-[#2563EB] px-2.5 py-0.5 rounded-full font-bold">
-                        ≥ 500 Meter
-                    </span>
+            <!-- 5. Detail Kerusakan Ruas Panjang (Tipe Major) -->
+            <div id="admModalMajorRoadBox" class="hidden bg-[#F2EFE7] border-l-[4px] border-l-[#3368A0] rounded-[8px] p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs font-bold text-[#183654]">
+                    <span>Detail Kerusakan Ruas Jalan</span>
+                    <span id="admModalRoadLengthBadge" class="text-[10px] text-white bg-[#3368A0] px-2.5 py-0.5 rounded-full font-bold">≥ 500 Meter</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Estimasi Panjang Ruas:</span>
-                        <span id="admModalRoadLength" class="font-bold text-[#0F172A]">-</span>
+                    <div class="p-2.5 rounded-[6px] bg-white border border-[#E6E2D8]">
+                        <span class="text-[10px] text-[#49637A] block font-semibold">Estimasi Panjang Ruas:</span>
+                        <span id="admModalRoadLength" class="font-bold text-[#183654]">-</span>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0]">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Kondisi Permukaan:</span>
-                        <span id="admModalRoadCondition" class="font-bold text-[#0F172A]">-</span>
+                    <div class="p-2.5 rounded-[6px] bg-white border border-[#E6E2D8]">
+                        <span class="text-[10px] text-[#49637A] block font-semibold">Kondisi Permukaan:</span>
+                        <span id="admModalRoadCondition" class="font-bold text-[#183654]">-</span>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-[#E2E8F0] col-span-2">
-                        <span class="text-[10px] text-[#64748B] block font-semibold">Koordinat Titik Awal &amp; Akhir:</span>
-                        <div class="font-mono text-[11px] text-[#334155] flex flex-col gap-0.5 mt-1">
-                            <div><span class="font-bold text-[#2563EB]">Titik Awal:</span> <span id="admModalStartCoords">-</span></div>
-                            <div><span class="font-bold text-[#0F172A]">Titik Akhir:</span> <span id="admModalEndCoords">-</span></div>
+                    <div class="p-2.5 rounded-[6px] bg-white border border-[#E6E2D8] col-span-2">
+                        <span class="text-[10px] text-[#49637A] block font-semibold">Koordinat Titik Awal &amp; Akhir:</span>
+                        <div class="font-mono text-[11px] text-[#2E4A66] flex flex-col gap-0.5 mt-1">
+                            <div><span class="font-bold text-[#3368A0]">Titik Awal:</span> <span id="admModalStartCoords">-</span></div>
+                            <div><span class="font-bold text-[#183654]">Titik Akhir:</span> <span id="admModalEndCoords">-</span></div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 5. Deskripsi Lengkap -->
+            <div id="admModalMaterialBox" class="hidden">
+                <span id="admModalMaterialUrgency"></span>
+                <span id="admModalMaterialArea"></span>
+                <span id="admModalMaterialTons"></span>
+                <span id="admModalMaterialSacks"></span>
+                <span id="admModalMaterialMethod"></span>
+            </div>
+
+            <!-- 6. Deskripsi Lengkap -->
             <div class="space-y-1.5">
-                <h4 class="text-[11px] font-bold text-[#475569] uppercase tracking-wider flex items-center gap-1.5">
-                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#64748B]"></i>
-                    <span>Deskripsi Kondisi Kerusakan</span>
-                </h4>
-                <div id="admModalDescription" class="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-[13px] text-[#334155] leading-relaxed whitespace-pre-line font-sans">
+                <span class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#49637A] block">Deskripsi Kondisi Kerusakan</span>
+                <div id="admModalDescription" class="p-4 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] text-[13px] text-[#2E4A66] leading-relaxed whitespace-pre-line font-sans">
                     Deskripsi lengkap...
                 </div>
             </div>
 
         </div>
 
-        <!-- Modal Footer -->
-        <div class="px-5 py-3.5 sm:px-7 border-t border-[#E2E8F0] bg-white flex items-center justify-end gap-2 shrink-0">
-            <button type="button" onclick="closeAdminDetailModal()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition cursor-pointer">
-                Tutup Rincian
-            </button>
+        <!-- Clean Warm Cream Footer Bar (1:1 Landing Page — Tanpa Teks Status Samping) -->
+        <div class="px-5 py-4 sm:px-8 bg-[#F2EFE7] flex items-center justify-end gap-3 shrink-0">
+            <div class="flex items-center gap-3 w-full sm:w-auto shrink-0">
+                <button type="button" onclick="const c = (document.getElementById('admModalCoords')?.textContent || '').trim(); if(c && c !== '-') window.open('https://www.google.com/maps?q=' + encodeURIComponent(c.replace(/\s+/g,'')), '_blank', 'noopener');"
+                    class="flex-1 sm:flex-initial sm:w-[144px] h-[44px] sm:h-[42px] rounded-[8px] bg-white hover:bg-[#E6E2D8] text-[#183654] font-bold text-[13px] inline-flex items-center justify-center transition cursor-pointer">
+                    Buka di Peta
+                </button>
+                <button type="button" onclick="closeAdminDetailModal()"
+                    class="flex-1 sm:flex-initial sm:w-[118px] h-[44px] sm:h-[42px] rounded-[8px] bg-[#3368A0] hover:bg-[#275485] text-white font-bold text-[13px] inline-flex items-center justify-center transition cursor-pointer">
+                    Tutup
+                </button>
+            </div>
         </div>
 
     </div>

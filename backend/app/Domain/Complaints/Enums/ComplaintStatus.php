@@ -4,9 +4,7 @@ namespace App\Domain\Complaints\Enums;
 
 enum ComplaintStatus: string
 {
-    case DRAFT = 'DRAFT';
     case SUBMITTED = 'SUBMITTED';
-    case VERIFICATION = 'VERIFICATION';
     case REJECTED = 'REJECTED';
     case CANCELLED = 'CANCELLED';
     case VERIFIED = 'VERIFIED';
@@ -16,13 +14,12 @@ enum ComplaintStatus: string
     case REVISION_REQUIRED = 'REVISION_REQUIRED';
     case COMPLETED = 'COMPLETED';
     case CLOSED = 'CLOSED';
+    case REFERRED = 'REFERRED';
 
     public function label(): string
     {
         return match ($this) {
-            self::DRAFT => 'Draf',
             self::SUBMITTED => 'Menunggu',
-            self::VERIFICATION => 'Dalam Verifikasi',
             self::REJECTED => 'Ditolak',
             self::CANCELLED => 'Dibatalkan',
             self::VERIFIED => 'Terverifikasi',
@@ -32,6 +29,7 @@ enum ComplaintStatus: string
             self::REVISION_REQUIRED => 'Perlu Revisi',
             self::COMPLETED => 'Selesai',
             self::CLOSED => 'Ditutup',
+            self::REFERRED => 'Diteruskan ke Dinas Lain',
         };
     }
 }

@@ -8,11 +8,14 @@ use App\Domain\Complaints\Services\PriorityService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\ComplaintResource;
+use App\Models\AiAssessment;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Complaint;
 use App\Models\ComplaintPhoto;
 use App\Models\ComplaintStatusHistory;
 use App\Models\Disposition;
+use App\Models\Notification;
 use App\Models\Support;
 use App\Models\SystemSetting;
 use App\Models\User;
@@ -47,9 +50,9 @@ class ComplaintController extends Controller
         $userId = $user?->id;
 
         // Laporan publik (Semua Laporan): Tampilkan seluruh laporan aktif dan tuntas se-kabupaten
-        // (Verifikasi, Ditugaskan, Dikerjakan, Validasi Mutu, hingga Selesai). Sembunyikan REJECTED, DRAFT, dan CANCELLED.
+        // (Verifikasi, Ditugaskan, Dikerjakan, Validasi Mutu, hingga Selesai). Sembunyikan REJECTED dan CANCELLED.
         $query = Complaint::with(['category', 'user', 'photos'])
-            ->whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED']);
+            ->whereNotIn('status', ['REJECTED', 'CANCELLED']);
 
         if ($request->filled('status')) {
             if ($request->status === 'ARCHIVED' || $request->status === 'COMPLETED') {
@@ -67,7 +70,8 @@ class ComplaintController extends Controller
             $query->where('region_id', $request->region_id);
         }
 
-        $perPage    = $request->integer('per_page', 15);
+        // Batas atas: klien publik tidak boleh meminta seluruh tabel sekaligus.
+        $perPage    = min(200, max(1, $request->integer('per_page', 15)));
         $complaints = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return ApiResponse::success([
@@ -110,7 +114,7 @@ class ComplaintController extends Controller
             $query->whereIn('status', ['COMPLETED', 'CLOSED']);
         }
 
-        $perPage    = $request->integer('per_page', 20);
+        $perPage    = min(200, max(1, $request->integer('per_page', 20)));
         $complaints = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return ApiResponse::success([
@@ -166,7 +170,7 @@ class ComplaintController extends Controller
 
         // Hitung total seluruh aduan riil di Kabupaten (termasuk verifikasi)
         $totalActual = Complaint::count();
-        $verificationActual = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION'])->count();
+        $verificationActual = Complaint::whereIn('status', ['SUBMITTED'])->count();
         $dispatchedActual = Complaint::where('status', 'DISPATCHED')->count();
         $inProgressActual = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
         $waitingVerificationActual = Complaint::where('status', 'WAITING_VERIFICATION')->count();
@@ -190,28 +194,31 @@ class ComplaintController extends Controller
         $scope = $request->input('scope', 'all');
         $statusFilter = $request->input('status');
 
+        // Chip "Dikerjakan" mencakup tugas revisi (Aturan 3): IN_PROGRESS + REVISION_REQUIRED.
+        $statusGroup = $statusFilter === 'IN_PROGRESS' ? ['IN_PROGRESS', 'REVISION_REQUIRED'] : null;
+
         if ($scope === 'my') {
             // Khusus tugas yang sudah diambil / dikerjakan oleh petugas ini / regunya (tanpa DISPATCHED)
             $query->whereIn('id', $myComplaintIds)
-                  ->whereNotIn('status', ['SUBMITTED', 'VERIFICATION', 'DISPATCHED']);
+                  ->whereNotIn('status', ['SUBMITTED', 'DISPATCHED']);
             if ($statusFilter === 'COMPLETED') {
                 $query->whereIn('status', ['COMPLETED', 'CLOSED']);
             } elseif ($request->filled('status') && $statusFilter !== 'ALL') {
-                $query->where('status', $statusFilter);
+                $query->whereIn('status', $statusGroup ?? [$statusFilter]);
             }
         } else {
             // scope == 'all' (Semua Tugas Lapangan se-Kabupaten)
             if ($statusFilter === 'COMPLETED') {
                 $query->whereIn('status', ['COMPLETED', 'CLOSED']);
             } elseif ($request->filled('status') && $statusFilter !== 'ALL') {
-                $query->where('status', $statusFilter);
+                $query->whereIn('status', $statusGroup ?? [$statusFilter]);
             } else {
                 // Semua tugas lapangan: DISPATCHED, IN_PROGRESS, WAITING_VERIFICATION, REVISION_REQUIRED, COMPLETED
                 $query->whereIn('status', ['DISPATCHED', 'IN_PROGRESS', 'WAITING_VERIFICATION', 'REVISION_REQUIRED', 'COMPLETED', 'CLOSED']);
             }
         }
 
-        $perPage    = $request->integer('per_page', 20);
+        $perPage    = min(200, max(1, $request->integer('per_page', 20)));
         $complaints = $query->orderBy('updated_at', 'desc')->paginate($perPage);
 
         return ApiResponse::success([
@@ -224,6 +231,7 @@ class ComplaintController extends Controller
                 'in_progress_count'          => $inProgressActual,
                 'waiting_verification_count' => $waitingVerificationActual,
                 'completed_count'            => $completedActual,
+                'my_active_tasks_count'      => $myActiveInProgressCount,
                 'dispatch_mode'              => \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID'),
                 'my_team'                    => $currentTeam ? [
                     'id'                => $currentTeam->id,
@@ -238,7 +246,7 @@ class ComplaintController extends Controller
                     'members'           => $currentTeam->members()->with('user')->get()->map(function ($m) {
                         return [
                             'user_id'   => $m->user_id,
-                            'name'      => $m->user?->name ?? 'Pekerja Lapangan',
+                            'name'      => $m->user?->name ?? 'Pengawas Lapangan',
                             'phone'     => $m->user?->phone ?? '-',
                             'role'      => $m->role === 'LEADER' ? 'Ketua Regu' : 'Anggota Regu',
                             'is_leader' => $m->role === 'LEADER',
@@ -260,6 +268,11 @@ class ComplaintController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        // Kompatibilitas APK lama: kategori PJU (2) sudah digabung ke Fasilitas Umum Lainnya (3).
+        if ((int) $request->input('category_id') === 2) {
+            $request->merge(['category_id' => 3]);
+        }
+
         $validated = $request->validate([
             'title'             => 'required|string|max:255',
             'description'       => 'required|string',
@@ -267,6 +280,7 @@ class ComplaintController extends Controller
             'region_id'         => 'nullable|exists:regions,id',
             'latitude'          => 'required|numeric|between:-90,90',
             'longitude'         => 'required|numeric|between:-180,180',
+            'radius_m'          => 'nullable|integer|min:5|max:100',
             'address'           => 'required|string|max:500',
             'is_anonymous'      => 'nullable',
             'damage_type'       => 'nullable|in:minor,major',
@@ -275,10 +289,61 @@ class ComplaintController extends Controller
             'end_latitude'      => 'nullable|numeric|between:-90,90',
             'end_longitude'     => 'nullable|numeric|between:-180,180',
             'route_coordinates' => 'nullable',
-            'photos.*'          => 'nullable|file|image|max:10240',
+            'photos'            => 'required|array|min:1',
+            'photos.*'          => 'required|file|image|max:10240',
+        ], [
+            'photos.required' => 'Lampirkan minimal satu foto kerusakan yang diambil langsung dari kamera.',
+            'photos.min'      => 'Lampirkan minimal satu foto kerusakan yang diambil langsung dari kamera.',
         ]);
 
         $damageType = $validated['damage_type'] ?? 'minor';
+
+        if ($damageType === 'major') {
+            // Aturan 1.3: ruas panjang wajib punya titik akhir + estimasi panjang + rute.
+            $request->validate([
+                'end_latitude'      => 'required|numeric|between:-90,90',
+                'end_longitude'     => 'required|numeric|between:-180,180',
+                'road_length'       => 'required|string|max:100',
+                'route_coordinates' => 'required',
+            ], [
+                'end_latitude.required'      => 'Kerusakan ruas panjang wajib menyertakan titik akhir (lintang).',
+                'end_longitude.required'     => 'Kerusakan ruas panjang wajib menyertakan titik akhir (bujur).',
+                'road_length.required'       => 'Kerusakan ruas panjang wajib menyertakan estimasi panjang ruas.',
+                'route_coordinates.required' => 'Kerusakan ruas panjang wajib menyertakan rute polyline.',
+            ]);
+
+            $route = $request->input('route_coordinates');
+            if (is_string($route)) {
+                $route = json_decode($route, true);
+            }
+            if (!is_array($route) || count($route) < 2) {
+                return ApiResponse::error('Rute ruas panjang minimal terdiri dari 2 titik koordinat.', 422);
+            }
+
+            // Validasi panjang ruas nyata >= 500 meter berdasarkan rute polyline (Haversine)
+            $totalRouteMeters = 0.0;
+            for ($i = 1; $i < count($route); $i++) {
+                $p1 = $route[$i - 1];
+                $p2 = $route[$i];
+                $lat1 = is_array($p1) ? (float) ($p1['lat'] ?? $p1[0] ?? 0) : 0.0;
+                $lon1 = is_array($p1) ? (float) ($p1['lng'] ?? $p1['lon'] ?? $p1[1] ?? 0) : 0.0;
+                $lat2 = is_array($p2) ? (float) ($p2['lat'] ?? $p2[0] ?? 0) : 0.0;
+                $lon2 = is_array($p2) ? (float) ($p2['lng'] ?? $p2['lon'] ?? $p2[1] ?? 0) : 0.0;
+                if ($lat1 != 0.0 && $lat2 != 0.0) {
+                    $dLat = deg2rad($lat2 - $lat1);
+                    $dLon = deg2rad($lon2 - $lon1);
+                    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
+                    $totalRouteMeters += 6371000.0 * 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
+                }
+            }
+            if ($totalRouteMeters < 500.0) {
+                $roundedM = (int) round($totalRouteMeters);
+                return ApiResponse::error(
+                    "Panjang ruas jalan terukur baru {$roundedM} meter (di bawah batas minimal 500 meter). Gunakan bentuk laporan Kerusakan Titik.",
+                    422
+                );
+            }
+        }
 
         // Tipe laporan Kerusakan Ruas Panjang / Parah khusus hanya untuk Jalan & Jembatan (Category ID 1)
         if ($damageType === 'major') {
@@ -331,8 +396,58 @@ class ComplaintController extends Controller
             );
         }
 
-        // Kode publik dibuat di dalam transaksi memakai advisory lock PostgreSQL
-        // agar dua laporan bersamaan tidak memperoleh nomor urut yang sama.
+        // Klasifikasi AI: berat/ringan dan kategori ditentukan model (keputusan rapat).
+        // Di bawah ambang laporan tetap SUBMITTED dan masuk antrean operator.
+        $aiResult = null;
+        $aiFailure = null;
+        if (!empty($photoFiles)) {
+            try {
+                $aiResult = $this->aiService->classifyMultipleImages($photoFiles);
+            } catch (\Throwable $e) {
+                $aiFailure = $e->getMessage();
+                \Illuminate\Support\Facades\Log::warning('Klasifikasi AI gagal saat lapor: ' . $aiFailure);
+                // Tandai agar operator tahu AI sedang bermasalah, bukan laporan yang buruk.
+                \App\Models\SystemSetting::set('ai_last_failure_at', now()->toIso8601String(), 'string');
+            }
+        }
+
+        $aiValid = is_array($aiResult)
+            && ($aiResult['is_valid_infrastructure'] ?? false) === true
+            && isset($aiResult['category_id']);
+        $aiConfidence = $aiValid ? (float) ($aiResult['confidence'] ?? 0) : 0.0;
+
+        if ($aiValid) {
+            $aiCategory = (int) $aiResult['category_id'];
+            // PJU (kategori 2) sudah tidak ada; semua fasilitas non-jalan masuk kategori 3.
+            $validated['category_id'] = in_array($aiCategory, [1, 3], true) ? $aiCategory : 3;
+            // Bentuk laporan (titik vs ruas panjang) tetap mengikuti pilihan warga:
+            // itu soal geometri laporan, bukan tingkat keparahan. Tingkat keparahan
+            // hanya memengaruhi prioritas, bukan mengubah satu titik menjadi ruas
+            // panjang yang tidak punya titik akhir.
+        }
+
+        // Verifikasi manual dihapus (keputusan rapat): AI yang memutuskan status awal.
+        // Foto wajib dari kamera (bukan album) dan diberi watermark waktu + koordinat,
+        // sehingga laporan palsu sulit lolos.
+        //   AI menilai infrastruktur rusak  -> VERIFIED
+        //   AI menilai bukan kerusakan      -> REJECTED otomatis
+        //   AI tidak bisa dijalankan        -> VERIFIED dengan tanda belum tervalidasi,
+        //                                      operator tetap bisa menolak dari antrean.
+        $verifyThreshold = (float) \App\Models\SystemSetting::get('ai_verify_threshold', 0.80);
+        $aiFallback = is_array($aiResult) && (($aiResult['category_label'] ?? '') === 'Foto Belum Terverifikasi');
+        $aiRan = is_array($aiResult) && ! $aiFallback;
+
+        if (! $aiRan) {
+            \App\Models\SystemSetting::set('ai_last_failure_at', now()->toIso8601String(), 'string');
+        }
+
+        // Ambang hanya menandai keyakinan AI (dipakai untuk penanda "AI ragu" di antrean
+        // operator). Status tetap ditentukan AI karena verifikasi manual sudah dihapus.
+        $autoVerified = $aiValid && $aiConfidence >= $verifyThreshold;
+        $autoRejected = $aiRan && ! $aiValid;
+        $initialStatus = $autoRejected ? 'REJECTED' : 'VERIFIED';
+
+        $category = Category::findOrFail($validated['category_id']);
 
         // Initial Priority Calculation (SAP Section 18)
         $priorityCalc = $this->priorityService->calculate(
@@ -343,9 +458,8 @@ class ComplaintController extends Controller
             duplicateCount:    0
         );
 
-        $hasFileDataCol = ComplaintPhoto::ensureFileDataColumnExists();
 
-        $complaint = DB::transaction(function () use ($validated, $damageType, $userId, $priorityCalc, $photoFiles, $hasFileDataCol) {
+        $complaint = DB::transaction(function () use ($validated, $damageType, $userId, $priorityCalc, $photoFiles, $initialStatus, $autoVerified, $autoRejected) {
             $publicCode = $this->generatePublicCode($damageType);
             $isAnon = filter_var($validated['is_anonymous'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
@@ -369,11 +483,23 @@ class ComplaintController extends Controller
                 }
             }
 
+            // Klasifikasi kewenangan ruas jalan otomatis dari AI Gemini + nama ruas jalan
+            $detectedAuthority = strtoupper((string) ($aiResult['road_authority'] ?? ''));
+            $addrLower = strtolower($enrichedAddress);
+            if (str_contains($addrLower, 'trans sulawesi') || str_contains($addrLower, 'jalan nasional')) {
+                $detectedAuthority = 'NASIONAL';
+            } elseif (str_contains($addrLower, 'jalan provinsi') || str_contains($addrLower, 'poros provinsi')) {
+                $detectedAuthority = 'PROVINSI';
+            } elseif (! in_array($detectedAuthority, ['KABUPATEN', 'PROVINSI', 'NASIONAL', 'DESA'], true)) {
+                $detectedAuthority = 'KABUPATEN';
+            }
+
             $complaint = Complaint::create([
                 'public_code'       => $publicCode,
                 'user_id'           => $userId,
                 'category_id'       => $validated['category_id'],
                 'region_id'         => $regionId,
+                'authority'         => $detectedAuthority,
                 'damage_type'       => $damageType,
                 'road_length'       => $validated['road_length'] ?? null,
                 'road_condition'    => $validated['road_condition'] ?? null,
@@ -385,7 +511,9 @@ class ComplaintController extends Controller
                 'end_latitude'      => $validated['end_latitude'] ?? null,
                 'end_longitude'     => $validated['end_longitude'] ?? null,
                 'route_coordinates' => $routeCoords,
-                'status'            => 'SUBMITTED',
+                'status'            => $initialStatus,
+                'verified_by_ai'    => $autoVerified,
+                'radius_m'          => (int) ($validated['radius_m'] ?? 50),
                 'priority_score'    => $priorityCalc['score'],
                 'priority_level'    => $priorityCalc['level'],
                 'is_anonymous'      => $isAnon,
@@ -406,8 +534,10 @@ class ComplaintController extends Controller
             ComplaintStatusHistory::create([
                 'complaint_id' => $complaint->id,
                 'from_status'  => null,
-                'to_status'    => 'SUBMITTED',
-                'note'         => 'Laporan dibuat oleh warga dan menunggu verifikasi administratif.',
+                'to_status'    => $initialStatus,
+                'note'         => $autoRejected
+                    ? 'Ditolak otomatis: foto yang dikirim tidak terdeteksi sebagai kerusakan infrastruktur.'
+                    : 'Laporan dibuat oleh warga dan langsung diverifikasi oleh AI.',
                 'changed_by'   => $userId,
             ]);
 
@@ -430,31 +560,142 @@ class ComplaintController extends Controller
 
             foreach ($uploadedPhotos as $index => $photo) {
                 $realPath = $photo->getRealPath();
-                $fileData = ($hasFileDataCol && $realPath && file_exists($realPath)) ? base64_encode(file_get_contents($realPath)) : null;
                 $path = $photo->store('complaints', 'public');
+
+                // Bukti laporan warga juga dicap waktu + koordinat agar tidak bisa
+                // memakai foto lama atau foto milik orang lain.
+                app(\App\Services\ImageWatermarkService::class)->applyFieldWatermark(
+                    \Illuminate\Support\Facades\Storage::disk('public')->path($path),
+                    (string) $complaint->public_code,
+                    (float) $validated['latitude'],
+                    (float) $validated['longitude'],
+                    null
+                );
+                // Foto hanya disimpan di disk. Duplikat base64 di database pernah membuat
+                // tabel membengkak (10 MB foto -> ~13 MB per baris); jangan dihidupkan lagi.
                 $photoAttrs = [
                     'complaint_id' => $complaint->id,
                     'storage_key'  => $path,
                     'url'          => null, // Di-resolve dinamis di ComplaintResource
-                    'caption'      => 'Foto Bukti ' . ($index + 1),
                     'type'         => 'evidence_before',
                     'mime'         => $photo->getClientMimeType(),
                     'size'         => $photo->getSize(),
                     'checksum'     => $realPath ? md5_file($realPath) : null,
                     'captured_at'  => now(),
                 ];
-                if ($hasFileDataCol) {
-                    $photoAttrs['file_data'] = $fileData;
-                }
                 ComplaintPhoto::create($photoAttrs);
             }
 
             return $complaint;
         });
 
+        // Jejak audit: laporan masuk, hasil AI, dan kegagalan AI (untuk log aktivitas Super Admin).
+        AuditLog::create([
+            'actor_id'    => $userId,
+            'action'      => 'COMPLAINT_CREATED',
+            'entity_type' => Complaint::class,
+            'entity_id'   => $complaint->id,
+            'before_json' => null,
+            'after_json'  => [
+                'public_code'     => $complaint->public_code,
+                'status'          => $initialStatus,
+                'category_id'     => $complaint->category_id,
+                'damage_type'     => $damageType,
+                'verified_by_ai'  => $autoVerified,
+                'auto_rejected'   => $autoRejected,
+                'ai_confidence'   => $aiConfidence,
+                'ai_threshold'    => $verifyThreshold,
+                'radius_m'        => $complaint->radius_m,
+            ],
+            'ip'          => $request->ip(),
+        ]);
+
+        if ($aiFailure !== null) {
+            AuditLog::create([
+                'actor_id'    => $userId,
+                'action'      => 'AI_CLASSIFICATION_FAILED',
+                'entity_type' => Complaint::class,
+                'entity_id'   => $complaint->id,
+                'before_json' => null,
+                'after_json'  => ['status' => $initialStatus, 'error' => mb_substr($aiFailure, 0, 300)],
+                'ip'          => $request->ip(),
+            ]);
+        }
+
+        // Simpan hasil klasifikasi AI dan catat verifikasi otomatis.
+        if ($aiValid) {
+            AiAssessment::create([
+                'complaint_id' => $complaint->id,
+                'model'        => (string) ($aiResult['model_version'] ?? 'cv-spatial-opencv-v2.5'),
+                'task'         => 'DAMAGE_CLASSIFICATION',
+                'result_json'  => $aiResult,
+                'confidence'   => $aiConfidence,
+            ]);
+        }
+
+        if ($autoVerified) {
+            ComplaintStatusHistory::create([
+                'complaint_id' => $complaint->id,
+                'from_status'  => 'SUBMITTED',
+                'to_status'    => 'VERIFIED',
+                'note'         => 'Diverifikasi otomatis oleh AI (keyakinan ' . round($aiConfidence * 100) . '%).',
+                'changed_by'   => null,
+            ]);
+
+            Notification::create([
+                'user_id'   => $complaint->user_id,
+                'type'      => 'COMPLAINT_VERIFIED',
+                'title'     => 'Laporan Diverifikasi Otomatis',
+                'body'      => "Laporan #{$complaint->public_code} sudah lolos verifikasi AI dan menunggu penugasan regu lapangan.",
+                'data_json' => [
+                    'complaint_id' => $complaint->id,
+                    'public_code'  => $complaint->public_code,
+                ],
+            ]);
+        }
+
+        if ($autoRejected) {
+            Notification::create([
+                'user_id'   => $complaint->user_id,
+                'type'      => 'COMPLAINT_REJECTED',
+                'title'     => 'Laporan Tidak Dapat Diproses',
+                'body'      => "Laporan #{$complaint->public_code} tidak dapat diproses karena foto yang dikirim tidak terdeteksi sebagai kerusakan infrastruktur. Pastikan foto diambil langsung dari kamera pada objek yang rusak.",
+                'data_json' => [
+                    'complaint_id' => $complaint->id,
+                    'public_code'  => $complaint->public_code,
+                ],
+            ]);
+        }
+
+        // Tawaran dukungan bila sudah ada aduan lain di radius yang sama.
+        $radius = (int) ($validated['radius_m'] ?? 20);
+        $similar = $this->duplicateService->findCandidates(
+            (float) $validated['latitude'],
+            (float) $validated['longitude'],
+            $radius,
+            $complaint->id
+        );
+
+        $payload = (new ComplaintResource($complaint->load(['category', 'user', 'photos'])))->toArray(request());
+        $payload['radius_m'] = $radius;
+        $payload['verified_by_ai'] = $autoVerified;
+        $payload['similar_complaints'] = $similar->map(fn ($item) => [
+            'id'             => $item->id,
+            'public_code'    => $item->public_code,
+            'title'          => $item->title,
+            'status'         => $item->status,
+            'distance_m'     => round((float) ($item->distance_m ?? 0)),
+            'supports_count' => $item->supports()->count(),
+        ])->values()->all();
+        $payload['similar_message'] = $similar->isNotEmpty()
+            ? 'Aduan serupa sudah ada di radius ini. Dukung aduan yang sudah ada agar tidak duplikat.'
+            : null;
+
         return ApiResponse::success(
-            new ComplaintResource($complaint->load(['category', 'user', 'photos'])),
-            'Laporan pengaduan berhasil dikirim',
+            $payload,
+            $autoVerified
+                ? 'Laporan diterima dan sudah diverifikasi otomatis oleh AI.'
+                : 'Laporan pengaduan berhasil dikirim',
             201
         );
     }
@@ -568,14 +809,14 @@ class ComplaintController extends Controller
         $lat = (float) $request->query('lat', 0);
         $lng = (float) $request->query('lng', 0);
         $categoryId = $request->query('category_id');
-        $radiusMeters = max(50, min(500, (int) $request->query('radius', 100)));
+        $radiusMeters = max(5, min(200, (int) $request->query('radius', 20)));
 
         if ($lat === 0.0 && $lng === 0.0) {
             return ApiResponse::success([]);
         }
 
         $candidates = Complaint::with(['category', 'photos'])
-            ->whereNotIn('status', ['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED', 'DRAFT'])
+            ->whereNotIn('status', ['COMPLETED', 'CLOSED', 'REJECTED', 'CANCELLED'])
             ->when($categoryId, fn ($q) => $q->where('category_id', (int) $categoryId))
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
@@ -761,7 +1002,7 @@ class ComplaintController extends Controller
         $road = '';
         $village = $nearestRegion?->village ?? 'Kel. Lasusua';
         $district = $nearestRegion?->district ?? 'Kecamatan Lasusua';
-        $regency = 'Kabupaten';
+        $regency = 'Kabupaten Kolaka Utara';
 
         try {
             $response = \Illuminate\Support\Facades\Http::withHeaders([
@@ -803,7 +1044,7 @@ class ComplaintController extends Controller
         }
         $parts[] = "Desa/Kel. {$cleanVillage}";
         $parts[] = "Kec. {$cleanDistrict}";
-        $parts[] = "Kabupaten";
+        $parts[] = "Kabupaten Kolaka Utara";
 
         $formatted = implode(', ', $parts);
         $isWithinKolaka = ($lat >= -3.80 && $lat <= -2.50 && $lon >= 120.70 && $lon <= 121.50);
@@ -813,7 +1054,7 @@ class ComplaintController extends Controller
             'road'                  => $road,
             'village'               => $cleanVillage,
             'district'              => "Kecamatan {$cleanDistrict}",
-            'regency'               => 'Kabupaten',
+            'regency'               => $regency,
             'formatted_address'     => $formatted,
             'display_name'          => $formatted,
             'is_within_kolaka_utara'=> $isWithinKolaka,
@@ -825,7 +1066,10 @@ class ComplaintController extends Controller
      */
     protected function enrichAddressWithAdministrativeLocation(string $address, float $lat, float $lon): string
     {
-        if (str_contains($address, 'Kec.') && str_contains($address, 'Kab.')) {
+        if (
+            (str_contains($address, 'Kec.') || str_contains($address, 'Kecamatan'))
+            && (str_contains($address, 'Kab.') || str_contains($address, 'Kabupaten'))
+        ) {
             return $address;
         }
 
@@ -844,7 +1088,7 @@ class ComplaintController extends Controller
 
         $parts[] = "Desa/Kel. " . trim($villageName);
         $parts[] = "Kec. " . trim($districtName);
-        $parts[] = "Kabupaten";
+        $parts[] = "Kabupaten Kolaka Utara";
 
         return implode(', ', $parts);
     }

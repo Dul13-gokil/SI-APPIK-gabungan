@@ -24,7 +24,7 @@ class DuplicateDetectionService
         float $radiusMeters = 100.0,
         ?int $excludeComplaintId = null
     ): Collection {
-        $activeStatuses = ['SUBMITTED', 'VERIFICATION', 'VERIFIED', 'DISPATCHED', 'IN_PROGRESS'];
+        $activeStatuses = ['SUBMITTED', 'VERIFIED', 'DISPATCHED', 'IN_PROGRESS'];
         $connectionDriver = DB::connection()->getDriverName();
 
         // 1. PostGIS Query (Production / Postgres with PostGIS enabled)

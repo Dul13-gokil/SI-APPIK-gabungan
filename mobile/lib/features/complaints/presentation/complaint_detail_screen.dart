@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +10,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/models/complaint_model.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../../shared/widgets/v2_toast.dart';
@@ -39,15 +41,21 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
   final TextEditingController _ratingCommentCtrl = TextEditingController();
   int _currentPhotoIndex = 0;
   int _currentCompletionIndex = 0;
+  Timer? _autoSyncTimer;
 
   @override
   void initState() {
     super.initState();
     _loadUserAndDetail();
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted) return;
+      _fetchDetail(silent: true);
+    });
   }
 
   @override
   void dispose() {
+    _autoSyncTimer?.cancel();
     _photoPageController.dispose();
     _completionPageController.dispose();
     _ratingCommentCtrl.dispose();
@@ -60,17 +68,19 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     await _fetchDetail();
   }
 
-  Future<void> _fetchDetail() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  Future<void> _fetchDetail({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final response = await _apiClient.dio.get('/complaints/${widget.complaintId}');
       final timelineRes = await _apiClient.dio.get('/complaints/${widget.complaintId}/timeline');
 
-      if (response.statusCode == 200 && response.data['data'] != null) {
+      if (response.statusCode == 200 && response.data['data'] != null && mounted) {
         setState(() {
           _complaint = ComplaintModel.fromJson(response.data['data']);
           _timeline = timelineRes.data['data'] ?? [];
@@ -78,10 +88,12 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         });
       }
     } catch (e) {
-      setState(() {
-        _errorMessage = 'Gagal memuat detail aduan: $e';
-        _isLoading = false;
-      });
+      if (!silent && mounted) {
+        setState(() {
+          _errorMessage = 'Gagal memuat detail aduan: $e';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -368,7 +380,6 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     if (rawStatus == null) return 'Pembaruan Status';
     switch (rawStatus.toUpperCase()) {
       case 'SUBMITTED':
-      case 'VERIFICATION':
         return 'Tahap Verifikasi';
       case 'VERIFIED':
         return 'Laporan Terverifikasi';
@@ -410,7 +421,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ComplaintDetailSkeleton()
           : _errorMessage != null
               ? Center(
                   child: Padding(
@@ -474,7 +485,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
 
           // ─── 8. BATAS WAKTU PENGERJAAN (SLA) (Di Bawah Lokasi Kerusakan) ───
           // Catatan: Pada tahap Verifikasi / Draft / Ditolak / Dibatalkan, penugasan teknis belum diterbitkan sehingga belum ada batas waktu pengerjaan
-          if (!const {'SUBMITTED', 'VERIFICATION', 'VERIFIED', 'DRAFT', 'REJECTED', 'CANCELLED'}.contains(c.status.toUpperCase())) ...[
+          if (!const {'SUBMITTED', 'VERIFIED', 'REJECTED', 'CANCELLED'}.contains(c.status.toUpperCase())) ...[
             _buildDeadlineCard(c),
             const SizedBox(height: 12),
           ],
@@ -542,7 +553,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      c.damageType == 'major' ? 'Kerusakan Berat' : 'Kerusakan Ringan',
+                      c.damageType == 'major' ? 'Kerusakan Berat' : 'Kerusakan Titik',
                       style: TextStyle(
                         color: c.damageType == 'major' ? AppColors.damageTypeMajor : AppColors.damageTypeMinor,
                         fontWeight: FontWeight.bold,
@@ -743,9 +754,17 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     );
   }
 
-  /// Foto Bukti Penanganan Pekerja Lapangan (Bagian Bawah)
+  /// Foto Bukti Penanganan Lapangan (Warga: hanya foto tervalidasi tuntas; Personil: semua riwayat revisi + tuntas)
   Widget _buildAfterPhotoSection(ComplaintModel c) {
-    if (c.completionPhotos.isEmpty) {
+    final bool isFieldStaff = _currentUser?.isFieldUser == true;
+    final bool isFinished = c.status == 'COMPLETED' || c.status == 'CLOSED';
+    final List<String> displayPhotos = isFieldStaff
+        ? c.completionPhotos.reversed.toList()
+        : (isFinished && c.completionPhotos.isNotEmpty
+            ? [c.completionPhotos.last]
+            : const <String>[]);
+
+    if (displayPhotos.isEmpty) {
       if (c.status == 'WAITING_VERIFICATION') {
         return Container(
           padding: const EdgeInsets.all(14),
@@ -761,7 +780,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Pekerjaan fisik telah selesai dikerjakan oleh pekerja lapangan dan saat ini sedang dalam tahap inspeksi mutu oleh operator dinas sebelum ditutup tuntas.',
+                  'Pekerjaan fisik telah selesai dikerjakan oleh pengawas lapangan dan saat ini sedang dalam tahap inspeksi mutu oleh operator dinas sebelum ditutup tuntas.',
                   style: TextStyle(fontSize: 12, color: Color(0xFF92400E), height: 1.4, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -824,15 +843,15 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                   height: 220,
                   child: PageView.builder(
                     controller: _completionPageController,
-                    itemCount: c.completionPhotos.length,
+                    itemCount: displayPhotos.length,
                     onPageChanged: (idx) => setState(() => _currentCompletionIndex = idx),
                     itemBuilder: (context, index) {
-                      final url = AppConfig.fixMediaUrl(c.completionPhotos[index]);
+                      final url = AppConfig.fixMediaUrl(displayPhotos[index]);
                       return GestureDetector(
                         onTap: () => _showPhotoDialog(
                           context,
                           url,
-                          'Bukti Pengerjaan Lapangan (${index + 1}/${c.completionPhotos.length})',
+                          'Bukti Pengerjaan Lapangan (${index + 1}/${displayPhotos.length})',
                         ),
                         child: Image.network(
                           url,
@@ -885,7 +904,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                 ),
               ),
               // Counter Overlay di Kanan Bawah
-              if (c.completionPhotos.length > 1)
+              if (displayPhotos.length > 1)
                 Positioned(
                   bottom: 10,
                   right: 10,
@@ -896,7 +915,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${_currentCompletionIndex + 1} / ${c.completionPhotos.length}',
+                      '${_currentCompletionIndex + 1} / ${displayPhotos.length}',
                       style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -904,17 +923,17 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             ],
           ),
           // Thumbnails Strip
-          if (c.completionPhotos.length > 1) ...[
+          if (displayPhotos.length > 1) ...[
             const SizedBox(height: 10),
             SizedBox(
               height: 48,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: c.completionPhotos.length,
+                itemCount: displayPhotos.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, idx) {
                   final isSelected = idx == _currentCompletionIndex;
-                  final url = AppConfig.fixMediaUrl(c.completionPhotos[idx]);
+                  final url = AppConfig.fixMediaUrl(displayPhotos[idx]);
                   return GestureDetector(
                     onTap: () {
                       _completionPageController.animateToPage(
@@ -1146,7 +1165,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
 
   /// Regu Lapangan Pelaksana & Koordinator Lapangan
   Widget _buildTeamCard(ComplaintModel c) {
-    final leaderName = c.teamLeaderName ?? c.assigneeName ?? 'Pekerja Lapangan';
+    final leaderName = c.teamLeaderName ?? c.assigneeName ?? 'Pengawas Lapangan';
     final leaderPhone = c.teamLeaderPhone ?? c.effectiveAssigneePhone;
     final teamName = c.teamName ?? 'Regu Lapangan PUPR';
 
@@ -1321,7 +1340,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
   /// Batas Waktu Pengerjaan (SLA) - Ditaruh di Bawah Section Lokasi Kerusakan
   Widget _buildDeadlineCard(ComplaintModel c) {
     // Sesuai aturan alur bisnis, laporan berstatus verifikasi belum diterbitkan penugasan resmi / waktu pengerjaan
-    if (c.status == 'SUBMITTED' || c.status == 'VERIFICATION' || c.status == 'VERIFIED' || c.status == 'DRAFT' || c.status == 'REJECTED') {
+    if (c.status == 'SUBMITTED' || c.status == 'VERIFIED' || c.status == 'REJECTED') {
       return const SizedBox.shrink();
     }
 

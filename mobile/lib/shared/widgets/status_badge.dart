@@ -8,11 +8,8 @@ class StatusBadge extends StatelessWidget {
 
   Color _getStatusColor() {
     switch (status.toUpperCase()) {
-      case 'DRAFT':
       case 'SUBMITTED':
         return AppColors.statusSubmitted;
-      case 'VERIFICATION':
-        return AppColors.statusVerification;
       case 'VERIFIED':
       case 'DISPATCHED':
         return AppColors.statusDispatched;
@@ -25,6 +22,8 @@ class StatusBadge extends StatelessWidget {
         return AppColors.statusCompleted;
       case 'REJECTED':
         return AppColors.statusRejected;
+      case 'REFERRED':
+        return AppColors.statusDispatched;
       case 'CANCELLED':
         return AppColors.textSecondary;
       case 'REVISION_REQUIRED':
@@ -36,10 +35,7 @@ class StatusBadge extends StatelessWidget {
 
   String _getStatusLabel() {
     switch (status.toUpperCase()) {
-      case 'DRAFT':
-        return 'Draf';
       case 'SUBMITTED':
-      case 'VERIFICATION':
         return 'Verifikasi';
       case 'VERIFIED':
         return 'Terverifikasi';
@@ -48,7 +44,8 @@ class StatusBadge extends StatelessWidget {
       case 'IN_PROGRESS':
         return 'Dikerjakan';
       case 'WAITING_VERIFICATION':
-        return 'Validasi';
+        // Validasi manual sudah dihapus; status ini hanya menunggu penilaian AI.
+        return 'Pengecekan Akhir';
       case 'REVISION_REQUIRED':
         return 'Perlu Revisi';
       case 'COMPLETED':
@@ -57,6 +54,8 @@ class StatusBadge extends StatelessWidget {
         return 'Ditutup';
       case 'REJECTED':
         return 'Ditolak';
+      case 'REFERRED':
+        return 'Diteruskan';
       case 'CANCELLED':
         return 'Dibatalkan';
       default:

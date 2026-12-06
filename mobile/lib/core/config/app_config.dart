@@ -1,17 +1,22 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppConfig {
   static const String appName = 'Aduan Jalan';
   static const String appVersion = '1.0.0';
 
-  // Default Server API Production Railway:
-  // https://si-appik-production.up.railway.app/api/v1
-  static String get defaultBaseUrl => 'https://si-appik-production.up.railway.app';
-  static String activeOrigin = 'https://si-appik-production.up.railway.app';
+  // Dual Server API:
+  // - Flutter Web (Chrome): http://127.0.0.1:8000
+  // - Handphone (Android/iOS): Tailscale IP http://100.86.30.42:8000
+  static const String webBaseUrl = 'http://127.0.0.1:8000';
+  static const String mobileTailscaleUrl = 'http://100.86.30.42:8000';
+
+  static String get defaultBaseUrl => kIsWeb ? webBaseUrl : mobileTailscaleUrl;
+  static String activeOrigin = kIsWeb ? webBaseUrl : mobileTailscaleUrl;
   static String get baseUrl => normalizeUrl(defaultBaseUrl);
   
-  static const int connectTimeout = 15000;
-  static const int receiveTimeout = 15000;
+  static const int connectTimeout = 20000;
+  static const int receiveTimeout = 30000;
 
   static const double defaultLatitude = -3.50601;
   static const double defaultLongitude = 120.88780;
@@ -46,11 +51,13 @@ class AppConfig {
     if (fixed.startsWith('http://localhost:8000') ||
         fixed.startsWith('http://127.0.0.1:8000') ||
         fixed.startsWith('http://100.86.30.42:8000') ||
+        fixed.startsWith('https://si-appik.tail09bd7a.ts.net') ||
         fixed.startsWith('https://aduan.aispektra.com') ||
         fixed.startsWith('http://aduan.aispektra.com')) {
       fixed = fixed.replaceFirst('http://localhost:8000', origin);
       fixed = fixed.replaceFirst('http://127.0.0.1:8000', origin);
       fixed = fixed.replaceFirst('http://100.86.30.42:8000', origin);
+      fixed = fixed.replaceFirst('https://si-appik.tail09bd7a.ts.net', origin);
       fixed = fixed.replaceFirst('https://aduan.aispektra.com', origin);
       fixed = fixed.replaceFirst('http://aduan.aispektra.com', origin);
     }
@@ -70,12 +77,12 @@ class AppConfig {
   static Future<String> getBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
     var custom = prefs.getString(_keyCustomBaseUrl);
-    // Bersihkan cache lama (aispektra / IP lokal / Tailscale) agar perangkat otomatis memakai Railway production
+    // Bersihkan cache lama agar Web memakai 127.0.0.1:8000 dan Mobile memakai Tailscale 100.86.30.42:8000.
     if (custom != null &&
         (custom.contains('aduan.aispektra.com') ||
-            custom.contains('100.86.30.42') ||
-            custom.contains('127.0.0.1') ||
-            custom.contains('localhost'))) {
+            custom.contains('tail09bd7a.ts.net') ||
+            (!kIsWeb && (custom.contains('127.0.0.1') || custom.contains('localhost'))) ||
+            (kIsWeb && custom.contains('100.86.30.42')))) {
       await prefs.remove(_keyCustomBaseUrl);
       custom = null;
     }

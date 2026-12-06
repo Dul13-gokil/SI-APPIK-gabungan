@@ -180,80 +180,109 @@ class ComplaintModel {
     );
   }
 
+  static int? _toInt(dynamic v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString());
+  }
+
+  static double? _toDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is double) return v;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
+
+  static Map<String, dynamic>? _toMap(dynamic v) {
+    if (v is Map<String, dynamic>) return v;
+    if (v is Map) return Map<String, dynamic>.from(v);
+    return null;
+  }
+
+  static List<String> _toPhotoList(dynamic v) {
+    if (v is! List) return const [];
+    return v
+        .map((p) => p is Map ? (p['url']?.toString() ?? '') : p.toString())
+        .where((url) => url.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
   factory ComplaintModel.fromJson(Map<String, dynamic> json) {
     List<List<double>>? parsedRoute;
     if (json['route_coordinates'] != null && json['route_coordinates'] is List) {
       try {
         parsedRoute = (json['route_coordinates'] as List)
-            .map((e) => (e as List).map((c) => (c as num).toDouble()).toList())
+            .map((e) => (e as List).map((c) => _toDouble(c) ?? 0.0).toList())
             .toList();
       } catch (_) {}
     }
 
+    final reporterMap = _toMap(json['reporter']);
+    final userMap = _toMap(json['user']);
+    final categoryMap = _toMap(json['category']);
+    final teamMap = _toMap(json['team']);
+    final dispMap = _toMap(json['latest_disposition']);
+    final dispAssigneeMap = _toMap(dispMap?['assignee']);
+    final ratingMap = _toMap(json['rating']);
+
     return ComplaintModel(
-      id: json['id'] ?? 0,
-      userId: json['user_id'] ?? json['reporter']?['id'],
-      publicCode: json['public_code'] ?? '',
-      title: json['title'] ?? '',
-      description: json['description'] ?? '',
-      address: json['address'] ?? '',
-      latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
-      longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
-      status: json['status'] ?? 'SUBMITTED',
-      categoryId: json['category_id'] ?? (json['category'] is Map ? json['category']['id'] : null) ?? 0,
-      categoryName: json['category_name'] ?? (json['category'] is Map ? json['category']['name'] : null),
-      priorityScore: (json['priority_score'] as num?)?.toDouble(),
-      priorityLevel: json['priority_level'],
-      aiCategory: json['ai_category'],
-      aiConfidence: (json['ai_confidence'] as num?)?.toDouble(),
-      supportsCount: json['supports_count'] ?? 0,
-      hasSupported: json['has_supported'] ?? false,
-      photos: (json['photos'] as List<dynamic>?)
-              ?.map((p) => p is Map ? (p['url']?.toString() ?? '') : p.toString())
-              .where((url) => url.isNotEmpty)
-              .toSet()
-              .toList() ??
-          [],
-      completionPhotos: (json['completion_photos'] as List<dynamic>?)
-              ?.map((p) => p is Map ? (p['url']?.toString() ?? '') : p.toString())
-              .where((url) => url.isNotEmpty)
-              .toSet()
-              .toList() ??
-          [],
-      reporterName: json['reporter_name'] ??
-          json['reporter']?['name'] ??
+      id: _toInt(json['id']) ?? 0,
+      userId: _toInt(json['user_id']) ?? _toInt(reporterMap?['id']),
+      publicCode: json['public_code']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      address: json['address']?.toString() ?? '',
+      latitude: _toDouble(json['latitude']) ?? 0.0,
+      longitude: _toDouble(json['longitude']) ?? 0.0,
+      status: json['status']?.toString() ?? 'SUBMITTED',
+      categoryId: _toInt(json['category_id']) ?? _toInt(categoryMap?['id']) ?? 0,
+      categoryName: json['category_name']?.toString() ?? categoryMap?['name']?.toString(),
+      priorityScore: _toDouble(json['priority_score']),
+      priorityLevel: json['priority_level']?.toString(),
+      aiCategory: json['ai_category']?.toString(),
+      aiConfidence: _toDouble(json['ai_confidence']),
+      supportsCount: _toInt(json['supports_count']) ?? 0,
+      hasSupported: json['has_supported'] == true,
+      photos: _toPhotoList(json['photos']),
+      completionPhotos: _toPhotoList(json['completion_photos']),
+      reporterName: json['reporter_name']?.toString() ??
+          reporterMap?['name']?.toString() ??
           (json['is_anonymous'] == true ? 'Warga Anonim' : 'Warga'),
-      reporterPhone: json['reporter_phone'] ??
-          json['reporter']?['phone'] ??
-          json['user']?['phone'],
+      reporterPhone: json['reporter_phone']?.toString() ??
+          reporterMap?['phone']?.toString() ??
+          userMap?['phone']?.toString(),
       isAnonymous: json['is_anonymous'] == true,
-      latestDisposition: json['latest_disposition'],
-      assignedOfficerId: json['assigned_officer_id'] ??
-          json['assigned_to'] ??
-          (json['latest_disposition'] is Map ? json['latest_disposition']['assigned_to'] : null),
-      assigneePhone: json['assignee_phone'] ??
-          json['latest_disposition']?['assignee_phone'] ??
-          json['latest_disposition']?['assignee']?['phone'],
-      teamId: json['team_id'] ??
-          (json['latest_disposition'] is Map ? json['latest_disposition']['team_id'] : null) ??
-          (json['team'] is Map ? json['team']['id'] : null),
-      teamName: json['team_name'] ??
-          (json['latest_disposition'] is Map ? json['latest_disposition']['team_name'] : null) ??
-          (json['team'] is Map ? json['team']['name'] : null),
-      teamCode: json['team_code'] ?? (json['team'] is Map ? json['team']['code'] : null),
-      teamLeaderName: json['team_leader_name'] ?? (json['team'] is Map ? json['team']['leader_name'] : null),
-      teamLeaderPhone: json['team_leader_phone'] ?? (json['team'] is Map ? json['team']['leader_phone'] : null) ?? json['latest_disposition']?['team_leader_phone'],
-      teamMembersCount: json['team_members_count'] ?? (json['team'] is Map ? json['team']['members_count'] : null),
+      latestDisposition: dispMap,
+      assignedOfficerId: _toInt(json['assigned_officer_id']) ??
+          _toInt(json['assigned_to']) ??
+          _toInt(dispMap?['assigned_to']),
+      assigneePhone: json['assignee_phone']?.toString() ??
+          dispMap?['assignee_phone']?.toString() ??
+          dispAssigneeMap?['phone']?.toString(),
+      teamId: _toInt(json['team_id']) ??
+          _toInt(dispMap?['team_id']) ??
+          _toInt(teamMap?['id']),
+      teamName: json['team_name']?.toString() ??
+          dispMap?['team_name']?.toString() ??
+          teamMap?['name']?.toString(),
+      teamCode: json['team_code']?.toString() ?? teamMap?['code']?.toString(),
+      teamLeaderName: json['team_leader_name']?.toString() ?? teamMap?['leader_name']?.toString(),
+      teamLeaderPhone: json['team_leader_phone']?.toString() ??
+          teamMap?['leader_phone']?.toString() ??
+          dispMap?['team_leader_phone']?.toString(),
+      teamMembersCount: _toInt(json['team_members_count']) ?? _toInt(teamMap?['members_count']),
       damageType: (json['damage_type'] ?? 'minor').toString().toLowerCase(),
-      damageTypeLabel: json['damage_type_label'],
-      roadLength: json['road_length'],
-      roadCondition: json['road_condition'],
-      endLatitude: (json['end_latitude'] as num?)?.toDouble(),
-      endLongitude: (json['end_longitude'] as num?)?.toDouble(),
+      damageTypeLabel: json['damage_type_label']?.toString(),
+      roadLength: json['road_length']?.toString(),
+      roadCondition: json['road_condition']?.toString(),
+      endLatitude: _toDouble(json['end_latitude']),
+      endLongitude: _toDouble(json['end_longitude']),
       routeCoordinates: parsedRoute,
-      ratingScore: json['rating'] is Map ? (json['rating']['rating'] as num?)?.toInt() : null,
-      ratingComment: json['rating'] is Map ? json['rating']['comment']?.toString() : null,
-      createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
+      ratingScore: _toInt(ratingMap?['rating']),
+      ratingComment: ratingMap?['comment']?.toString(),
+      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),
     );
   }
 }

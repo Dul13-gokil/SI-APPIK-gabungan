@@ -21,6 +21,31 @@ class DashboardController extends Controller
     }
 
     /**
+     * Polling live-sync ringan untuk dashboard Operator, Monitoring, dan Command Center.
+     */
+    public function liveCheck(Request $request): JsonResponse
+    {
+        $latest = Complaint::select(['id', 'updated_at', 'status', 'public_code', 'title'])
+            ->latest('updated_at')
+            ->first();
+
+        $counts = Complaint::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+
+        return ApiResponse::success([
+            'latest_id' => $latest?->id,
+            'latest_code' => $latest?->public_code,
+            'latest_title' => $latest?->title,
+            'latest_status' => $latest?->status,
+            'last_updated' => $latest?->updated_at?->toIso8601String(),
+            'counts' => $counts,
+            'total' => array_sum($counts),
+        ]);
+    }
+
+    /**
      * KPI & Ringkasan Metrik (Makro Kabupaten atau Personal Warga).
      */
     public function summary(Request $request): JsonResponse
@@ -43,8 +68,8 @@ class DashboardController extends Controller
                 ]);
             }
         } else {
-            // Publik: Hanya hitung laporan yang valid (non-REJECTED, non-DRAFT, non-CANCELLED)
-            $query->whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED']);
+            // Publik: Hanya hitung laporan yang valid (non-REJECTED)
+            $query->whereNotIn('status', ['REJECTED']);
         }
 
         $total = (clone $query)->count();
@@ -63,8 +88,8 @@ class DashboardController extends Controller
             'status_breakdown' => $byStatus,
             'priority_breakdown' => $byPriority,
             'critical_count' => $byPriority['CRITICAL'] ?? 0,
-            'verification_count' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFICATION'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
-            'pending_verification' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFICATION'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
+            'verification_count' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
+            'pending_verification' => ($byStatus['SUBMITTED'] ?? 0) + ($byStatus['VERIFIED'] ?? 0),
             'dispatched_count' => $byStatus['DISPATCHED'] ?? 0,
             'in_progress_count' => ($byStatus['IN_PROGRESS'] ?? 0) + ($byStatus['REVISION_REQUIRED'] ?? 0),
             'waiting_verification_count' => $byStatus['WAITING_VERIFICATION'] ?? 0,
@@ -115,7 +140,9 @@ class DashboardController extends Controller
             $host = $request->getSchemeAndHttpHost();
 
             $beforePhoto = $p->photos->where('type', 'evidence_before')->first() ?? $p->photos->first();
-            $afterPhoto = $p->photos->where('type', 'resolution_after')->first();
+            $afterPhoto = in_array($p->status, ['COMPLETED', 'CLOSED'], true)
+                ? $p->photos->where('type', 'resolution_after')->sortByDesc('id')->first()
+                : null;
 
             $photoUrl = null;
             if ($beforePhoto) {
@@ -168,6 +195,7 @@ class DashboardController extends Controller
                 'assignee_name' => $officerName,
                 'officer_phone' => $officerPhone,
                 'assignee_phone' => $officerPhone,
+                'technical_estimation' => $p->technical_estimation,
                 'department_name' => $departmentName,
                 'team_name' => $disp?->team?->name ?? null,
                 'team_code' => $disp?->team?->code ?? null,

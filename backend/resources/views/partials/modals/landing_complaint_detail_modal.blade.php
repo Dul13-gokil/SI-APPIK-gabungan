@@ -39,7 +39,7 @@
                 <p class="text-[13px] sm:text-[13.5px] text-[#49637A]">
                     <span id="landingModalCategoryBadge">Infrastruktur</span>
                     <span class="mx-1.5">&bull;</span>
-                    <span id="landingModalTypeText">Kerusakan Ringan</span>
+                    <span id="landingModalTypeText">Kerusakan Titik</span>
                 </p>
             </div>
 
@@ -75,30 +75,27 @@
                 </div>
             </div>
 
-            <!-- 2. Warm Cream #F2EFE7 2-Column Info Block (Subtle 8px Rounded) -->
-            <div class="bg-[#F2EFE7] rounded-[8px] p-5 sm:px-6 sm:py-5 grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6">
-                <!-- Left: Lokasi Kerusakan -->
+            <!-- 2. Warm Cream #F2EFE7 Info Block (Sesuai Gambar 2: Tanpa Lihat Titik di Peta, Garis Pemisah Halus) -->
+            <div class="bg-[#F2EFE7] rounded-[8px] p-5 sm:px-6 sm:py-5 space-y-4">
+                <!-- Lokasi Kerusakan -->
                 <div class="space-y-1.5">
                     <span class="text-[12px] font-semibold text-[#49637A] block">
                         Lokasi Kerusakan
                     </span>
-                    <p id="landingModalFullAddress" class="text-[14.5px] font-bold text-[#183654] leading-snug">
+                    <p id="landingModalFullAddress" class="text-[15px] font-bold text-[#183654] leading-snug">
                         Alamat lokasi kerusakan...
                     </p>
-                    <a id="landingModalMapsLink" href="#" target="_blank" rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1 text-[13px] font-bold text-[#3368A0] hover:text-[#183654] transition-colors pt-1">
-                        <span>Lihat Titik di Peta</span>
-                        <span aria-hidden="true">&rarr;</span>
-                    </a>
                 </div>
 
-                <!-- Right: Ditangani oleh + Warga Pelapor -->
-                <div class="sm:border-l sm:border-[#C8DFDB] sm:pl-6 space-y-3">
+                <div class="h-[1px] bg-[#C8DFDB] w-full"></div>
+
+                <!-- Ditangani oleh + Warga Pelapor -->
+                <div class="space-y-3.5">
                     <div class="space-y-0.5">
                         <span class="text-[12px] font-semibold text-[#49637A] block">
                             Ditangani oleh
                         </span>
-                        <p id="landingModalHandledBy" class="text-[14.5px] font-bold text-[#183654] leading-snug">
+                        <p id="landingModalHandledBy" class="text-[15px] font-bold text-[#183654] leading-snug">
                             Regu Lapangan, Dinas PUPR
                         </p>
                     </div>
@@ -107,9 +104,8 @@
                         <span class="text-[12px] font-semibold text-[#49637A] block">
                             Warga Pelapor
                         </span>
-                        <p class="text-[13.5px] font-medium text-[#2E4A66] leading-snug">
+                        <p class="text-[14px] font-medium text-[#2E4A66] leading-snug">
                             <span id="landingModalReporter">Warga Terdaftar</span>
-                            <span class="text-[#49637A]"> (<span id="landingModalReporterPhone">********</span>)</span>
                             <span id="landingModalAnonymousBadge" class="hidden ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] bg-[#183654] text-white align-middle">Anonim</span>
                         </p>
                     </div>
@@ -191,12 +187,9 @@
             </div>
         </div>
 
-        <!-- Clean Warm Cream Footer Bar (44px+ Mobile Touch Targets, Subtle 8px Buttons) -->
-        <div class="px-5 py-4 sm:px-8 bg-[#F2EFE7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-            <span id="landingModalFooterNote" class="text-[12.5px] text-[#49637A]">
-                Tervalidasi resmi oleh Operator Dinas PUPR Kabupaten
-            </span>
-            <div class="flex items-center gap-3 shrink-0">
+        <!-- Clean Warm Cream Footer Bar (Tanpa Teks Status Samping — Hanya Tombol Aksi) -->
+        <div class="px-5 py-4 sm:px-8 bg-[#F2EFE7] flex items-center justify-end gap-3 shrink-0">
+            <div class="flex items-center gap-3 w-full sm:w-auto shrink-0">
                 <a id="landingModalFooterMapsLink" href="#" target="_blank" rel="noopener noreferrer"
                     class="flex-1 sm:flex-initial sm:w-[144px] h-[44px] sm:h-[42px] rounded-[8px] bg-white hover:bg-[#E6E2D8] active:scale-[0.98] text-[#183654] font-bold text-[13px] inline-flex items-center justify-center transition-all duration-200 cursor-pointer">
                     Buka di Peta
@@ -245,7 +238,7 @@
         } else if (s === 'COMPLETED' || s === 'CLOSED' || s === 'RESOLVED') {
             activeStep = 4;
             isCompleted = true;
-            footerNote = 'Tervalidasi resmi oleh Operator Dinas PUPR Kabupaten';
+            footerNote = '';
         } else if (s === 'REJECTED') {
             activeStep = 1;
             footerNote = 'Laporan tidak memenuhi kriteria penanganan Dinas PUPR';
@@ -341,7 +334,7 @@
         if (dateEl) dateEl.textContent = formattedDate;
 
         const isMajor = item.damage_type === 'major';
-        if (typeText) typeText.textContent = isMajor ? 'Kerusakan Berat' : 'Kerusakan Ringan';
+        if (typeText) typeText.textContent = isMajor ? 'Kerusakan Berat' : 'Kerusakan Titik';
 
         // Solid Pekat Status Badge (Subtle 6px Rounded)
         const statusBadge = document.getElementById('landingModalStatusBadge');
@@ -417,9 +410,15 @@
         const compTag = document.getElementById('landingModalCompletionTag');
         const officerGallery = document.getElementById('landingModalOfficerGallery');
 
-        const officerPhotos = (Array.isArray(item.officer_photos) && item.officer_photos.length > 0)
+        const rawOfficerPhotos = (Array.isArray(item.officer_photos) && item.officer_photos.length > 0)
             ? item.officer_photos
             : (item.completion_photo_url ? [item.completion_photo_url] : (item.photo_after_url ? [item.photo_after_url] : []));
+
+        const stUpperForPhoto = String(item.status || '').toUpperCase();
+        const isValidatedCompleted = (stUpperForPhoto === 'COMPLETED' || stUpperForPhoto === 'CLOSED');
+        const officerPhotos = (isValidatedCompleted && rawOfficerPhotos.length > 0)
+            ? [rawOfficerPhotos[rawOfficerPhotos.length - 1]]
+            : [];
 
         if (compContainer) compContainer.classList.remove('hidden');
 

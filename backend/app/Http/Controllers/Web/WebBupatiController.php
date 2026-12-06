@@ -12,11 +12,12 @@ class WebBupatiController extends Controller
 {
     public function index(): View
     {
-        $total = Complaint::count();
+        // Sama dengan angka landing: laporan REJECTED tidak dihitung sebagai aduan masyarakat.
+        $total = Complaint::where('status', '!=', 'REJECTED')->count();
         $completed = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
-        $inProgress = Complaint::where('status', 'IN_PROGRESS')->count();
+        $inProgress = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
         $dispatched = Complaint::where('status', 'DISPATCHED')->count();
-        $pending = Complaint::whereIn('status', ['SUBMITTED', 'VERIFICATION', 'VERIFIED'])->count();
+        $pending = Complaint::whereIn('status', ['SUBMITTED', 'VERIFIED'])->count();
         $rejected = Complaint::where('status', 'REJECTED')->count();
         $waitingVerification = Complaint::where('status', 'WAITING_VERIFICATION')->count();
 
@@ -144,6 +145,7 @@ class WebBupatiController extends Controller
                     'address'              => $c->address ?? 'Wilayah Kabupaten',
                     'damage_type'          => $c->damage_type ?? 'minor',
                     'road_length'          => $c->road_length,
+                    'technical_estimation' => $c->technical_estimation,
                     'road_condition'       => $c->road_condition,
                     'latitude'             => (float) $c->latitude,
                     'longitude'            => (float) $c->longitude,
@@ -162,7 +164,7 @@ class WebBupatiController extends Controller
                     'photo_url'            => $photo ? ($photo->url ?? asset('storage/' . $photo->storage_key)) : null,
                     'photo_after_url'      => $afterPhoto && $afterPhoto->id !== ($photo?->id) ? ($afterPhoto->url ?? asset('storage/' . $afterPhoto->storage_key)) : null,
                     'department_name'      => $c->latestDisposition?->department?->name ?? 'Dinas Terkait',
-                    'assignee_name'        => $c->latestDisposition?->assignee?->name ?? 'Pekerja Lapangan',
+                    'assignee_name'        => $c->latestDisposition?->assignee?->name ?? 'Pengawas Lapangan',
                     'instruction'          => $c->latestDisposition?->instruction ?? '-',
                     'ai_category'          => $c->ai_category ?? ($c->category?->name ?? 'Kerusakan Fisik'),
                     'ai_confidence'        => $c->ai_confidence ? round($c->ai_confidence * 100) : 90,
@@ -232,6 +234,7 @@ class WebBupatiController extends Controller
                     'damage_type'          => $c->damage_type,
                     'damage_type_label'    => $c->damage_type_label,
                     'road_length'          => $c->road_length,
+                    'technical_estimation' => $c->technical_estimation,
                     'road_condition'       => $c->road_condition,
                     'end_latitude'         => $c->end_latitude,
                     'end_longitude'        => $c->end_longitude,

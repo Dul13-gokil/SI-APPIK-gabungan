@@ -8,13 +8,13 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/auth/auth_service.dart';
-import '../../../core/config/app_config.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/road_routing_service.dart';
 import '../../../core/media/media_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/data/kolaka_utara_boundary.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/app_map_tile_layer.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../../shared/widgets/v2_toast.dart';
 import 'complaint_detail_screen.dart';
@@ -49,7 +49,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
   double? _endLatitude;
   double? _endLongitude;
   bool _isPickingEndPoint = false;
-  String _damageType = 'minor'; // 'minor' = Kerusakan Ringan, 'major' = Kerusakan Berat
+  String _damageType = 'minor'; // 'minor' = Kerusakan Titik, 'major' = Kerusakan Berat
   String _selectedRoadCondition = 'Jalan Tanah';
   bool _isLoadingLocation = false;
   int _selectedCategoryId = 1;
@@ -79,7 +79,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
         if (result.distanceMeters < 500) {
           showV2Toast(
             context,
-            message: 'Panjang jalan di bawah 500 meter (${result.formattedDistance}). Pertimbangkan tipe "Kerusakan Ringan".',
+            message: 'Panjang jalan di bawah 500 meter (${result.formattedDistance}). Pertimbangkan tipe "Kerusakan Titik".',
             type: V2ToastType.warning,
             duration: const Duration(seconds: 5),
           );
@@ -300,8 +300,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
 
   final List<Map<String, dynamic>> _categories = [
     {'id': 1, 'name': 'Jalan & Jembatan', 'icon': LucideIcons.truck},
-    {'id': 2, 'name': 'Penerangan Jalan Umum (PJU)', 'icon': LucideIcons.lightbulb},
-    {'id': 3, 'name': 'Fasilitas Umum', 'icon': LucideIcons.building2},
+    {'id': 3, 'name': 'Fasilitas Umum Lainnya', 'icon': LucideIcons.building2},
   ];
 
   @override
@@ -330,13 +329,9 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     if (!mounted) return;
     setState(() => _isGeocodingAddress = true);
     try {
-      final dio = Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 4),
-      ));
-
-      final url = '${AppConfig.baseUrl}/reverse-geocode';
-      final res = await dio.get(url, queryParameters: {'lat': lat, 'lon': lon});
+      // Pakai ApiClient bersama, bukan AppConfig.baseUrl: base URL bisa diarahkan
+      // ke server lain lewat pengaturan profil, dan interceptor mengikuti nilai itu.
+      final res = await _apiClient.dio.get('/reverse-geocode', queryParameters: {'lat': lat, 'lon': lon});
 
       if (res.statusCode == 200 && res.data != null && mounted) {
         final data = res.data['data'] as Map<String, dynamic>?;
@@ -530,27 +525,6 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     }
   }
 
-  Future<void> _pickGallery() async {
-    if (_selectedPhotos.length >= _maxPhotos) {
-      showV2Toast(
-        context,
-        message: 'Maksimal $_maxPhotos foto bukti kerusakan untuk tipe ini.',
-        type: V2ToastType.error,
-      );
-      return;
-    }
-    final photo = await _mediaService.pickFromGallery();
-    if (photo != null) {
-      final file = File(photo.path);
-      setState(() {
-        _selectedPhotos.add(file);
-      });
-      if (_useAi) {
-        _processPhotosAI(_selectedPhotos);
-      }
-    }
-  }
-
   void _removePhoto(int index) {
     setState(() {
       _selectedPhotos.removeAt(index);
@@ -570,50 +544,10 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     }
   }
 
+  /// Foto laporan wajib dari kamera. Album sengaja tidak ditawarkan: foto lama
+  /// atau tangkapan layar tidak membuktikan kerusakan ada di lokasi saat ini.
   void _showAddPhotoSheet() {
-    if (_selectedPhotos.length >= _maxPhotos) {
-      showV2Toast(
-        context,
-        message: 'Maksimal $_maxPhotos foto bukti kerusakan.',
-        type: V2ToastType.warning,
-      );
-      return;
-    }
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Tambah Foto Bukti (${_selectedPhotos.length + 1}/$_maxPhotos)',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(LucideIcons.camera, color: AppColors.primary),
-                title: const Text('Ambil dari Kamera'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _takePhoto();
-                },
-              ),
-              ListTile(
-                leading: const Icon(LucideIcons.image, color: AppColors.secondary),
-                title: const Text('Pilih dari Galeri'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickGallery();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    _takePhoto();
   }
 
   Future<void> _processPhotosAI(List<File> files) async {
@@ -642,15 +576,17 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
       }
 
       final response = await _apiClient.dio.post('/ai/classify-image', data: formData);
-      if (response.statusCode == 200 && response.data['data'] != null && mounted) {
-        final data = response.data['data'];
-        final isValid = data['is_valid_infrastructure'] as bool? ?? false;
-        final isDamaged = data['is_damaged'] as bool? ?? false;
-        final categoryId = data['category_id'] as int? ?? 1;
-        final categoryLabel = data['category_label'] as String? ?? 'Kerusakan Jalan';
-        final llmDesc = data['llm_description'] as String? ?? '';
-        final suggestedTitle = data['suggested_title'] as String? ?? '';
-        final suggestedCondition = data['suggested_road_condition'] as String? ?? '';
+      if (response.statusCode == 200 && response.data is Map && response.data['data'] is Map && mounted) {
+        final data = Map<String, dynamic>.from(response.data['data'] as Map);
+        final isValid = data['is_valid_infrastructure'] == true;
+        final isDamaged = data['is_damaged'] == true;
+        final categoryId = (data['category_id'] as num?)?.toInt() ?? 1;
+        final categoryLabel = data['category_label']?.toString() ?? 'Jalan & Jembatan';
+        final aiDamageType = data['damage_type']?.toString().toLowerCase() ?? 'minor';
+        final isCorridorView = data['is_corridor_view'] == true;
+        final llmDesc = data['llm_description']?.toString() ?? '';
+        final suggestedTitle = data['suggested_title']?.toString() ?? '';
+        final suggestedCondition = data['suggested_road_condition']?.toString() ?? '';
 
         setState(() {
           _aiDiagnostic = data;
@@ -664,13 +600,21 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
             'Lainnya',
           ];
 
+          if (isValid && isDamaged) {
+            if (aiDamageType == 'major' && isCorridorView && categoryId == 1) {
+              _damageType = 'major';
+            } else {
+              _damageType = 'minor';
+            }
+          }
+
           if (_damageType == 'major') {
             _selectedCategoryId = 1; // Khusus Ruas Panjang selalu Jalan & Jembatan
             if (suggestedCondition.isNotEmpty && validConditions.contains(suggestedCondition)) {
               _selectedRoadCondition = suggestedCondition;
             }
           } else {
-            _selectedCategoryId = categoryId;
+            _selectedCategoryId = (categoryId == 3 || categoryId == 2) ? 3 : 1;
           }
 
           if (!isValid) {
@@ -687,6 +631,14 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
           } else {
             _titleController.text = suggestedTitle.isNotEmpty ? suggestedTitle : 'Laporan $categoryLabel';
             _descriptionController.text = llmDesc;
+            if (_damageType == 'major') {
+              showV2Toast(
+                context,
+                message: 'Foto terdeteksi sebagai Ruas Panjang. Pastikan jarak Titik Awal & Akhir di peta minimal 500 meter.',
+                type: V2ToastType.info,
+                duration: const Duration(seconds: 4),
+              );
+            }
           }
         });
       }
@@ -788,7 +740,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
           if (mounted) {
             showV2Toast(
               context,
-              message: 'Panjang kerusakan di bawah 500 meter. Gunakan tipe Kerusakan Ringan.',
+              message: 'Panjang kerusakan di bawah 500 meter. Gunakan tipe Kerusakan Titik.',
               type: V2ToastType.warning,
             );
             setState(() => _isSubmitting = false);
@@ -895,7 +847,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16.0),
           children: [
-            // 1. Tipe Pelaporan Kerusakan (Kerusakan Ringan vs Kerusakan Berat)
+            // 1. Tipe Pelaporan Kerusakan (Kerusakan Titik vs Kerusakan Berat)
             _buildDamageTypeSelector(),
             const SizedBox(height: 16),
 
@@ -1107,7 +1059,13 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     }
 
     // 3. Tampilan KERUSAKAN JALAN NYATA
-    final damageType = d['damage_type'] ?? d['category_label'] ?? 'Kerusakan Jalan';
+    final sdiCategory = d['sdi_category']?.toString();
+    final formLabel = (d['damage_type']?.toString().toLowerCase() == 'major')
+        ? 'Ruas Panjang (≥ 500m)'
+        : 'Kerusakan Titik';
+    final damageType = (sdiCategory != null && sdiCategory.isNotEmpty)
+        ? '$formLabel • $sdiCategory'
+        : formLabel;
     final damageDetail = d['damage_detail'] as String? ?? 'Terdeteksi kerusakan pada permukaan jalan.';
     final multiCount = d['multi_image_count'] as int?;
 
@@ -1292,7 +1250,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Tipe Pelaporan Kerusakan *',
+          'Bentuk Laporan *',
           style: GoogleFonts.inter(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -1325,7 +1283,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        'Titik (Ringan)',
+                        'Kerusakan Titik',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
@@ -1353,7 +1311,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        'Ruas Jalan (Berat)',
+                        'Ruas Panjang',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -1366,6 +1324,11 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Tingkat kerusakan (berat/ringan) ditentukan otomatis oleh AI dari foto yang Anda kirim.',
+          style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary),
         ),
       ],
     );
@@ -1644,10 +1607,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                   },
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.kabupaten.aduan',
-                  ),
+                  const AppMapTileLayer(),
                   PolygonLayer(
                     polygons: [
                       Polygon(
@@ -1675,6 +1635,19 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                         ),
                       ],
                     ),
+                  // Radius laporan 20 m (keputusan rapat): warga melihat area cakupan titik.
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: LatLng(_latitude, _longitude),
+                        radius: 20,
+                        useRadiusInMeter: true,
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        borderColor: AppColors.primary,
+                        borderStrokeWidth: 2,
+                      ),
+                    ],
+                  ),
                   MarkerLayer(
                     markers: [
                       Marker(
@@ -1996,34 +1969,20 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Ambil foto atau pilih foto kerusakan jalan dari galeri.',
+            'Foto wajib diambil langsung dari kamera saat berada di lokasi kerusakan.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ElevatedButton.icon(
-                onPressed: _takePhoto,
-                icon: const Icon(LucideIcons.camera, size: 16),
-                label: const Text('Kamera', style: TextStyle(fontSize: 12)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
-                onPressed: _pickGallery,
-                icon: const Icon(LucideIcons.image, size: 16),
-                label: const Text('Galeri', style: TextStyle(fontSize: 12)),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            ],
+          ElevatedButton.icon(
+            onPressed: _takePhoto,
+            icon: const Icon(LucideIcons.camera, size: 16),
+            label: const Text('Buka Kamera', style: TextStyle(fontSize: 12)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
           ),
         ],
       ),

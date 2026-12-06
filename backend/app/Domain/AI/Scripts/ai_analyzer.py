@@ -306,6 +306,10 @@ def analyze_single_image(image_path, road_only=False):
 
     h_img, w_img = img.shape[:2]
 
+    # HOG/OpenCV crash (heap corruption) pada gambar sangat kecil; tolak lebih awal.
+    if min(h_img, w_img) < 64:
+        return {"error": f"Image too small to analyze: {w_img}x{h_img}"}
+
     # Convert to Grayscale & HSV
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
@@ -511,8 +515,8 @@ def analyze_single_image(image_path, road_only=False):
             return {
                 "is_valid_infrastructure": True,
                 "is_damaged": True,
-                "category_id": 2,
-                "category_label": "Penerangan Jalan Umum (PJU)",
+                "category_id": 3,
+                "category_label": "Fasilitas Umum Lainnya",
                 "confidence": 0.95,
                 "severity_level": 3,
                 "severity_text": "SEDANG (Lampu Mati / Perlu Perbaikan)",

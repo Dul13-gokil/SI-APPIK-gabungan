@@ -9,8 +9,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Enable PostGIS extension if running PostgreSQL
-        if (DB::connection()->getDriverName() === 'pgsql') {
+        // PostGIS dipakai bila tersedia. Image postgres:17-alpine tidak membawanya,
+        // jadi migrasi tetap berjalan dan aplikasi memakai kolom latitude/longitude.
+        // Cek ketersediaan dulu: CREATE EXTENSION yang gagal membatalkan transaksi migrasi.
+        $hasPostgis = DB::connection()->getDriverName() === 'pgsql'
+            && DB::selectOne("SELECT 1 FROM pg_available_extensions WHERE name = 'postgis'") !== null;
+        if ($hasPostgis) {
             DB::statement('CREATE EXTENSION IF NOT EXISTS postgis;');
         }
 
@@ -26,7 +30,7 @@ return new class extends Migration
         });
 
         // Add PostGIS spatial column on PostgreSQL
-        if (DB::connection()->getDriverName() === 'pgsql') {
+        if ($hasPostgis) {
             DB::statement('ALTER TABLE regions ADD COLUMN geom geometry(Point, 4326);');
             DB::statement('CREATE INDEX IF NOT EXISTS regions_geom_gist ON regions USING GIST (geom);');
         }

@@ -30,6 +30,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, dynamic>? _myTeam;
   String _currentBaseUrl = AppConfig.defaultBaseUrl;
 
+  bool get _isFieldUser => _user?.isFieldUser == true;
+
+  bool get _isFieldSupervisor {
+    if (_user?.role == 'PENGAWAS' || _user?.isFieldSupervisor == true) return true;
+    if (_myTeam != null) {
+      if (_myTeam!['is_leader'] == true) return true;
+      final leaderId = _myTeam!['leader_id'];
+      if (leaderId != null && _user != null && leaderId.toString() == _user!.id.toString()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String get _fieldRoleLabel => _isFieldSupervisor ? 'Pengawas Lapangan' : 'Personil Lapangan';
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _currentBaseUrl = url;
     });
 
-    if (user?.role == 'PETUGAS') {
+    if (user?.isFieldUser == true) {
       try {
         final res = await ApiClient().dio.get('/field-tasks', queryParameters: {'per_page': 1});
         if (res.statusCode == 200 && res.data['data'] != null) {
@@ -227,7 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                _user?.role == 'PETUGAS' ? 'Pekerja Lapangan Dinas PUPR' : (isGuest ? 'Warga Tamu (Anonim)' : 'Warga Terdaftar'),
+                _isFieldUser ? '$_fieldRoleLabel Dinas PUPR' : (isGuest ? 'Warga Tamu (Anonim)' : 'Warga Terdaftar'),
                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 20),
@@ -400,7 +416,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                           ),
                           Text(
-                            _user?.role == 'PETUGAS' ? 'Perbarui data akun Pekerja Lapangan' : 'Perbarui identitas Warga Terdaftar Anda',
+                            _isFieldUser ? 'Perbarui data akun $_fieldRoleLabel' : 'Perbarui identitas Warga Terdaftar Anda',
                             style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
                           ),
                         ],
@@ -958,7 +974,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _user?.name ?? (isPetugas ? 'Pekerja Lapangan' : 'Warga Kabupaten'),
+                                _user?.name ?? (isPetugas ? _fieldRoleLabel : 'Warga Kabupaten'),
                                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
                               ),
                               const SizedBox(height: 4),
@@ -1012,7 +1028,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const Text('Peran Akun', style: TextStyle(color: Colors.white60, fontSize: 10)),
                               const SizedBox(height: 2),
                               Text(
-                                isPetugas ? 'Pekerja Lapangan' : (isGuest ? 'Mode Tamu' : 'Warga Terdaftar'),
+                                isPetugas ? _fieldRoleLabel : (isGuest ? 'Mode Tamu' : 'Warga Terdaftar'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.end,
@@ -1298,7 +1314,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               if (members.isNotEmpty)
                 ...members.map((m) {
-                  final name = m['name'] ?? 'Pekerja Lapangan';
+                  final name = m['name'] ?? 'Personil Lapangan';
                   final role = m['role'] ?? 'Anggota Regu';
                   final isLeader = m['is_leader'] == true || role == 'Ketua Regu';
                   final phone = m['phone'] ?? '-';
@@ -1487,7 +1503,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isPetugas ? 'Panduan Teknis Pekerja Lapangan' : 'Panduan Penggunaan Aplikasi',
+                          isPetugas ? 'Panduan Teknis $_fieldRoleLabel' : 'Panduan Penggunaan Aplikasi',
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                         ),
                         Text(
@@ -1512,7 +1528,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: AppColors.primary,
                   content:
                       '• Notifikasi tugas masuk otomatis ke tab **Tugas Aktif** setelah operator memverifikasi aduan warga.\n'
-                      '• Tinjau klasifikasi kerusakan (**Kerusakan Ringan** vs **Kerusakan Berat**), estimasi volume, foto kondisi awal, dan batas waktu SLA.',
+                      '• Tinjau klasifikasi kerusakan (**Kerusakan Titik** vs **Kerusakan Berat**), estimasi volume, foto kondisi awal, dan batas waktu SLA.',
                 ),
                 const SizedBox(height: 12),
                 _buildGuideCard(
@@ -1606,7 +1622,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: AppColors.primary,
                   content:
                       '• Operator memverifikasi data laporan dalam **< 2 jam kerja**.\n'
-                      '• Pekerja lapangan Dinas PUPR menyelesaikan lubang jalan maksimal **48 jam** dan jembatan kritis maksimal **24 jam**.\n'
+                      '• Pengawas lapangan Dinas PUPR menyelesaikan lubang jalan maksimal **48 jam** dan jembatan kritis maksimal **24 jam**.\n'
                       '• Anda akan menerima notifikasi status secara berkala: **Dikerjakan**, **Menunggu Validasi**, hingga **Tuntas**.',
                 ),
                 const SizedBox(height: 12),
@@ -2137,7 +2153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isGuest = _user?.role == 'TAMU' || _user?.isAnonymous == true;
-    final isPetugas = _user?.role == 'PETUGAS';
+    final isPetugas = _isFieldUser;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -2147,7 +2163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             V2FloatingHeader(
               title: 'Profil & Akun',
-              subtitle: isPetugas ? 'Pekerja Lapangan Dinas PUPR' : 'Pengguna SI-APPIK Kabupaten',
+              subtitle: isPetugas ? '$_fieldRoleLabel Dinas PUPR' : 'Pengguna SI-APPIK Kabupaten',
               leading: Container(
                 width: 36,
                 height: 36,
@@ -2202,7 +2218,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _user?.name ?? (isPetugas ? 'Pekerja Lapangan' : 'Warga Tamu'),
+                        _user?.name ?? (isPetugas ? _fieldRoleLabel : 'Warga Tamu'),
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                       ),
                       const SizedBox(height: 4),
@@ -2235,7 +2251,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 4),
                             Text(
                               isPetugas
-                                  ? 'Pekerja Lapangan Terdaftar'
+                                  ? '$_fieldRoleLabel Terdaftar'
                                   : (isGuest ? 'Mode Tamu / Anonim' : 'Warga Terdaftar'),
                               style: TextStyle(
                                 fontSize: 11,
@@ -2281,7 +2297,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     title: const Text('Preview Akun', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     subtitle: Text(
-                      isPetugas ? 'Lihat kartu identitas Pekerja Lapangan' : 'Lihat kartu identitas Warga Terdaftar',
+                      isPetugas ? 'Lihat kartu identitas $_fieldRoleLabel' : 'Lihat kartu identitas Warga Terdaftar',
                       style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
                     ),
                     trailing: const Icon(LucideIcons.chevronRight, size: 18),
@@ -2336,7 +2352,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     subtitle: Text(
                       isPetugas
                           ? 'SOP kerja lapangan, batas SLA, & foto bukti'
-                          : 'Tips lapor kerusakan ringan vs berat & foto AI',
+                          : 'Tips lapor kerusakan titik vs berat & foto AI',
                       style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
                     ),
                     trailing: const Icon(LucideIcons.chevronRight, size: 18),

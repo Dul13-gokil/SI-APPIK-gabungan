@@ -58,6 +58,7 @@
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
         <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /></noscript>
         <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script defer src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
     @endif
 
     <style>
@@ -161,9 +162,146 @@
                 scroll-behavior: auto !important;
             }
         }
+        /* Layer control (Jalan Nasional / Provinsi / Kabupaten) seragam desain dashboard */
+        .leaflet-control-layers {
+            border-radius: 12px !important;
+            border: 1px solid #E2E8F0 !important;
+            background: rgba(255, 255, 255, 0.96) !important;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+            padding: 8px 12px !important;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 11.5px !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+        }
+        .leaflet-control-layers-overlays label {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            margin-bottom: 4px !important;
+            cursor: pointer !important;
+        }
+        .leaflet-control-layers-overlays label:last-child {
+            margin-bottom: 0 !important;
+        }
+        .leaflet-control-layers-overlays input[type="checkbox"] {
+            accent-color: #2563EB !important;
+            width: 14px !important;
+            height: 14px !important;
+            border-radius: 4px !important;
+            cursor: pointer !important;
+            margin: 0 !important;
+        }
+    </style>
+    <style>
+        .siappik-clean-popup .leaflet-popup-content-wrapper {
+            padding: 0 !important;
+            border-radius: 10px !important;
+            overflow: hidden !important;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
+        }
+        .siappik-clean-popup .leaflet-popup-content {
+            margin: 0 !important;
+            width: 300px !important;
+        }
+        /* Custom Branded Scrollbar — Deep Navy Sidebar & Warm Cream Page (Zero Default OS Gray Bar) */
+        .sidebar-navy-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: #2B4D6F #183654;
+        }
+        .sidebar-navy-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-navy-scroll::-webkit-scrollbar-track {
+            background: #183654;
+        }
+        .sidebar-navy-scroll::-webkit-scrollbar-thumb {
+            background-color: #2B4D6F;
+            border-radius: 9999px;
+        }
+        .sidebar-navy-scroll::-webkit-scrollbar-thumb:hover {
+            background-color: #3368A0;
+        }
+        html::-webkit-scrollbar, body::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        html::-webkit-scrollbar-track, body::-webkit-scrollbar-track {
+            background: #F2EFE7;
+        }
+        html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
+            background-color: #C8C0B4;
+            border-radius: 9999px;
+            border: 2px solid #F2EFE7;
+        }
+        html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
+            background-color: #3368A0;
+        }
+        /* Unified FigCraft Dropdown Caret (▾) */
+        select.egov-select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1H1Z' fill='%23183654'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 13px center;
+            background-size: 9px 6px;
+            padding-right: 34px !important;
+        }
+        /* Desktop Collapsible Sidebar: Collapsed = Icons Only, Expanded = Clean Text Only (No Icons) */
+        @media (min-width: 1024px) {
+            #mainSidebar.sidebar-collapsed {
+                width: 78px !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-brand-row {
+                flex-direction: column;
+                gap: 10px;
+                align-items: center;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-brand-text,
+            #mainSidebar.sidebar-collapsed .sidebar-section-heading,
+            #mainSidebar.sidebar-collapsed .sidebar-role-trigger,
+            #mainSidebar.sidebar-collapsed .sidebar-item-label,
+            #mainSidebar.sidebar-collapsed .sidebar-item-badge,
+            #mainSidebar.sidebar-collapsed .sidebar-active-bar,
+            #mainSidebar.sidebar-collapsed .sidebar-profile-meta {
+                display: none !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-nav-wrap {
+                padding-left: 12px !important;
+                padding-right: 12px !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-brand-wrap {
+                padding-left: 12px !important;
+                padding-right: 12px !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-subitem {
+                justify-content: center !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                width: 44px;
+                height: 42px;
+                margin-left: auto;
+                margin-right: auto;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-item-inner {
+                justify-content: center;
+                gap: 0;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-collapsed-icon {
+                display: inline-block !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-profile-wrap {
+                padding: 12px !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-profile-card {
+                justify-content: center;
+                padding: 8px !important;
+            }
+        }
     </style>
 </head>
-<body class="min-h-screen bg-[#F8FAFC] antialiased overflow-x-clip overscroll-y-none">
+<body class="min-h-screen bg-[#F2EFE7] antialiased overflow-x-clip overscroll-y-none">
 
 @php
     // Cek apakah halaman ini adalah halaman publik (Landing / Login)
@@ -179,20 +317,29 @@
         <!-- Backdrop for Mobile Sidebar -->
         <div id="sidebarBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden transition-opacity"></div>
 
-        <!-- Left Sidebar Navigation (Fixed drawer di Mobile, Sticky flex-item di Desktop agar tidak pernah memotong konten) -->
-        <aside id="mainSidebar" class="fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-64 lg:h-screen bg-white border-r border-[#E2E8F0] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+        <!-- Left Sidebar Navigation (SI-APPIK E-Gov Blue & Cream — Deep Navy #183654, Collapsible Icon Rail) -->
+        <aside id="mainSidebar" class="fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-[264px] lg:h-screen bg-[#183654] border-r border-[#2B4D6F] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-[transform,width] duration-200 ease-in-out shrink-0 text-white">
             <div class="flex-1 min-h-0 flex flex-col">
-                <!-- Brand Top -->
-                <div class="h-16 flex items-center px-4 border-b border-[#E2E8F0] gap-3 shrink-0">
-                    <div class="w-9 h-9 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                        <img src="{{ asset('images/logo-pin.png') }}" class="w-6 h-6 object-contain" alt="Logo SI-APPIK">
+                <!-- Brand Top (Inset Divider 1:1 FigCraft + Collapse Toggle Top-Right) -->
+                <div class="sidebar-brand-wrap px-5 pt-5 pb-4 shrink-0">
+                    <div class="sidebar-brand-row flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-[38px] h-[38px] rounded-[8px] bg-white flex items-center justify-center p-1.5 shrink-0">
+                                <img src="{{ asset('images/logo-pin.png') }}" class="w-full h-full object-contain" alt="Logo SI-APPIK">
+                            </div>
+                            <div class="sidebar-brand-text leading-none min-w-0">
+                                <a href="{{ url('/') }}" class="font-outfit font-bold text-[18px] block hover:opacity-90 transition text-white tracking-tight">
+                                    SI-APPIK
+                                </a>
+                                <span class="text-[10px] text-[#C8DFDB] font-medium uppercase tracking-wider block mt-1 truncate">Kabupaten &bull; PUPR</span>
+                            </div>
+                        </div>
+                        <button type="button" id="sidebarCollapseBtn" onclick="toggleDesktopSidebarCollapse()" title="Ciutkan / Perlebar Sidebar" aria-label="Ciutkan atau perlebar sidebar"
+                            class="hidden lg:flex w-8 h-8 rounded-[6px] bg-[#224363]/80 hover:bg-[#3368A0] text-[#C8DFDB] hover:text-white items-center justify-center transition shrink-0 cursor-pointer">
+                            <i id="sidebarCollapseIcon" data-lucide="panel-left-close" class="w-4 h-4"></i>
+                        </button>
                     </div>
-                    <div class="leading-none min-w-0">
-                        <a href="{{ url('/') }}" class="font-outfit font-bold text-base block hover:opacity-90 transition text-[#0F172A] tracking-tight">
-                            SI-APPIK
-                        </a>
-                        <span class="text-[10px] text-[#475569] font-semibold uppercase tracking-wider block mt-1">Kabupaten</span>
-                    </div>
+                    <div class="h-[1px] bg-[#2B4D6F] mt-4 w-full"></div>
                 </div>
 
                 <!-- Navigation List -->
@@ -200,212 +347,174 @@
                     $isAdminRoute = request()->routeIs('admin.*');
                     $isOperatorRoute = request()->routeIs('operator.*');
                     $isBupatiRoute = request()->routeIs('bupati.*');
-                    $isPetugasRoute = request()->routeIs('petugas.*');
-                    $currentQueryTab = request()->get('tab', $isAdminRoute ? 'overview' : ($isOperatorRoute ? 'verify' : ($isBupatiRoute ? 'executive' : ($isPetugasRoute ? 'spatial' : ''))));
+                    $isPetugasRoute = request()->routeIs('petugas.*') || request()->routeIs('pengawas.*');
+                    $isAnyPortalRoute = $isAdminRoute || $isOperatorRoute || $isBupatiRoute || $isPetugasRoute;
+                    $defaultTab = request()->routeIs('admin.dashboard')
+                        ? 'complaints-list'
+                        : (request()->routeIs('operator.dashboard') ? 'ready' : ($isBupatiRoute ? 'executive' : (request()->routeIs('petugas.dashboard') ? 'spatial' : '')));
+                    $currentQueryTab = request()->get('tab', $defaultTab);
+                    if (request()->routeIs('admin.activity', 'admin.settings')) {
+                        $currentQueryTab = '';
+                    }
                 @endphp
-                <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto">
-                    <div class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                        Menu Utama
-                    </div>
-
-                    <a href="{{ url('/') }}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->is('/') ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
-                        <i data-lucide="map" class="w-4 h-4 shrink-0 {{ request()->is('/') ? 'text-white' : 'text-[#64748B]' }}"></i>
-                        <span class="truncate">Peta Sebaran Laporan</span>
-                    </a>
-
-                    <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                        Portal Kerja &amp; Role
-                    </div>
+                <nav class="sidebar-nav-wrap sidebar-navy-scroll px-5 pb-4 space-y-1 flex-1 overflow-y-auto">
+                    @php
+                        // Satu daftar menu panel admin. Kepala Dinas memakai daftar yang sama
+                        // persis, hanya tanpa Manajemen Akun, Log Aktivitas & Pengaturan Sistem.
+                        $sidebarComplaintCount = \App\Models\Complaint::whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED'])->count();
+                        $menuPanelAdmin = [
+                            ['tab' => 'users-management', 'label' => 'Kelola Akun & Pengguna', 'icon' => 'users'],
+                            ['tab' => 'complaints-list', 'label' => 'Daftar Aduan', 'icon' => 'layers', 'badge' => $sidebarComplaintCount > 0 ? $sidebarComplaintCount : null],
+                            ['tab' => 'teams-management', 'label' => 'Regu & Tugas', 'icon' => 'hard-hat'],
+                            ['tab' => 'regions-gis', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
+                            ['tab' => 'reporting', 'label' => 'Laporan Kinerja', 'icon' => 'bar-chart-3'],
+                            ['url' => route('admin.activity'), 'label' => 'Log Aktivitas', 'icon' => 'scroll-text', 'active' => 'admin.activity', 'khusus_super_admin' => true],
+                            ['url' => route('admin.settings'), 'label' => 'Pengaturan Sistem', 'icon' => 'settings', 'active' => 'admin.settings', 'khusus_super_admin' => true],
+                        ];
+                        // Manajemen akun hanya untuk Super Admin/Admin; Kepala Dinas
+                        // tidak boleh melihat menu yang aksinya pasti 403.
+                        $menuKepalaDinas = array_values(array_filter(
+                            $menuPanelAdmin,
+                            fn ($i) => empty($i['khusus_super_admin']) && ($i['tab'] ?? null) !== 'users-management'
+                        ));
+                        $menuSuperAdmin = array_values(array_filter($menuPanelAdmin, fn ($i) => empty($i['khusus_super_admin']) || auth()->user()->isSuperAdmin()));
+                        $operatorMenuItems = [
+                            ['tab' => 'ready', 'label' => 'Penugasan', 'icon' => 'sparkles'],
+                            ['tab' => 'dispatched', 'label' => 'Ditugaskan', 'icon' => 'send'],
+                            ['tab' => 'inprogress', 'label' => 'Dikerjakan', 'icon' => 'hammer'],
+                            ['tab' => 'validation', 'label' => 'Validasi', 'icon' => 'shield-check'],
+                            ['tab' => 'archive', 'label' => 'Arsip Aduan', 'icon' => 'archive'],
+                            ['url' => route('operator.teams'), 'label' => 'Regu & Anggota', 'icon' => 'users', 'active' => 'operator.teams'],
+                            ['tab' => 'regions-gis', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
+                            ['tab' => 'monitoring', 'label' => 'Laporan Kinerja', 'icon' => 'bar-chart-3'],
+                        ];
+                        $petugasMenuItems = array_values(array_filter([
+                            ['tab' => 'assigned', 'label' => 'Penugasan', 'icon' => 'send'],
+                            ['tab' => 'tasks', 'label' => 'Dikerjakan', 'icon' => 'hard-hat'],
+                            ['tab' => 'history', 'label' => 'Tugas Selesai', 'icon' => 'check-circle'],
+                            (auth()->user()->isSuperAdmin() || auth()->user()->isPetugas() || auth()->user()->isPengawas() || auth()->user()->leadsTeam())
+                                ? ['url' => route('pengawas.team'), 'label' => 'Regu & Anggota', 'icon' => 'users', 'active' => 'pengawas.team']
+                                : null,
+                            ['tab' => 'spatial', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
+                        ]));
+                    @endphp
 
                     @if(auth()->user()->isSuperAdmin())
-                        <div class="role-accordion-group rounded-xl transition">
-                            <button type="button" onclick="toggleRoleAccordion('admin')" aria-expanded="{{ $isAdminRoute ? 'true' : 'false' }}"
-                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border {{ $isAdminRoute ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]' : 'bg-white text-[#334155] border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
-                                <span class="flex items-center gap-2.5 min-w-0">
-                                    <i data-lucide="shield" class="w-4 h-4 shrink-0 {{ $isAdminRoute ? 'text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                                    <span class="truncate">Super Admin</span>
-                                </span>
-                                <i data-lucide="chevron-down" id="accordionChevron-admin" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 {{ $isAdminRoute ? 'rotate-180 text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                            </button>
-                            <div id="accordionBody-admin" class="{{ $isAdminRoute ? 'block' : 'hidden' }} py-1.5 px-1 space-y-1">
-                                @php
-                                    $adminMenuItems = [
-                                        ['tab' => 'overview', 'label' => 'Dashboard Admin', 'icon' => 'layout-dashboard'],
-                                        ['tab' => 'users-management', 'label' => 'Kelola Akun & Pengguna', 'icon' => 'users'],
-                                        ['tab' => 'complaints-list', 'label' => 'Daftar Aduan', 'icon' => 'layers'],
-                                        ['tab' => 'archive', 'label' => 'Arsip Aduan', 'icon' => 'archive'],
-                                        ['tab' => 'admin-rejected', 'label' => 'Aduan Ditolak', 'icon' => 'archive-x'],
-                                        ['tab' => 'teams-management', 'label' => 'Regu & Tugas', 'icon' => 'hard-hat'],
-                                        ['tab' => 'regions-gis', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
-                                        ['tab' => 'reporting', 'label' => 'Laporan Kinerja', 'icon' => 'bar-chart-3'],
-                                    ];
-                                @endphp
-                                @foreach($adminMenuItems as $item)
-                                    @php
-                                        $isSubActive = $isAdminRoute && (
-                                            $currentQueryTab === $item['tab'] ||
-                                            ($item['tab'] === 'users-management' && $currentQueryTab === 'users-list')
-                                        );
-                                    @endphp
-                                    <a href="{{ route('admin.dashboard', ['tab' => $item['tab']]) }}"
-                                       onclick="return handleSidebarTabClick(event, 'admin', '{{ $item['tab'] }}')"
-                                       data-sidebar-role="admin" data-sidebar-tab="{{ $item['tab'] }}"
-                                       class="sidebar-subitem flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-semibold transition {{ $isSubActive ? 'bg-[#2563EB] text-white font-bold shadow-xs' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }}">
-                                        <i data-lucide="{{ $item['icon'] }}" class="w-3.5 h-3.5 shrink-0 {{ $isSubActive ? 'text-white' : 'text-[#64748B]' }}"></i>
-                                        <span class="truncate">{{ $item['label'] }}</span>
-                                    </a>
-                                @endforeach
+                        <div class="space-y-1">
+                            <div class="sidebar-section-heading pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8FB3CC]">
+                                Super Admin
                             </div>
-                        </div>
-                    @endif
+                            @include('partials.sidebar_menu_items', ['items' => $menuSuperAdmin, 'role' => 'admin', 'activeRoute' => 'admin'])
 
-                    @if(auth()->user()->isOperator() || auth()->user()->isSuperAdmin())
-                        <div class="role-accordion-group rounded-xl transition">
-                            <button type="button" onclick="toggleRoleAccordion('operator')" aria-expanded="{{ $isOperatorRoute ? 'true' : 'false' }}"
-                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border {{ $isOperatorRoute ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]' : 'bg-white text-[#334155] border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
-                                <span class="flex items-center gap-2.5 min-w-0">
-                                    <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0 {{ $isOperatorRoute ? 'text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                                    <span class="truncate">Operator PUPR</span>
-                                </span>
-                                <i data-lucide="chevron-down" id="accordionChevron-operator" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 {{ $isOperatorRoute ? 'rotate-180 text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                            </button>
-                            <div id="accordionBody-operator" class="{{ $isOperatorRoute ? 'block' : 'hidden' }} py-1.5 px-1 space-y-1">
-                                @php
-                                    $operatorMenuItems = [
-                                        ['tab' => 'verify', 'label' => 'Verifikasi Aduan', 'icon' => 'filter'],
-                                        ['tab' => 'dispatched', 'label' => 'Ditugaskan', 'icon' => 'send'],
-                                        ['tab' => 'inprogress', 'label' => 'Dikerjakan', 'icon' => 'hammer'],
-                                        ['tab' => 'validation', 'label' => 'Validasi Hasil', 'icon' => 'check-square'],
-                                        ['tab' => 'archive', 'label' => 'Arsip Aduan', 'icon' => 'archive'],
-                                        ['tab' => 'regions-gis', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
-                                        ['tab' => 'monitoring', 'label' => 'Laporan Kinerja', 'icon' => 'bar-chart-3'],
-                                    ];
-                                @endphp
-                                @foreach($operatorMenuItems as $item)
-                                    @php $isSubActive = $isOperatorRoute && $currentQueryTab === $item['tab']; @endphp
-                                    <a href="{{ route('operator.dashboard', ['tab' => $item['tab']]) }}"
-                                       onclick="return handleSidebarTabClick(event, 'operator', '{{ $item['tab'] }}')"
-                                       data-sidebar-role="operator" data-sidebar-tab="{{ $item['tab'] }}"
-                                       class="sidebar-subitem flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-semibold transition {{ $isSubActive ? 'bg-[#2563EB] text-white font-bold shadow-xs' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }}">
-                                        <i data-lucide="{{ $item['icon'] }}" class="w-3.5 h-3.5 shrink-0 {{ $isSubActive ? 'text-white' : 'text-[#64748B]' }}"></i>
-                                        <span class="truncate">{{ $item['label'] }}</span>
-                                    </a>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
+                            @php
+                                // Sembunyikan menu yang sudah ada di Super Admin (Peta Wilayah GIS & Laporan Kinerja)
+                                $superAdminOperatorItems = array_values(array_filter(
+                                    $operatorMenuItems,
+                                    fn ($i) => !in_array($i['tab'] ?? null, ['regions-gis', 'monitoring'], true)
+                                ));
+                                $superAdminPetugasItems = array_values(array_filter(
+                                    $petugasMenuItems,
+                                    fn ($i) => ($i['tab'] ?? null) !== 'spatial'
+                                ));
+                            @endphp
 
-                    @if(auth()->user()->isBupati() || auth()->user()->isSuperAdmin())
-                        <div class="role-accordion-group rounded-xl transition">
-                            <button type="button" onclick="toggleRoleAccordion('bupati')" aria-expanded="{{ $isBupatiRoute ? 'true' : 'false' }}"
-                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border {{ $isBupatiRoute ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]' : 'bg-white text-[#334155] border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
-                                <span class="flex items-center gap-2.5 min-w-0">
-                                    <i data-lucide="landmark" class="w-4 h-4 shrink-0 {{ $isBupatiRoute ? 'text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                                    <span class="truncate">Kepala Daerah</span>
-                                </span>
-                                <i data-lucide="chevron-down" id="accordionChevron-bupati" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 {{ $isBupatiRoute ? 'rotate-180 text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                            </button>
-                            <div id="accordionBody-bupati" class="{{ $isBupatiRoute ? 'block' : 'hidden' }} py-1.5 px-1 space-y-1">
-                                @php
-                                    $bupatiMenuItems = [
-                                        ['tab' => 'complaints', 'label' => 'Daftar Aduan', 'icon' => 'layers'],
-                                        ['tab' => 'archive', 'label' => 'Arsip Aduan', 'icon' => 'archive'],
-                                        ['tab' => 'executive', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
-                                        ['tab' => 'reporting', 'label' => 'Laporan Kinerja', 'icon' => 'bar-chart-3'],
-                                    ];
-                                @endphp
-                                @foreach($bupatiMenuItems as $item)
-                                    @php $isSubActive = $isBupatiRoute && $currentQueryTab === $item['tab']; @endphp
-                                    <a href="{{ route('bupati.dashboard', ['tab' => $item['tab']]) }}"
-                                       onclick="return handleSidebarTabClick(event, 'bupati', '{{ $item['tab'] }}')"
-                                       data-sidebar-role="bupati" data-sidebar-tab="{{ $item['tab'] }}"
-                                       class="sidebar-subitem flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-semibold transition {{ $isSubActive ? 'bg-[#2563EB] text-white font-bold shadow-xs' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }}">
-                                        <i data-lucide="{{ $item['icon'] }}" class="w-3.5 h-3.5 shrink-0 {{ $isSubActive ? 'text-white' : 'text-[#64748B]' }}"></i>
-                                        <span class="truncate">{{ $item['label'] }}</span>
-                                    </a>
-                                @endforeach
+                            <div class="sidebar-section-heading px-2 pt-3 pb-0.5 mt-2 border-t border-[#2B4D6F] text-[10px] font-bold uppercase tracking-wider text-[#8FB3CC]">
+                                Operator PUPR
                             </div>
-                        </div>
-                    @endif
+                            @include('partials.sidebar_menu_items', ['items' => $superAdminOperatorItems, 'role' => 'operator', 'activeRoute' => 'operator'])
 
-                    @if(auth()->user()->isPetugas() || auth()->user()->isSuperAdmin())
-                        <div class="role-accordion-group rounded-xl transition">
-                            <button type="button" onclick="toggleRoleAccordion('petugas')" aria-expanded="{{ $isPetugasRoute ? 'true' : 'false' }}"
-                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border {{ $isPetugasRoute ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]' : 'bg-white text-[#334155] border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }} transition">
-                                <span class="flex items-center gap-2.5 min-w-0">
-                                    <i data-lucide="wrench" class="w-4 h-4 shrink-0 {{ $isPetugasRoute ? 'text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                                    <span class="truncate">Pekerja Lapangan</span>
-                                </span>
-                                <i data-lucide="chevron-down" id="accordionChevron-petugas" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 {{ $isPetugasRoute ? 'rotate-180 text-[#2563EB]' : 'text-[#64748B]' }}"></i>
-                            </button>
-                            <div id="accordionBody-petugas" class="{{ $isPetugasRoute ? 'block' : 'hidden' }} py-1.5 px-1 space-y-1">
-                                @php
-                                    $petugasMenuItems = [
-                                        ['tab' => 'assigned', 'label' => 'Penugasan', 'icon' => 'send'],
-                                        ['tab' => 'tasks', 'label' => 'Dikerjakan', 'icon' => 'hard-hat'],
-                                        ['tab' => 'validation', 'label' => 'Validasi', 'icon' => 'shield-check'],
-                                        ['tab' => 'history', 'label' => 'Tugas Selesai', 'icon' => 'check-circle'],
-                                        ['tab' => 'spatial', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
-                                        ['tab' => 'performance', 'label' => 'Laporan Kinerja', 'icon' => 'bar-chart-3'],
-                                    ];
-                                @endphp
-                                @foreach($petugasMenuItems as $item)
-                                    @php $isSubActive = $isPetugasRoute && $currentQueryTab === $item['tab']; @endphp
-                                    <a href="{{ route('petugas.dashboard', ['tab' => $item['tab']]) }}"
-                                       onclick="return handleSidebarTabClick(event, 'petugas', '{{ $item['tab'] }}')"
-                                       data-sidebar-role="petugas" data-sidebar-tab="{{ $item['tab'] }}"
-                                       class="sidebar-subitem flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-semibold transition {{ $isSubActive ? 'bg-[#2563EB] text-white font-bold shadow-xs' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]' }}">
-                                        <i data-lucide="{{ $item['icon'] }}" class="w-3.5 h-3.5 shrink-0 {{ $isSubActive ? 'text-white' : 'text-[#64748B]' }}"></i>
-                                        <span class="truncate">{{ $item['label'] }}</span>
-                                    </a>
-                                @endforeach
+                            <div class="sidebar-section-heading px-2 pt-3 pb-0.5 mt-2 border-t border-[#2B4D6F] text-[10px] font-bold uppercase tracking-wider text-[#8FB3CC]">
+                                Pengawas Lapangan
                             </div>
+                            @include('partials.sidebar_menu_items', ['items' => $superAdminPetugasItems, 'role' => 'petugas', 'activeRoute' => 'petugas'])
                         </div>
+                    @else
+                        @if(auth()->user()->isKepalaDinas() || auth()->user()->isBupati())
+                            <div class="space-y-1 pt-0.5">
+                                @include('partials.sidebar_menu_items', ['items' => $menuKepalaDinas, 'role' => 'admin', 'activeRoute' => 'admin'])
+                            </div>
+                        @endif
+
+                        @if(auth()->user()->isOperator())
+                            <div class="space-y-1 pt-0.5">
+                                @include('partials.sidebar_menu_items', ['items' => $operatorMenuItems, 'role' => 'operator', 'activeRoute' => 'operator'])
+                            </div>
+                        @endif
+
+                        @if(auth()->user()->isPetugas() || auth()->user()->isPengawas())
+                            <div class="space-y-1 pt-0.5">
+                                @include('partials.sidebar_menu_items', ['items' => $petugasMenuItems, 'role' => 'petugas', 'activeRoute' => 'petugas'])
+                            </div>
+                        @endif
                     @endif
                 </nav>
             </div>
 
-            <!-- Profile Tile -->
-            <div class="p-3 border-t border-[#E2E8F0] bg-[#F8FAFC]">
-                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-[#2563EB] text-white flex items-center justify-center font-outfit font-bold text-xs shrink-0">
+            <!-- Profile Tile (Deep Navy Card #132B44 — Flush 1:1 FigCraft) -->
+            <div class="sidebar-profile-wrap p-4 pt-2 bg-[#183654]">
+                <div class="sidebar-profile-card p-3 rounded-[10px] bg-[#132B44] flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-[8px] bg-[#3368A0] text-white flex items-center justify-center font-outfit font-bold text-sm shrink-0">
                         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                     </div>
-                    <div class="min-w-0">
-                        <span class="block text-xs font-bold text-[#0F172A] truncate">{{ auth()->user()->name }}</span>
-                        <span class="block text-[10px] font-semibold text-[#2563EB] uppercase tracking-wide">{{ str_replace('_', ' ', auth()->user()->role) }}</span>
+                    <div class="sidebar-profile-meta min-w-0">
+                        <span class="block text-[12.5px] font-semibold text-white truncate">{{ auth()->user()->name }}</span>
+                        @php
+                            $authRoleUpper = strtoupper((string) auth()->user()->role);
+                            $roleLabelMap = [
+                                'SUPERADMIN' => 'Super Admin', 'ADMIN' => 'Admin · Dinas PUPR', 'OPERATOR' => 'Operator PUPR',
+                                'KEPALA_DAERAH' => 'Kepala Dinas', 'BUPATI' => 'Kepala Dinas',
+                                'DINAS' => 'Kepala Dinas', 'MONITORING' => 'Layar Monitoring', 'WARGA' => 'Warga',
+                            ];
+                            if (in_array($authRoleUpper, ['PETUGAS', 'PENGAWAS'], true)) {
+                                $roleLabel = auth()->user()->fieldPositionLabel();
+                            } else {
+                                $roleLabel = $roleLabelMap[$authRoleUpper]
+                                    ?? ucwords(strtolower(str_replace('_', ' ', (string) auth()->user()->role)));
+                            }
+                        @endphp
+                        <span class="block text-[11px] font-medium text-[#8FB3CC] truncate">{{ $roleLabel }}</span>
                     </div>
                 </div>
             </div>
         </aside>
 
-        <!-- Content Area -->
-        <div class="flex-1 flex flex-col min-w-0">
-            <!-- Top Header Bar -->
-            <header class="sticky top-0 z-30 bg-white border-b border-[#E2E8F0] h-16 flex items-center justify-between px-4 sm:px-6">
-                <div class="flex items-center gap-3">
-                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] border border-[#E2E8F0] transition">
+        <!-- Content Area (Warm Cream #F2EFE7 Canvas) -->
+        <div class="flex-1 flex flex-col min-w-0 bg-[#F2EFE7]">
+            <!-- Top Header Bar (72px Pure White, #E6E2D8 Border — 1:1 FigCraft V2) -->
+            @php
+                $topHeaderWita = \Carbon\Carbon::now('Asia/Makassar')->locale('id')->isoFormat('dddd, D MMMM Y · HH:mm') . ' WITA';
+            @endphp
+            <header class="sticky top-0 z-30 bg-white border-b border-[#E6E2D8] h-[72px] flex items-center justify-between gap-3 px-5 sm:px-8">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-[8px] text-[#183654] hover:bg-[#F2EFE7] border border-[#E6E2D8] transition shrink-0">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>
-                    <h1 class="font-outfit font-bold text-sm sm:text-base text-[#0F172A]">
+                    <h1 class="font-outfit font-bold text-[17px] sm:text-[19px] text-[#183654] tracking-tight truncate">
                         @yield('header_title', 'Sistem Pengaduan')
                     </h1>
+                    @hasSection('header_badge')
+                        <span id="topHeaderBadgePill" class="hidden sm:inline-flex items-center px-2.5 h-[26px] rounded-[6px] bg-[#EAF2FA] text-[#3368A0] text-[11.5px] font-semibold whitespace-nowrap shrink-0">
+                            @yield('header_badge')
+                        </span>
+                    @endif
                 </div>
 
-                <div class="flex items-center gap-3">
-                    <a href="{{ route('logout') }}" class="px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-red-50 text-[#475569] hover:text-red-600 text-xs font-semibold transition flex items-center gap-1.5 border border-[#E2E8F0]">
-                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="hidden md:inline-flex items-center h-9 px-3.5 rounded-[8px] bg-[#F2EFE7] text-[#49637A] text-[12px] font-medium whitespace-nowrap">
+                        <span class="live-wita-clock">{{ $topHeaderWita }}</span>
+                    </span>
+                    <a href="{{ route('logout') }}" class="h-9 px-4 rounded-[8px] bg-white hover:bg-[#FEF2F2] text-[#183654] hover:text-[#DC2626] text-[12.5px] font-semibold transition flex items-center gap-1.5 border border-[#E6E2D8] hover:border-red-200">
                         <span>Keluar</span>
                     </a>
                 </div>
             </header>
 
             <!-- Main Page Content -->
-            <main class="flex-1 w-full {{ request()->is('/') ? '' : 'max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pb-12' }}">
+            <main class="flex-1 w-full {{ request()->is('/') ? '' : 'max-w-[1440px] mx-auto px-5 sm:px-8 pb-12' }}">
                 @yield('content')
             </main>
 
-            <footer class="border-t border-[#E2E8F0] bg-white py-4 px-6 text-center text-xs text-slate-600">
+            <footer class="border-t border-[#E6E2D8] bg-[#F2EFE7] py-4 px-6 text-center text-xs text-[#49637A]">
                 © 2026 Pemerintah Kabupaten • Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
             </footer>
         </div>
@@ -435,7 +544,7 @@
                             </div>
                         </a>
 
-                        <!-- Desktop Center Nav Links (Bidang Layanan -> Peta Sebaran -> Alur Penanganan -> Aplikasi Mobile) -->
+                        <!-- Desktop Center Nav Links -->
                         <nav id="publicDesktopNav" class="hidden md:flex items-center gap-7 lg:gap-9 h-full text-[13.5px] font-normal text-[#F2EFE7]" aria-label="Navigasi Utama">
                             <a href="{{ url('/') }}#top" data-nav-target="top" class="public-nav-link relative h-full inline-flex items-center font-semibold text-white border-b-2 border-[#66A3BF] transition-colors duration-250 smooth-ease">Beranda</a>
                             <a href="{{ url('/') }}#kategori-infrastruktur" data-nav-target="kategori-infrastruktur" class="public-nav-link relative h-full inline-flex items-center border-b-2 border-transparent hover:text-white transition-colors duration-250 smooth-ease whitespace-nowrap">Bidang Layanan</a>
@@ -446,7 +555,6 @@
 
                         <!-- Right CTA + Mobile Menu -->
                         <div class="flex items-center gap-2 shrink-0">
-                            <!-- Mobile Menu Button (Subtle 8px Rounded, 44px Touch Target) -->
                             <button type="button" id="publicBurgerBtn" onclick="togglePublicMobileMenu()" aria-label="Buka Menu Navigasi" aria-expanded="false" aria-controls="publicMobileMenu"
                                 class="md:hidden h-[42px] px-4 rounded-[8px] bg-[#224363]/95 hover:bg-[#3368A0] active:scale-[0.97] text-white text-[13px] font-semibold inline-flex items-center justify-center transition-all duration-250 smooth-ease cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                                 <span id="publicBurgerLabel">Menu</span>
@@ -471,7 +579,7 @@
                         <div id="publicNavHairline" class="hidden md:block absolute left-0 right-0 bottom-0 h-[1px] bg-[#C8DFDB]/25 pointer-events-none transition-opacity duration-300"></div>
                     </div>
 
-                    <!-- Mobile Dropdown Menu (Frosted Glass Navy, Subtle 8px Links, Smooth Slide) -->
+                    <!-- Mobile Dropdown Menu (Frosted Glass Navy) -->
                     <div id="publicMobileMenu" class="md:hidden overflow-hidden bg-[#132B44]/85 backdrop-blur-xl px-4 transition-all duration-300 smooth-ease" style="max-height: 0px; opacity: 0; padding-top: 0px; padding-bottom: 0px; transform: translateY(-6px);">
                         <div class="space-y-1">
                             <a href="{{ url('/') }}#top" data-nav-target="top" onclick="closePublicMobileMenu()" class="public-mobile-link block px-3.5 py-3 rounded-[8px] border-l-[3px] border-[#66A3BF] bg-[#183654] text-sm font-bold text-white transition-all duration-200">Beranda</a>
@@ -662,11 +770,54 @@
             }
         }
 
+        function applyDesktopSidebarState(collapsed) {
+            const sidebar = document.getElementById('mainSidebar');
+            const btn = document.getElementById('sidebarCollapseBtn');
+            if (!sidebar) return;
+            sidebar.classList.toggle('sidebar-collapsed', collapsed);
+            if (btn) {
+                btn.innerHTML = collapsed
+                    ? '<i data-lucide="panel-left-open" class="w-4 h-4"></i>'
+                    : '<i data-lucide="panel-left-close" class="w-4 h-4"></i>';
+                if (window.lucide) lucide.createIcons({ root: btn });
+            }
+        }
+
+        function toggleDesktopSidebarCollapse() {
+            const sidebar = document.getElementById('mainSidebar');
+            if (!sidebar) return;
+            const next = !sidebar.classList.contains('sidebar-collapsed');
+            applyDesktopSidebarState(next);
+            try { localStorage.setItem('siappik_sidebar_collapsed', next ? '1' : '0'); } catch (_) {}
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                if (localStorage.getItem('siappik_sidebar_collapsed') === '1') {
+                    applyDesktopSidebarState(true);
+                }
+            } catch (_) {}
+        });
+
         function toggleRoleAccordion(roleKey) {
             const body = document.getElementById('accordionBody-' + roleKey);
             const chevron = document.getElementById('accordionChevron-' + roleKey);
             if (!body) return;
             const isHidden = body.classList.contains('hidden');
+
+            // Satu panel terbuka sekaligus supaya sidebar tidak menumpuk.
+            if (isHidden) {
+                document.querySelectorAll('[id^="accordionBody-"]').forEach(other => {
+                    if (other === body || other.classList.contains('hidden')) return;
+                    other.classList.add('hidden');
+                    const otherKey = other.id.replace('accordionBody-', '');
+                    const otherChevron = document.getElementById('accordionChevron-' + otherKey);
+                    if (otherChevron) otherChevron.classList.remove('rotate-180');
+                    const otherBtn = other.previousElementSibling;
+                    if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+                });
+            }
+
             body.classList.toggle('hidden', !isHidden);
             if (chevron) {
                 chevron.classList.toggle('rotate-180', isHidden);
@@ -679,18 +830,17 @@
             const normalizedTab = (roleKey === 'admin' && tabId === 'users-list') ? 'users-management' : tabId;
             document.querySelectorAll(`.sidebar-subitem[data-sidebar-role="${roleKey}"]`).forEach(el => {
                 const isMatch = el.getAttribute('data-sidebar-tab') === normalizedTab;
-                el.classList.toggle('bg-[#2563EB]', isMatch);
+                el.classList.toggle('bg-[#3368A0]', isMatch);
                 el.classList.toggle('text-white', isMatch);
-                el.classList.toggle('font-bold', isMatch);
-                el.classList.toggle('shadow-xs', isMatch);
-                el.classList.toggle('text-[#475569]', !isMatch);
-                el.classList.toggle('hover:bg-[#F8FAFC]', !isMatch);
-                el.classList.toggle('hover:text-[#0F172A]', !isMatch);
-                const icon = el.querySelector('svg, i');
-                if (icon) {
-                    icon.classList.toggle('text-white', isMatch);
-                    icon.classList.toggle('text-[#64748B]', !isMatch);
-                }
+                el.classList.toggle('font-semibold', isMatch);
+                el.classList.toggle('px-2.5', isMatch);
+                el.classList.toggle('px-3', !isMatch);
+                el.classList.toggle('text-[#C8DFDB]', !isMatch);
+                el.classList.toggle('font-medium', !isMatch);
+                el.classList.toggle('hover:bg-[#224363]', !isMatch);
+                el.classList.toggle('hover:text-white', !isMatch);
+                const bar = el.querySelector('.sidebar-active-bar');
+                if (bar) bar.classList.toggle('hidden', !isMatch);
             });
         }
 
@@ -914,11 +1064,12 @@
     </script>
     @endif
 
-    @if(session('success') || session('info') || session('error'))
+    @if(session('success') || session('info') || session('error') || (isset($errors) && $errors->any()))
     <!-- Floating Bottom-Right Toast Notification (Auto-Dismiss 4s) -->
     <div id="globalToastStack" class="fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
         @if(session('success'))
-        <div class="global-toast pointer-events-auto flex items-start gap-3 bg-white border border-emerald-200 shadow-lg rounded-2xl px-4 py-3 transition-all duration-300">
+        <div class="global-toast pointer-events-auto flex items-start gap-3 bg-white border border-emerald-200 shadow-lg rounded-2xl px-4 py-3 transition-all duration-300"
+             @if(str_contains((string) session('success'), 'Sandi sementara:')) data-persist="1" @endif>
             <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                 <i data-lucide="check-circle-2" class="w-4 h-4"></i>
             </div>
@@ -947,6 +1098,25 @@
         </div>
         @endif
 
+        @if(isset($errors) && $errors->any() && !session('error'))
+        <div class="global-toast pointer-events-auto flex items-start gap-3 bg-white border border-red-200 shadow-lg rounded-2xl px-4 py-3 transition-all duration-300">
+            <div class="w-8 h-8 rounded-xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center shrink-0">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-xs font-bold text-red-700">Data belum bisa disimpan</p>
+                <ul class="text-[11px] text-[#475569] mt-0.5 leading-snug list-disc list-inside space-y-0.5">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            <button type="button" onclick="this.closest('.global-toast').remove()" class="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer" aria-label="Tutup">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+        @endif
+
         @if(session('error'))
         <div class="global-toast pointer-events-auto flex items-start gap-3 bg-white border border-red-200 shadow-lg rounded-2xl px-4 py-3 transition-all duration-300">
             <div class="w-8 h-8 rounded-xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center shrink-0">
@@ -964,7 +1134,8 @@
     </div>
     <script>
         setTimeout(() => {
-            document.querySelectorAll('#globalToastStack .global-toast').forEach(el => {
+            // Toast berisi sandi sementara sengaja dibiarkan agar admin sempat mencatatnya.
+            document.querySelectorAll('#globalToastStack .global-toast:not([data-persist])').forEach(el => {
                 el.style.opacity = '0';
                 el.style.transform = 'translateY(8px)';
                 setTimeout(() => el.remove(), 300);
@@ -975,5 +1146,77 @@
 
     @stack('modals')
     @stack('scripts')
+
+    <!-- Global Photo Lightbox (Zoom-in / Zoom-out di semua modal detail laporan website) -->
+    <div id="globalPhotoLightbox" onclick="window.closePhotoLightbox()" class="hidden fixed inset-0 z-[100000] bg-slate-950/85 flex items-center justify-center p-4 sm:p-8 cursor-zoom-out">
+        <img id="globalPhotoLightboxImg" src="" alt="Perbesar Foto Bukti" class="max-w-full max-h-[92vh] rounded-2xl shadow-2xl object-contain cursor-zoom-out">
+    </div>
+    <script>
+        window.openPhotoLightbox = function(src) {
+            if (!src || String(src).startsWith('data:image/gif')) return;
+            const lb = document.getElementById('globalPhotoLightbox');
+            const img = document.getElementById('globalPhotoLightboxImg');
+            if (!lb || !img) return;
+            img.src = src;
+            lb.classList.remove('hidden');
+        };
+        window.closePhotoLightbox = function() {
+            const lb = document.getElementById('globalPhotoLightbox');
+            if (lb) lb.classList.add('hidden');
+        };
+        window.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') window.closePhotoLightbox();
+        });
+    </script>
+
+    <!-- Real-Time Auto-Sync: otomatis muat ulang halaman saat ada perubahan aduan/foto dari mobile atau AI -->
+    <script>
+        (function() {
+            const path = window.location.pathname || '';
+            if (path.startsWith('/login') || path.startsWith('/register')) return;
+            let lastSyncHash = null;
+            let pendingReload = false;
+
+            function isUserBusy() {
+                const active = document.activeElement;
+                if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return true;
+                const openModals = document.querySelectorAll('[id*="Modal"]:not(.hidden), [id*="modal"]:not(.hidden)');
+                for (const m of openModals) {
+                    const st = window.getComputedStyle(m);
+                    if (st.display !== 'none' && st.visibility !== 'hidden') return true;
+                }
+                return false;
+            }
+
+            async function pollSyncHash() {
+                if (document.hidden) return;
+                try {
+                    const res = await fetch('/api/v1/complaints/sync-hash', { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const json = await res.json();
+                    const hash = json?.data?.hash;
+                    if (!hash) return;
+                    if (lastSyncHash === null) {
+                        lastSyncHash = hash;
+                        return;
+                    }
+                    if (hash !== lastSyncHash) {
+                        lastSyncHash = hash;
+                        if (!isUserBusy()) {
+                            window.location.reload();
+                        } else {
+                            pendingReload = true;
+                        }
+                    } else if (pendingReload && !isUserBusy()) {
+                        pendingReload = false;
+                        window.location.reload();
+                    }
+                } catch (_) {}
+            }
+
+            pollSyncHash();
+            setInterval(pollSyncHash, 10000);
+        })();
+    </script>
 </body>
 </html>

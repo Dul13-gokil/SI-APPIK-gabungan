@@ -26,6 +26,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    image: si-appik-app:latest
     environment:
       APP_NAME: "Aduan Infrastruktur Kolaka Utara"
       APP_ENV: ${APP_ENV:-production}
@@ -49,23 +50,29 @@ services:
       CACHE_STORE: database
       QUEUE_CONNECTION: database
       FILESYSTEM_DISK: public
+      # Log ditulis ke berkas sekaligus stderr, agar error terlihat di `docker compose logs`.
+      LOG_CHANNEL: stack
+      LOG_STACK: "single,stderr"
 
       MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_FROM_ADDRESS: "no-reply@kabupaten.go.id"
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
       MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
 
       # Python di image Debian bernama python3, bukan python.
       AI_PYTHON_BINARY: /usr/bin/python3
-      AI_CV_PROVIDER: opencv
-      DUPLICATE_RADIUS_M: 100
-      UPLOAD_MAX_MB: 10
     volumes:
       # Foto aduan & bukti pengerjaan bertahan walau container dibuat ulang.
       - app-storage:/var/www/html/storage/app
-      # Opsional: impor data demo dari dump saat volume database masih kosong.
-      - ./si-appik.sql:/var/www/html/database/si-appik.sql:ro
+      # GeoJSON jaringan jalan dibagi dengan container scheduler agar hasil impor
+      # bulanan langsung terbaca oleh aplikasi.
+      - geojson-data:/var/www/html/public/geojson
     ports:
-      - "${APP_PORT:-8080}:80"
+      # APP_BIND=127.0.0.1 saat di belakang reverse proxy (VPS), 0.0.0.0 untuk akses LAN.
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:80"
     depends_on:
       db:
         condition: service_healthy
@@ -77,19 +84,111 @@ services:
       start_period: 40s
     restart: unless-stopped
 
-  # Konektor Cloudflare Tunnel. Hanya aktif bila dijalankan dengan --profile tunnel
-  # dan TUNNEL_TOKEN sudah diisi di .env root.
+  # Penjadwal tugas Laravel (impor jalan OSM bulanan, dll).
+  # Memakai image app yang sama agar PHP & konfigurasi identik.
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "schedule:work", "--verbose"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_TIMEZONE: Asia/Makassar
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-sik}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: public
+      AI_PYTHON_BINARY: /usr/bin/python3
+    volumes:
+      # Berbagi folder storage & GeoJSON agar hasil impor jalan langsung terbaca aplikasi.
+      - app-storage:/var/www/html/storage/app
+      - geojson-data:/var/www/html/public/geojson
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Worker antrean Laravel (pemrosesan email, notifikasi, dan tugas latar belakang asinkron).
+  worker:
+    # Pakai build block yang sama seperti scheduler. Dengan `image:` saja, compose
+    # mencoba `pull` lebih dulu di mesin baru dan gagal ("pull access denied")
+    # sebelum image app sempat dibangun.
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90", "--verbose"]
+    environment:
+      APP_NAME: "Aduan Infrastruktur Kolaka Utara"
+      APP_ENV: ${APP_ENV:-production}
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_TIMEZONE: Asia/Makassar
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: id
+      APP_FAKER_LOCALE: id_ID
+
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-sik}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: public
+      LOG_CHANNEL: stack
+      LOG_STACK: "single,stderr"
+
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
+      MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
+
+      AI_PYTHON_BINARY: /usr/bin/python3
+    volumes:
+      - app-storage:/var/www/html/storage/app
+      - geojson-data:/var/www/html/public/geojson
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Konektor Cloudflare Tunnel untuk PC yang melayani domain publik. Service ini
+  # opt-in (profile "tunnel") karena tanpa TUNNEL_TOKEN ia hanya akan restart terus.
   tunnel:
+    # Opt-in: `docker compose up -d` tidak menyalakan tunnel, karena tanpa
+    # TUNNEL_TOKEN container ini langsung exit dan restart terus. Nyalakan dengan:
+    #   docker compose --profile tunnel up -d
+    profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
+    # QUIC (UDP 7844) sering diblokir jaringan kantor/ISP; HTTP/2 lewat TCP lebih tahan.
+    command: tunnel --no-autoupdate --protocol http2 run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
       app:
         condition: service_healthy
     restart: unless-stopped
-    profiles: ["tunnel"]
 
 volumes:
   db-data:
   app-storage:
+  geojson-data:

@@ -16,7 +16,7 @@ class AIServiceController extends Controller
     {
         $request->validate([
             'photo'    => 'nullable|file|image|max:10240',
-            'photos'   => 'nullable|array',
+            'photos'   => 'nullable|array|max:10',
             'photos.*' => 'file|image|max:10240',
             'road_only' => 'nullable|boolean',
         ]);

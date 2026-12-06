@@ -42,8 +42,10 @@ class EnsureUserHasRole
             }
         }
 
-        // SUPERADMIN & ADMIN have full administrative access to all internal management portals
-        if (in_array($userRole, ['SUPERADMIN', 'ADMIN'], true)) {
+        // Super Admin adalah peran tertinggi: boleh masuk semua portal.
+        // Peran lain (termasuk Kepala Daerah & Kepala Dinas) harus disebut eksplisit
+        // pada rute, supaya pembatasan seperti log aktivitas & pengaturan sistem berlaku.
+        if ($userRole === 'SUPERADMIN') {
             return $next($request);
         }
 

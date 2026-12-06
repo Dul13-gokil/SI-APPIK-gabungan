@@ -79,6 +79,7 @@ class ComplaintResource extends JsonResource
             'damage_type_label' => ($this->damage_type === 'major') ? 'Kerusakan Ruas Panjang / Parah' : 'Kerusakan Titik / Ringan',
             'road_length' => $this->road_length,
             'road_condition' => $this->road_condition,
+            'technical_estimation' => $this->technical_estimation,
             'end_latitude' => $this->end_latitude ? (float) $this->end_latitude : null,
             'end_longitude' => $this->end_longitude ? (float) $this->end_longitude : null,
             'route_coordinates' => $this->route_coordinates,
@@ -105,6 +106,8 @@ class ComplaintResource extends JsonResource
             'reporter_phone' => $displayPhone,
             'is_anonymous' => (bool) $this->is_anonymous,
             'supports_count' => $this->supports()->count(),
+            // Mobile memakai ini untuk status tombol dukung; tanpa ini tombol selalu "belum didukung".
+            'has_supported'  => $user ? $this->supports()->where('user_id', $user->id)->exists() : false,
             'rating' => $this->rating ? [
                 'rating'     => (int) $this->rating->rating,
                 'comment'    => $this->rating->comment,
@@ -134,7 +137,7 @@ class ComplaintResource extends JsonResource
                 'team_id'        => $latestDisp->team_id,
                 'team_name'      => $latestDisp->team?->name,
                 'assigned_to'    => $latestDisp->assigned_to,
-                'assignee_name'  => $latestDisp->assignee?->name ?? ($latestDisp->team ? $latestDisp->team->name : 'Pekerja Lapangan'),
+                'assignee_name'  => $latestDisp->assignee?->name ?? ($latestDisp->team ? $latestDisp->team->name : 'Pengawas Lapangan'),
                 'assignee_phone' => $latestDisp->assignee?->phone,
                 'instruction'    => $latestDisp->instruction,
                 'deadline'       => $deadlineStr,

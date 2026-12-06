@@ -22,8 +22,11 @@ class AuthController extends Controller
         if ($bearer = $request->bearerToken()) {
             if (class_exists(\Laravel\Sanctum\PersonalAccessToken::class)) {
                 $pat = \Laravel\Sanctum\PersonalAccessToken::findToken($bearer);
-                if ($pat && $pat->tokenable instanceof User) {
-                    return $pat->tokenable;
+                // findToken() tidak memeriksa kedaluwarsa maupun status akun (beda dengan
+                // guard Sanctum), jadi pemeriksaan itu wajib diulang di sini.
+                $notExpired = !$pat || $pat->expires_at === null || $pat->expires_at->isFuture();
+                if ($pat && $notExpired && $pat->tokenable instanceof User) {
+                    return $pat->tokenable->is_active === false ? null : $pat->tokenable;
                 }
             }
         }
@@ -78,7 +81,7 @@ class AuthController extends Controller
         // Hanya WARGA dan PETUGAS yang diizinkan menerima OTP reset sandi via mobile
         if (!in_array($role, ['WARGA', 'PETUGAS'], true)) {
             return ApiResponse::error(
-                'Pengiriman OTP hanya diizinkan untuk akun Warga dan Pekerja Lapangan. Akun pimpinan atau dinas tidak diizinkan melalui aplikasi mobile.',
+                'Pengiriman OTP hanya diizinkan untuk akun Warga dan Pengawas Lapangan. Akun pimpinan atau dinas tidak diizinkan melalui aplikasi mobile.',
                 [],
                 403
             );
@@ -215,11 +218,8 @@ class AuthController extends Controller
 
         $loginInput = trim($request->input('email'));
 
-        // Mendukung login aman: Email atau Nomor Handphone (nama dikecualikan agar terhindar dari tabrakan nama)
-        $user = User::where(function ($q) use ($loginInput) {
-            $q->where('email', $loginInput)
-              ->orWhere('phone', $loginInput);
-        })->first();
+        // Email/HP dicocokkan tanpa membedakan huruf besar-kecil (PostgreSQL peka huruf).
+        $user = User::findByLogin($loginInput);
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return ApiResponse::error('Kredensial tidak cocok dengan data kami.', [], 401);

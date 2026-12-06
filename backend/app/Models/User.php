@@ -35,6 +35,7 @@ class User extends Authenticatable
         'last_login_ip',
         'last_login_user_agent',
         'last_login_at',
+        'must_change_password',
     ];
 
     /**
@@ -49,6 +50,8 @@ class User extends Authenticatable
 
     protected $appends = [
         'needs_first_login_setup',
+        'is_field_supervisor',
+        'field_position_label',
     ];
 
     /**
@@ -63,8 +66,15 @@ class User extends Authenticatable
             'last_login_at'     => 'datetime',
             'deactivated_at'    => 'datetime',
             'is_anonymous'      => 'boolean',
-            'is_active'         => 'boolean',
+            'is_active'            => 'boolean',
+            'must_change_password' => 'boolean',
         ];
+    }
+
+    /** Email selalu disimpan huruf kecil agar tidak ada akun kembar yang beda kapital. */
+    public function setEmailAttribute($value): void
+    {
+        $this->attributes['email'] = mb_strtolower(trim((string) $value));
     }
 
     public function region(): BelongsTo
@@ -119,6 +129,106 @@ class User extends Authenticatable
         return $this->role === 'PETUGAS';
     }
 
+    /** Pengawas lapangan: berasal dari pengawas lapangan, boleh mengelola anggota regunya. */
+    public function isPengawas(): bool
+    {
+        return $this->role === 'PENGAWAS';
+    }
+
+    /**
+     * Ketua regu menurut team.leader_id, walau peran akunnya masih anggota.
+     * Dipakai agar penunjukan ketua tidak memaksa perubahan role.
+     */
+    public function leadsTeam(): bool
+    {
+        return Team::where('leader_id', $this->id)->exists();
+    }
+
+    /**
+     * Penanggung jawab regu lapangan (hanya 1 per regu: Pengawas Lapangan).
+     * Anggota regu lainnya berjabatan Personil Lapangan.
+     */
+    public function isFieldSupervisor(): bool
+    {
+        return $this->isPengawas() || $this->leadsTeam();
+    }
+
+    public function fieldPositionLabel(): string
+    {
+        return $this->isFieldSupervisor() ? 'Pengawas Lapangan' : 'Personil Lapangan';
+    }
+
+    public function getIsFieldSupervisorAttribute(): bool
+    {
+        if (!in_array($this->role, ['PETUGAS', 'PENGAWAS'], true)) {
+            return false;
+        }
+        return $this->isFieldSupervisor();
+    }
+
+    public function getFieldPositionLabelAttribute(): ?string
+    {
+        if (!in_array($this->role, ['PETUGAS', 'PENGAWAS'], true)) {
+            return null;
+        }
+        return $this->fieldPositionLabel();
+    }
+
+    /**
+     * Fitur setara Super Admin, kecuali Log Aktivitas & Pengaturan Sistem.
+     * Satu tempat untuk aturan ini agar Kepala Daerah/Kepala Dinas tidak
+     * tertinggal saat fitur admin baru ditambahkan.
+     */
+    public function hasFullAdminAccess(): bool
+    {
+        return $this->isSuperAdmin() || $this->isKepalaDaerah() || $this->isKepalaDinas();
+    }
+
+    /**
+     * Cari akun dari email atau nomor HP yang diketik pengguna.
+     *
+     * Perbandingan harus tidak peka huruf besar/kecil: PostgreSQL membedakan
+     * "Admin@..." dan "admin@...", sehingga pengguna yang mengetik huruf kapital
+     * (atau diisi otomatis oleh ponsel) ditolak walau sandinya benar.
+     * Nomor HP dibandingkan tanpa spasi, titik, dan tanda hubung.
+     */
+    public static function findByLogin(string $input): ?self
+    {
+        $input = trim($input);
+
+        if ($input === '') {
+            return null;
+        }
+
+        $email = mb_strtolower($input);
+        $phone = preg_replace('/[^0-9+]/', '', $input);
+
+        return static::query()
+            ->where(function ($q) use ($email, $phone) {
+                $q->whereRaw('LOWER(email) = ?', [$email]);
+
+                if ($phone !== '') {
+                    $q->orWhereRaw(
+                        "REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '.', '') = ?",
+                        [$phone]
+                    );
+                }
+            })
+            ->first();
+    }
+
+    /** Akun khusus dashboard monitoring (hanya baca). */
+    public function isMonitoring(): bool
+    {
+        return $this->role === 'MONITORING';
+    }
+
+    /** Kepala Dinas memakai role DINAS dan berakses penuh seperti Admin. */
+    public function isKepalaDinas(): bool
+    {
+        return $this->role === 'DINAS';
+    }
+
     public function isDinas(): bool
     {
         return in_array($this->role, ['DINAS', 'OPERATOR', 'PETUGAS'], true);
@@ -139,21 +249,14 @@ class User extends Authenticatable
      */
     public function needsFirstLoginSetup(): bool
     {
-        if (!in_array($this->role, ['PETUGAS', 'OPERATOR', 'DINAS'])) {
+        if ($this->role === 'WARGA') {
             return false;
         }
 
-        // Jika sandi masih berupa default 'password'
-        if (\Illuminate\Support\Facades\Hash::check('password', $this->password)) {
-            return true;
-        }
-
-        // Jika nomor telepon / WhatsApp masih belum dilengkapi
-        if (empty($this->phone) || trim($this->phone) === '') {
-            return true;
-        }
-
-        return false;
+        // Satu sumber kebenaran: kolom must_change_password. Dulu gerbang ini juga
+        // menebak dari hash "password" dan nomor HP kosong, sehingga akun yang
+        // sengaja diberi sandi tertentu tetap dipaksa mengisi ulang.
+        return !empty($this->must_change_password);
     }
 
     public function getNeedsFirstLoginSetupAttribute(): bool

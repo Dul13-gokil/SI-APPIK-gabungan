@@ -44,6 +44,9 @@ APP_URL=http://localhost:8080
 APP_PORT=8080
 APP_KEY=base64:HASIL_GENERATE_DI_ATAS
 
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5433
 DB_DATABASE=sik
 DB_USERNAME=postgres
 DB_PASSWORD=ganti-dengan-sandi-kuat
@@ -52,6 +55,17 @@ MAIL_MAILER=log
 ```
 
 `.env` sudah masuk `.gitignore`, jadi tidak akan ter-commit.
+
+Sejak konsolidasi, **hanya ada satu berkas `.env`** untuk seluruh proyek, yaitu di root
+repo (`D:/Servers AIS/SI-APPIK/.env`). `backend/.env` tidak dipakai lagi dan tidak
+perlu dibuat:
+
+- `backend/bootstrap/app.php` mengarahkan Laravel ke `.env` root bila berkas itu ada,
+  sehingga `php artisan ...` di host dan aplikasi di container memakai nilai yang sama.
+- Di container, variabel dari `docker-compose.yml` (`environment:`) tetap menang atas isi
+  berkas, jadi `DB_HOST=db` tidak tertimpa oleh `DB_HOST=127.0.0.1` yang dipakai di host.
+- `DB_HOST=127.0.0.1` dan `DB_PORT=5433` di `.env` root hanya untuk menjalankan artisan
+  di komputer host (port 5433 adalah port Postgres yang dibuka container ke host).
 
 ### 2.2 Build image
 
@@ -102,93 +116,210 @@ docker compose exec app php artisan db:seed --force
 
 ## 3. Deploy ke VPS (domain + HTTPS)
 
-Contoh VPS Ubuntu 24.04, domain `aduan.kolakautara.go.id`.
+Panduan ini memindahkan layanan dari komputer lokal ke VPS Linux sehingga aplikasi
+tidak lagi bergantung pada PC yang harus selalu menyala.
 
-### 3.1 Pasang Docker
+Contoh: VPS Ubuntu 24.04, IP publik `203.0.113.10`, domain `aduan.aispektra.com`.
+Ganti IP, domain, dan nama pengguna sesuai milik Anda.
+
+### 3.0 Persiapan yang harus ada
+
+| Kebutuhan | Keterangan |
+| :--- | :--- |
+| VPS | Ubuntu 22.04/24.04, minimal 2 vCPU / 2 GB RAM / 25 GB disk |
+| Akses DNS | Panel Cloudflare domain `aispektra.com` |
+| Akses SSH | `ssh root@IP_VPS` |
+
+### 3.1 Pasang Docker di VPS
 
 ```bash
+ssh root@IP_VPS
 curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER   # logout/login sekali
-docker compose version
+docker compose version          # harus muncul versi, bukan error
 ```
 
-### 3.2 Ambil kode dan konfigurasi
+### 3.2 Ambil kode
+
+Pekerjaan terbaru ada di branch `ugga`. Deploy branch itu, bukan `main`.
 
 ```bash
-git clone https://github.com/Dul13-gokil/SI-APPIK.git
-cd SI-APPIK
-cp docker-compose.yml docker-compose.yml.bak   # opsional
-nano .env
+cd /opt
+git clone -b ugga https://github.com/Dul13-gokil/SI-APPIK-gabungan.git
+cd SI-APPIK-gabungan
 ```
 
-Isi `.env` produksi:
+### 3.3 Buat berkas .env produksi
+
+Repo sengaja tidak menyimpan template `.env` apa pun: satu-satunya berkas konfigurasi adalah
+`.env` di root repo (sudah masuk `.gitignore`). Buat berkas itu dengan isi berikut:
 
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://aduan.kolakautara.go.id
+APP_URL=https://aduan.aispektra.com
 APP_PORT=8080
-APP_KEY=base64:...            # generate baru, jangan pakai kunci lokal
+APP_BIND=127.0.0.1
+APP_KEY=
+
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5433
 DB_DATABASE=sik
 DB_USERNAME=postgres
-DB_PASSWORD=...               # kuat, simpan di password manager
-MAIL_MAILER=smtp              # isi MAIL_HOST/USERNAME/PASSWORD bila email aktif
+DB_PASSWORD=
+
+MAIL_MAILER=log
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_ENCRYPTION=
+MAIL_FROM_ADDRESS=no-reply@kabupaten.go.id
+MAIL_FROM_NAME="Aduan Infrastruktur Kolaka Utara"
+
+TUNNEL_TOKEN=
 ```
 
-### 3.3 Jalankan
+Lalu isi dua nilai:
 
 ```bash
-docker compose build
-docker compose up -d
-docker compose ps
+# APP_KEY
+echo "base64:$(openssl rand -base64 32)"
+# DB_PASSWORD
+echo "$(openssl rand -base64 24)"
 ```
 
-### 3.4 HTTPS dengan Caddy (paling singkat, sertifikat otomatis)
+`APP_BIND=127.0.0.1` untuk VPS di belakang Caddy; pakai `0.0.0.0` bila PC ini yang dilayani
+Cloudflare Tunnel. Simpan `DB_PASSWORD` di password manager karena nilainya juga dipakai saat
+memulihkan cadangan.
 
-`/etc/caddy/Caddyfile`:
+### 3.4 Jalankan layanan
 
+```bash
+docker compose build            # membangun app dan scheduler
+docker compose up -d            # app, db, worker, scheduler
+docker compose ps               # app dan db harus "healthy"
+
+# Akun pertama dibuat otomatis saat tabel users masih kosong (entrypoint menjalankan
+# db:seed sekali). Login awal: superadmin@gmail.com / password, lalu ganti sandi.
+
+# Khusus PC yang melayani domain lewat Cloudflare Tunnel (butuh TUNNEL_TOKEN di .env):
+docker compose --profile tunnel up -d
+
+# Agar tidak lupa setiap deploy, simpan pilihan profil di .env server:
+#   COMPOSE_PROFILES=tunnel
+# Setelah itu `docker compose up -d` biasa ikut menyalakan tunnel.
+curl -s -o /dev/null -w "%{http_code}
+" http://127.0.0.1:8080/up   # harus 200
 ```
-aduan.kolakautara.go.id {
-    reverse_proxy 127.0.0.1:8080
-}
+
+### 3.5 Pindahkan data yang sudah ada di komputer lokal
+
+Jangan mulai dari nol: aduan, pengguna, dan foto saat ini ada di mesin lokal.
+Di **komputer lokal** (Windows, dari folder repo):
+
+```bash
+docker compose exec app php artisan db:backup
+docker compose cp app:/var/www/html/storage/app/backups ./vps-backup
+ls vps-backup                    # ada db-*.sql.gz dan foto-*.tar.gz
 ```
+
+Salin ke VPS (ganti `root` dan IP bila berbeda):
+
+```bash
+scp -r vps-backup root@203.0.113.10:/opt/SI-APPIK-gabungan/
+```
+
+Di **VPS**, pulihkan. Tabel hasil migrasi otomatis harus dikosongkan dulu, karena
+dump sudah membawa strukturnya sendiri:
+
+```bash
+cd /opt/SI-APPIK-gabungan
+docker compose exec db psql -U postgres -d sik -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+docker compose cp vps-backup app:/tmp/vps-backup
+docker compose exec app sh -c 'gunzip -c /tmp/vps-backup/db-*.sql.gz | PGPASSWORD="$DB_PASSWORD" psql -h db -U postgres -d sik -v ON_ERROR_STOP=1' | tail -3
+docker compose exec app sh -c 'tar -xzf /tmp/vps-backup/foto-*.tar.gz -C storage/app/public && ls storage/app/public/complaints | wc -l'
+docker compose restart app scheduler
+```
+
+Periksa jumlahnya cocok dengan sumber (saat panduan ini ditulis: 12 aduan, 20 pengguna,
+16 foto, 7 berkas di `complaints/`).
+
+### 3.6 HTTPS dengan Caddy
+
+Tanpa proxy, aplikasi tetap HTTP. Caddy mengurus sertifikat Let's Encrypt otomatis.
 
 ```bash
 sudo apt install -y caddy
+sudo tee /etc/caddy/Caddyfile > /dev/null <<'EOF'
+aduan.aispektra.com {
+    reverse_proxy 127.0.0.1:8080
+    request_body {
+        max_size 64MB
+    }
+}
+EOF
 sudo systemctl reload caddy
 ```
 
-Caddy mengurus sertifikat Let's Encrypt selama DNS A record domain sudah menunjuk ke IP VPS
-dan port 80/443 terbuka.
+`max_size 64MB` wajib: tanpa itu unggahan foto 10 MB ditolak sebelum sampai ke aplikasi.
 
-Alternatif Nginx:
+### 3.7 Arahkan domain ke VPS
 
-```nginx
-server {
-    listen 80;
-    server_name aduan.kolakautara.go.id;
-    client_max_body_size 64m;
+Saat ini `aduan.aispektra.com` dilayani Cloudflare Tunnel dari PC lokal. Ganti rutenya:
 
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
+1. Buka Cloudflare Dashboard -> DNS -> Records.
+2. Hapus record CNAME yang menunjuk ke `<id-tunnel>.cfargotunnel.com`.
+3. Tambah record: tipe `A`, name `aduan`, IPv4 `203.0.113.10`.
+4. Untuk penerbitan sertifikat pertama, matikan proxy (ikon awan abu-abu).
+   Setelah `https://aduan.aispektra.com` melayani dengan sertifikat sah, proxy boleh
+   dinyalakan lagi.
+5. Hapus juga rute publik tunnel di Zero Trust -> Networks -> Tunnels agar tidak
+   ada dua jalur yang berebut domain.
 
-Catatan: `client_max_body_size` wajib dinaikkan, kalau tidak unggahan foto 10 MB ditolak proxy.
-
-### 3.5 Firewall
+### 3.8 Firewall
 
 ```bash
-sudo ufw allow 22,80,443/tcp
+sudo ufw allow OpenSSH
+sudo ufw allow 80,443/tcp
 sudo ufw enable
+sudo ufw status
 ```
 
-Port 8080 dan 5433 cukup diakses lokal VPS; jangan dibuka ke publik.
+Port 8080 dan 5433 sengaja tidak dibuka. Dengan `APP_BIND=127.0.0.1` di `.env`,
+keduanya hanya bisa diakses dari dalam VPS.
+
+### 3.9 Verifikasi setelah pindah
+
+```bash
+curl -s -o /dev/null -w "%{http_code}
+" https://aduan.aispektra.com/up          # 200
+curl -s -o /dev/null -w "%{http_code}
+" https://aduan.aispektra.com/login       # 200
+docker compose exec app php artisan schedule:list                                 # impor jalan + cadangan
+docker compose exec app php artisan db:backup                                     # berjalan tanpa error
+```
+
+Lalu periksa lewat browser: masuk sebagai operator, buka satu aduan, dan pastikan
+foto lama tetap tampil. Terakhir, login aplikasi mobile memakai domain ini.
+
+### 3.10 Matikan mesin lokal (setelah VPS terbukti baik)
+
+Jangan langsung dimatikan. Jalankan keduanya beberapa hari, lalu:
+
+```bash
+# di komputer lokal
+docker compose --profile tunnel down
+```
+
+Volume `db-data` dan `app-storage` tetap ada, jadi data lokal masih bisa dipakai
+sebagai cadangan terakhir.
+
+### 3.11 Bila terjadi masalah (rollback)
+
+1. Kembalikan DNS ke CNAME tunnel lama dan nyalakan lagi tunnel di PC:
+   `docker compose --profile tunnel up -d`.
+2. Data di VPS tidak hilang; perbaiki di sana lalu ulangi 3.7.
 
 ---
 
@@ -218,6 +349,71 @@ Port 8080 dan 5433 cukup diakses lokal VPS; jangan dibuka ke publik.
 | Hentikan + hapus data | `docker compose down -v` (DB dan foto hilang) |
 | Update kode | `git pull && docker compose build app && docker compose up -d` |
 
+### Penjadwal tugas (scheduler)
+
+Service `scheduler` menjalankan `php artisan schedule:work`, sehingga tugas terjadwal
+berjalan tanpa cron host:
+
+- Impor jaringan jalan OSM (`roads:import`) setiap tanggal 1 pukul 02.00 WITA.
+- Cadangan database + foto (`db:backup`) setiap hari pukul 01.00 WITA.
+- Hasil impor ditulis ke volume `geojson-data` yang dipakai bersama oleh `app`,
+  jadi peta langsung memakai data terbaru tanpa rebuild image.
+
+### Cadangan (backup) dan pemulihan
+
+Cadangan disimpan di `storage/app/backups` (volume `app-storage`) dan terdiri dari
+dua berkas berpasangan untuk setiap kali jalan:
+
+- `db-YYYYmmdd-HHMMSS.sql.gz` — dump PostgreSQL
+- `foto-YYYYmmdd-HHMMSS.tar.gz` — folder `complaints/` dan `resolutions/`
+
+Dump database saja tidak cukup: foto hidup di volume terpisah, sehingga laporan akan
+kehilangan gambarnya bila hanya DB yang dipulihkan. Retensi bawaan 7 hari.
+
+```bash
+docker compose exec app php artisan db:backup                    # cadangkan sekarang
+docker compose exec app php artisan db:backup --out=/mnt/usb     # ke drive eksternal
+docker compose exec app php artisan db:restore storage/app/backups/db-20261124-010000.sql.gz
+docker compose exec app php artisan db:restore <berkas> --force   # tanpa konfirmasi
+```
+
+**Cadangan di volume yang sama tidak melindungi dari kerusakan disk.** Untuk produksi,
+jalankan `db:backup --out=/path/di-luar-server` (drive eksternal atau folder yang
+disinkronkan) atau salin folder `storage/app/backups` ke mesin lain secara berkala.
+
+Memulihkan foto (hanya bila berkasnya benar-benar hilang — aplikasi tidak pernah
+menimpanya):
+
+```bash
+docker compose exec app tar -xzf storage/app/backups/foto-20261124-010000.tar.gz -C storage/app/public
+```
+
+`db:restore` selalu memulihkan ke database yang dikonfigurasi di `.env`. Konfigurasi
+Laravel di-cache saat container start, jadi `docker compose exec -e DB_DATABASE=nama_lain`
+**tidak** mengubah sasaran restore. Untuk mencoba dump ke database lain (mis. uji coba
+pemulihan), pakai `psql` langsung:
+
+```bash
+docker compose exec db createdb -U postgres sik_uji
+docker compose exec app sh -c 'cat storage/app/backups/db-*.sql.gz' \
+  | docker compose exec -T db sh -c 'gunzip -c | psql -U postgres -d sik_uji -v ON_ERROR_STOP=1'
+docker compose exec db dropdb -U postgres sik_uji
+```
+
+Cek status dan jalankan manual:
+
+```bash
+docker compose ps scheduler
+docker compose exec scheduler php artisan schedule:list
+docker compose exec app php artisan roads:import   # impor manual kapan saja
+```
+
+Bila memakai VPS tanpa service scheduler (mis. hanya cron host), tambahkan satu baris cron:
+
+```
+* * * * * cd /path/ke/proyek && docker compose exec -T app php artisan schedule:run >> /dev/null 2>&1
+```
+
 ### Backup database
 
 ```bash
@@ -239,15 +435,44 @@ docker run --rm -v si-appik_app-storage:/data -v "$PWD":/backup alpine \
 
 ---
 
-## 6. Menghubungkan aplikasi mobile
+## 5c. Layar monitoring ruang kendali
 
-Aplikasi tidak perlu di-build ulang. Di aplikasi: **Profil -> Alamat Server API**,
-isi `https://aduan.kolakautara.go.id` (aplikasi menambahkan `/api/v1` sendiri).
-Untuk build baru, ubah juga default di `mobile/lib/core/config/app_config.dart`.
+`/monitoring` dibuka tanpa login dan tanpa sidebar, untuk TV/monitor besar di ruang
+kendali. Isinya agregat (tanpa nama, nomor HP, atau surel pelapor) dan diperbarui
+otomatis tiap 30 detik:
+
+- `/monitoring` — halaman layar penuh
+- `/monitoring/data` — JSON sumber pembaruan
+
+Bila perlu dibatasi, tambahkan middleware/token pada route group `monitoring` di
+`routes/web.php`.
 
 ---
 
-## 7. Troubleshooting
+## 6. Menghubungkan aplikasi mobile
+
+Aplikasi tidak perlu di-build ulang. Di aplikasi: **Profil -> Alamat Server API**,
+isi alamat server (aplikasi menambahkan `/api/v1` sendiri). Alamat bawaan saat ini
+`https://aduan.aispektra.com`; untuk build baru ubah `mobile/lib/core/config/app_config.dart`.
+
+---
+
+## 7. Log dan penyimpanan bukti foto
+
+- Log ditulis ke `storage/logs/laravel.log` **dan** ke stderr container
+  (`LOG_STACK=single,stderr`), sehingga error terlihat lewat `docker compose logs -f app`
+  tanpa perlu masuk ke dalam container.
+- Entrypoint mengembalikan kepemilikan `storage/logs` ke `www-data` setiap start.
+  Tanpa itu, `php artisan migrate` yang berjalan sebagai root meninggalkan
+  `laravel.log` milik root dan Apache gagal menulis log (error produksi tidak tercatat).
+- Bukti foto hanya disimpan sebagai berkas di disk (`storage/app/public/complaints`).
+  Kolom `complaint_photos.file_data` tidak lagi diisi karena duplikat base64 membuat
+  tabel dan backup membengkak. Kolomnya tetap ada agar foto lama masih bisa disajikan
+  bila berkasnya hilang. Dijaga oleh `tests/Feature/PhotoStorageTest.php`.
+
+---
+
+## 8. Troubleshooting
 
 | Gejala | Penyebab dan solusi |
 | :--- | :--- |
@@ -262,7 +487,7 @@ Untuk build baru, ubah juga default di `mobile/lib/core/config/app_config.dart`.
 
 ---
 
-## 8. Hasil uji di mesin ini
+## 9. Hasil uji di mesin ini
 
 ```
 docker compose ps          app healthy (8080), db healthy (5433)

@@ -14,6 +14,8 @@ class UserModel {
   final bool isAnonymous;
   final bool needsFirstLoginSetup;
   final bool isActive;
+  final bool isFieldSupervisor;
+  final String? fieldPositionLabel;
 
   UserModel({
     required this.id,
@@ -25,7 +27,20 @@ class UserModel {
     this.isAnonymous = false,
     this.needsFirstLoginSetup = false,
     this.isActive = true,
+    this.isFieldSupervisor = false,
+    this.fieldPositionLabel,
   });
+
+  bool get isFieldUser => role == 'PETUGAS' || role == 'PENGAWAS';
+
+  String get fieldRoleLabel {
+    if (fieldPositionLabel != null && fieldPositionLabel!.isNotEmpty) {
+      return fieldPositionLabel!;
+    }
+    return (role == 'PENGAWAS' || isFieldSupervisor)
+        ? 'Pengawas Lapangan'
+        : 'Personil Lapangan';
+  }
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final rawActive = json['is_active'];
@@ -34,6 +49,11 @@ class UserModel {
         : (rawActive is bool
             ? rawActive
             : (rawActive == 1 || rawActive.toString() == '1' || rawActive.toString().toLowerCase() == 'true'));
+
+    final rawSupervisor = json['is_field_supervisor'];
+    final isSupervisor = rawSupervisor is bool
+        ? rawSupervisor
+        : (rawSupervisor == 1 || rawSupervisor?.toString() == '1' || rawSupervisor?.toString().toLowerCase() == 'true');
 
     return UserModel(
       id: json['id'] ?? 0,
@@ -45,6 +65,8 @@ class UserModel {
       isAnonymous: json['is_anonymous'] ?? false,
       needsFirstLoginSetup: json['needs_first_login_setup'] ?? false,
       isActive: active,
+      isFieldSupervisor: isSupervisor,
+      fieldPositionLabel: json['field_position_label']?.toString(),
     );
   }
 
@@ -58,6 +80,8 @@ class UserModel {
         'is_anonymous': isAnonymous,
         'needs_first_login_setup': needsFirstLoginSetup,
         'is_active': isActive,
+        'is_field_supervisor': isFieldSupervisor,
+        'field_position_label': fieldPositionLabel,
       };
 
   UserModel copyWith({
@@ -69,6 +93,8 @@ class UserModel {
     String? role,
     bool? isAnonymous,
     bool? needsFirstLoginSetup,
+    bool? isFieldSupervisor,
+    String? fieldPositionLabel,
     bool clearAvatar = false,
   }) {
     return UserModel(
@@ -80,6 +106,8 @@ class UserModel {
       role: role ?? this.role,
       isAnonymous: isAnonymous ?? this.isAnonymous,
       needsFirstLoginSetup: needsFirstLoginSetup ?? this.needsFirstLoginSetup,
+      isFieldSupervisor: isFieldSupervisor ?? this.isFieldSupervisor,
+      fieldPositionLabel: fieldPositionLabel ?? this.fieldPositionLabel,
     );
   }
 }
