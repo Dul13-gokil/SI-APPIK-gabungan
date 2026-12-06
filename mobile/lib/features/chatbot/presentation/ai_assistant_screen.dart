@@ -38,6 +38,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
   String? _sessionId;
   bool _isLoading = false;
   bool _isPetugas = false;
+  String _fieldRoleLabel = 'Personil Lapangan';
 
   @override
   void initState() {
@@ -49,7 +50,10 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
     final user = await _authService.getCurrentUser();
     if (mounted) {
       setState(() {
-        _isPetugas = user?.role == 'PETUGAS';
+        _isPetugas = user?.isFieldUser == true;
+        if (user != null && user.isFieldUser) {
+          _fieldRoleLabel = user.fieldRoleLabel;
+        }
       });
     }
     await _initChatSession();
@@ -71,8 +75,8 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       if (res.statusCode == 201 && res.data['data'] != null) {
         final data = res.data['data'];
         final initialText = _isPetugas
-            ? 'Halo, saya **Asisten Teknis SI-APPIK** Kabupaten.\n\nSaya siap membantu Anda seputar:\n• **Cara Mengambil Tugas** & mulai pengerjaan SPK\n• **Aturan Kuota 3 Tugas** & batas waktu penanganan (SLA)\n• **Tips Foto Bukti Validasi** hasil perbaikan lapangan\n• **Aktivasi Akun, OTP & Ganti Kata Sandi**\n• Lacak status tiket (ketik kode seperti `0003/ringan/2026`)\n\nAda yang bisa saya bantu hari ini?'
-            : 'Halo! Saya **Asisten SI-APPIK** Kabupaten.\n\nSaya siap membantu Anda seputar:\n• **Panduan Lapor** (Metode AI YOLOv8 atau Manual)\n• **Beda Tipe** laporan *Titik (Ringan)* vs *Ruas Jalan (Berat)*\n• **Verifikasi OTP & Ganti Kata Sandi**\n• **Wilayah & SLA** penanganan 15 kecamatan Kabupaten\n• Lacak status laporan (ketik kode seperti `0003/ringan/2026`)\n\nAda yang ingin Anda tanyakan?';
+            ? 'Halo $_fieldRoleLabel, saya **Asisten Teknis SI-APPIK (Gemini AI)** Kabupaten Kolaka Utara.\n\nSaya siap membantu Anda seputar:\n• **Cara Mengambil Tugas** & mulai pengerjaan SPK\n• **Aturan Kuota 3 Tugas** & batas waktu penanganan (SLA)\n• **Validasi Foto AI & Radius 50 Meter** hasil perbaikan lapangan\n• **Aktivasi Akun, OTP & Ganti Kata Sandi**\n• Lacak status tiket (ketik kode seperti `0003/ringan/2026`)\n\nAda yang bisa saya bantu hari ini?'
+            : 'Halo! Saya **Asisten SI-APPIK (Gemini AI)** Kabupaten Kolaka Utara.\n\nSaya siap membantu Anda seputar:\n• **Panduan Lapor** (Triase AI Gemini atau Manual)\n• **Beda Tipe** laporan *Titik (Ringan)* vs *Ruas Jalan (Berat)*\n• **Verifikasi OTP & Ganti Kata Sandi**\n• **Wilayah & SLA** penanganan 15 kecamatan Kabupaten Kolaka Utara\n• Lacak status laporan (ketik kode seperti `0003/ringan/2026`)\n\nAda yang ingin Anda tanyakan?';
 
         setState(() {
           _sessionId = data['session_id'].toString();
@@ -317,7 +321,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           'Aplikasi ini merupakan platform digital resmi Pemerintah Kabupaten (Dinas PUPR & PRKP) untuk partisipasi aktif warga dalam mempercepat penanganan fasilitas umum rusak.\n\n'
           '🌟 **Fitur-Fitur Utama:**\n'
           '• 🤖 **AI Computer Vision (YOLOv8):** Memeriksa foto kerusakan (lubang jalan, retakan, lampu PJU) dan mendeteksi kondisi jalan secara otomatis.\n'
-          '• 🛣️ **2 Skema Laporan:** Kerusakan Ringan (< 500m, 1 titik GPS) dan Kerusakan Berat (≥ 500m, rute 2 titik GPS awal & akhir).\n'
+          '• 🛣️ **2 Skema Laporan:** Kerusakan Titik (< 500m, 1 titik GPS) dan Kerusakan Berat (≥ 500m, rute 2 titik GPS awal & akhir).\n'
           '• 📍 **Geofencing Kabupaten:** Menolak otomatis lokasi di luar batas administratif 15 kecamatan Kabupaten.\n'
           '• ⏱️ **Transparansi SLA:** Batas waktu penanganan terukur (Jembatan 24 jam, Jalan berlubang 48 jam, Lampu PJU 72 jam).\n'
           '• 🔒 **Privasi Terjaga:** Nomor HP pelapor disamarkan untuk sesama warga demi kenyamanan privasi.\n'
@@ -374,7 +378,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
 
     if (lower.contains('beda') || lower.contains('ruas') || lower.contains('titik') || lower.contains('500') || lower.contains('panjang') || lower.contains('ringan') || lower.contains('berat')) {
       return '🛣️ **Perbedaan 2 Tipe Pelaporan Kerusakan:**\n\n'
-          '1. **Kerusakan Ringan (< 500m):**\n'
+          '1. **Kerusakan Titik (< 500m):**\n'
           '• Untuk lubang/retak jalan lokal, lampu PJU padam, atau fasilitas umum.\n'
           '• Cukup tentukan **1 titik koordinat GPS** di peta.\n'
           '• Didukung AI YOLOv8 mendeteksi lubang, retakan, lampu, fasilitas umum, dan jalan mulus.\n\n'
@@ -445,7 +449,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             '• 📱 **Tentang Aplikasi** (fitur unggulan & sistem pengaduan)\n'
             '• ✉️ **Cara Verifikasi OTP** (kode OTP pendaftaran & akun)\n'
             '• 🔑 **Lupa / Ganti Password** (ubah & reset kata sandi)\n'
-            '• 🛣️ **Beda Kerusakan Ringan vs Berat** (titik vs ruas jalan)\n'
+            '• 🛣️ **Beda Kerusakan Titik vs Berat** (titik vs ruas jalan)\n'
             '• 🤖 **Tips Foto AI Computer Vision** (deteksi otomatis foto)\n'
             '• ⏱️ **Standar waktu pengerjaan dinas (SLA)**\n'
             '• 📍 **Batas wilayah 15 Kecamatan Kabupaten**\n'
@@ -519,7 +523,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                         _buildQuickChip('Cara Verifikasi OTP'),
                         _buildQuickChip('Lupa / Ganti Password'),
                         _buildQuickChip('Panduan Cara Lapor'),
-                        _buildQuickChip('Beda Kerusakan Ringan vs Berat'),
+                        _buildQuickChip('Beda Kerusakan Titik vs Berat'),
                         _buildQuickChip('Tips Foto AI Computer Vision'),
                         _buildQuickChip('Berapa lama penanganan (SLA)?'),
                         _buildQuickChip('15 Kecamatan Kabupaten'),

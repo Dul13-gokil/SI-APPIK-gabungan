@@ -75,30 +75,29 @@
 
 <!-- Pemantauan Kinerja Lintas Role (Pengawas Lapangan per Regu/Individu & Operator PUPR) -->
 <div class="space-y-5 mt-5">
-    <!-- 1. Header Responsif Kinerja Pengawas Lapangan (Rapi di Mobile & 1 Baris di Desktop) -->
-    <div class="card-white rounded-2xl p-4 sm:p-5 bg-white border border-[#E2E8F0] shadow-xs space-y-3 xl:space-y-0">
+    <!-- 1. Header Responsif Kinerja Personil Lapangan (1:1 FigCraft Blue & Cream V2) -->
+    <div class="rounded-[12px] p-4 sm:px-5 bg-white border border-[#E6E2D8] space-y-3 xl:space-y-0">
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div class="flex items-center justify-between gap-2.5 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] flex items-center justify-center shrink-0">
+                    <div class="w-10 h-10 rounded-[10px] bg-[#EAF2FA] text-[#3368A0] flex items-center justify-center shrink-0">
                         <i data-lucide="hard-hat" class="w-4 h-4"></i>
                     </div>
                     <div class="min-w-0">
-                        <h3 class="font-outfit font-bold text-sm sm:text-base text-[#0F172A] truncate">Kinerja Pengawas Lapangan</h3>
-                        <p class="text-[11px] font-semibold text-[#64748B]">Periode: {{ $selectedPeriodLabel }}</p>
+                        <h3 class="font-outfit font-bold text-[15px] sm:text-[16px] text-[#183654] truncate">Kinerja Personil Lapangan</h3>
+                        <p class="text-[11px] font-semibold text-[#49637A]">Periode: {{ $selectedPeriodLabel }}</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Baris Kontrol Filter, Tab & Aksi (Tertata Rapi di Mobile maupun Desktop) -->
+            <!-- Baris Kontrol Filter, Tab & Aksi -->
             <div class="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-center gap-2 w-full xl:w-auto">
-                <!-- Dropdown Periode Pill (Desain Kalender Biru) + Filter Regu/Individu -->
                 <div class="grid grid-cols-2 sm:flex items-center gap-2">
-                    <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] w-full sm:w-auto shrink-0">
-                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#2563EB] shrink-0"></i>
+                    <div class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] w-full sm:w-auto shrink-0">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#3368A0] shrink-0"></i>
                         <select id="execFieldPerfPeriod" onchange="changeExecPerfPeriod(this.value, 'field')"
-                            class="bg-transparent text-xs font-bold text-[#0F172A] focus:outline-none cursor-pointer pr-1 w-full sm:w-auto"
-                            aria-label="Pilih Periode Kinerja Pengawas Lapangan">
+                            class="bg-transparent text-xs font-semibold text-[#183654] focus:outline-none cursor-pointer pr-1 w-full sm:w-auto"
+                            aria-label="Pilih Periode Kinerja Personil Lapangan">
                             @foreach($availablePeriods as $per)
                                 <option value="{{ $per['value'] }}" {{ $selectedPeriod === $per['value'] ? 'selected' : '' }}>
                                     {{ $per['label'] }}

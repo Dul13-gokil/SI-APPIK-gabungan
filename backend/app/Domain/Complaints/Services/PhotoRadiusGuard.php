@@ -14,27 +14,27 @@ use App\Models\SystemSetting;
 class PhotoRadiusGuard
 {
     /**
-     * Toleransi akurasi GPS ponsel di perkotaan. Tanpa ini petugas yang jujur
-     * sering gagal hanya karena titik GPS bergeser beberapa puluh meter.
-     * shortcut: toleransi tetap 25 m, ubah ke SystemSetting bila perlu dikalibrasi per wilayah.
+     * Radius default 50 meter untuk kerusakan titik (ringan/minor).
+     * Ruas panjang (major) memakai skema verifikasi koridor/segmen terpisah.
      */
-    public const GPS_TOLERANCE_M = 25;
+    public const DEFAULT_POINT_RADIUS_M = 50;
 
     /**
      * @throws PhotoRadiusException
      */
     public function assertWithinRadius(Complaint $complaint, ?float $lat, ?float $lon): void
     {
+        // Berlaku untuk kerusakan titik (ringan/minor); ruas panjang (major) tidak dibatasi 1 titik 50m.
+        if (strtolower((string) ($complaint->damage_type ?? 'minor')) === 'major') {
+            return;
+        }
+
         // Aduan tanpa koordinat tidak dapat diperiksa; jangan blokir pekerjaan.
         if ($complaint->latitude === null || $complaint->longitude === null) {
             return;
         }
 
         if ($lat === null || $lon === null) {
-            // APK lama belum mengirim lokasi. Bila wajib, tolak; bila tidak, izinkan
-            // tetapi tanpa titik foto (tercatat di riwayat status sebagai bukti tanpa lokasi).
-            // shortcut: default longgar sampai APK baru tersebar; set
-            // photo_radius_require_location=true setelah rollout untuk menegakkan penuh.
             if (SystemSetting::get('photo_radius_require_location', false)) {
                 throw PhotoRadiusException::locationMissing();
             }
@@ -42,10 +42,10 @@ class PhotoRadiusGuard
             return;
         }
 
-        $radius = (int) ($complaint->radius_m ?: 20);
+        $radius = max(self::DEFAULT_POINT_RADIUS_M, (int) ($complaint->radius_m ?: self::DEFAULT_POINT_RADIUS_M));
         $distance = $this->distanceMeters((float) $complaint->latitude, (float) $complaint->longitude, $lat, $lon);
 
-        if ($distance > $radius + self::GPS_TOLERANCE_M) {
+        if ($distance > $radius) {
             throw PhotoRadiusException::outside($distance, $radius);
         }
     }

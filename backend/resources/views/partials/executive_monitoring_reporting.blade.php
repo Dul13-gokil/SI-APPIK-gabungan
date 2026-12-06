@@ -84,14 +84,14 @@
     $printerUser = auth()->user();
     $printerRoleLabel = match($printerUser?->role) {
         'SUPERADMIN', 'ADMIN' => 'Super Administrator',
-        'KEPALA_DAERAH', 'BUPATI' => 'Kepala Daerah (Bupati)',
+        'KEPALA_DAERAH', 'BUPATI' => 'Kepala Dinas',
         'OPERATOR' => 'Operator Verifikasi PUPR',
         default => 'Pejabat Berwenang',
     };
     $docNumber = 'LAP-PUPR/' . ($selectedReportPeriod === 'all' ? now()->format('Y/m') : str_replace('-', '/', $selectedReportPeriod)) . '/' . str_pad((string)($summary['total'] ?? 0), 3, '0', STR_PAD_LEFT);
     $totalRep = max(1, (int)($summary['total'] ?? 0));
     $minorPct = ($minorCount + $majorCount) > 0 ? round(($minorCount / ($minorCount + $majorCount)) * 100) : 100;
-    $reportTeams = isset($teams) ? $teams : \App\Models\Team::with('leader')->get();
+    $reportTeams = isset($teams) ? $teams : \App\Models\Team::with('leader')->orderBy('code')->orderBy('id')->get();
 @endphp
 
 @php
@@ -100,22 +100,22 @@
         : 'infra';
 @endphp
 
-<!-- 0. SUB-MENU HEADER LAPORAN KINERJA (1 Baris Penuh di Mobile & Desktop — Seragam Admin, Operator, & Kepala Daerah) -->
-<div class="grid grid-cols-3 sm:inline-flex items-center gap-1.5 sm:gap-2 mb-4 no-print">
+<!-- 0. SUB-MENU HEADER LAPORAN KINERJA (1:1 FigCraft Blue & Cream V2 — Seragam Admin, Kepala Dinas & Operator) -->
+<div class="grid grid-cols-3 sm:inline-flex items-center gap-1.5 sm:gap-2.5 mb-4 no-print">
     <button type="button" id="execPerfTabBtn-infra" onclick="switchExecPerfTab('infra')"
-        class="px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap {{ $activeExecSubtab === 'infra' ? 'font-bold bg-[#2563EB] text-white' : 'font-semibold bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]' }}">
+        class="h-[36px] px-2 sm:px-4 rounded-[8px] text-[11px] sm:text-[12px] transition cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap {{ $activeExecSubtab === 'infra' ? 'font-bold bg-[#3368A0] text-white' : 'font-semibold bg-white text-[#183654] border border-[#E6E2D8] hover:border-[#3368A0]' }}">
         <i data-lucide="building-2" class="w-3.5 h-3.5 shrink-0"></i>
         <span class="sm:hidden truncate">Infrastruktur</span>
         <span class="hidden sm:inline">Kinerja Infrastruktur</span>
     </button>
     <button type="button" id="execPerfTabBtn-field" onclick="switchExecPerfTab('field')"
-        class="px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap {{ $activeExecSubtab === 'field' ? 'font-bold bg-[#2563EB] text-white' : 'font-semibold bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]' }}">
+        class="h-[36px] px-2 sm:px-4 rounded-[8px] text-[11px] sm:text-[12px] transition cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap {{ $activeExecSubtab === 'field' ? 'font-bold bg-[#3368A0] text-white' : 'font-semibold bg-white text-[#183654] border border-[#E6E2D8] hover:border-[#3368A0]' }}">
         <i data-lucide="hard-hat" class="w-3.5 h-3.5 shrink-0"></i>
-        <span class="sm:hidden truncate">Pekerja Lap.</span>
-        <span class="hidden sm:inline">Kinerja Pengawas Lapangan</span>
+        <span class="sm:hidden truncate">Personil Lap.</span>
+        <span class="hidden sm:inline">Kinerja Personil Lapangan</span>
     </button>
     <button type="button" id="execPerfTabBtn-operator" onclick="switchExecPerfTab('operator')"
-        class="px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap {{ $activeExecSubtab === 'operator' ? 'font-bold bg-[#2563EB] text-white' : 'font-semibold bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]' }}">
+        class="h-[36px] px-2 sm:px-4 rounded-[8px] text-[11px] sm:text-[12px] transition cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap {{ $activeExecSubtab === 'operator' ? 'font-bold bg-[#3368A0] text-white' : 'font-semibold bg-white text-[#183654] border border-[#E6E2D8] hover:border-[#3368A0]' }}">
         <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
         <span class="sm:hidden truncate">Operator</span>
         <span class="hidden sm:inline">Kinerja Operator</span>
@@ -123,29 +123,28 @@
 </div>
 
 <div id="execPerfTabPanel-infra" class="{{ $activeExecSubtab === 'infra' ? '' : 'hidden' }} space-y-4">
-<!-- 1. TOOLBAR AKSI LAPORAN RESMI (PDF) — SI-APPIK V2 -->
-<div class="card-white rounded-[20px] p-4 sm:p-5 bg-white border border-[#E2E8F0] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<!-- 1. TOOLBAR AKSI LAPORAN RESMI (PDF) — 1:1 FigCraft Blue & Cream V2 -->
+<div class="rounded-[12px] p-4 sm:px-5 bg-white border border-[#E6E2D8] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
     <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
+        <div class="w-10 h-10 rounded-[10px] bg-[#EAF2FA] text-[#3368A0] flex items-center justify-center shrink-0">
             <i data-lucide="file-check-2" class="w-5 h-5"></i>
         </div>
         <div class="min-w-0 space-y-0.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#2563EB] block truncate">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#3368A0] block truncate">
                 Dokumen Rekapitulasi &bull; Dinas PUPR &bull; {{ $docNumber }}
             </span>
-            <h3 class="font-outfit font-bold text-base sm:text-lg text-[#0F172A] tracking-tight leading-snug">
+            <h3 class="font-outfit font-bold text-[16px] text-[#183654] tracking-tight leading-snug">
                 Laporan &amp; Evaluasi Kinerja Infrastruktur
             </h3>
         </div>
     </div>
 
-    <!-- Filter Periode (Bulan & Tahun) + Tombol Aksi & Pilih Format Dokumen -->
+    <!-- Filter Periode + Tombol Aksi & Pilih Format Dokumen -->
     <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full xl:w-auto shrink-0 flex-wrap">
-        <!-- Filter Periode Bulan & Tahun (Hanya periode yang memiliki laporan masuk) -->
-        <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] w-full sm:w-auto">
-            <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#2563EB] shrink-0"></i>
+        <div class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[8px] bg-[#FAF8F4] border border-[#E6E2D8] w-full sm:w-auto">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#3368A0] shrink-0"></i>
             <select id="reportPeriodSelect" onchange="applyReportPeriodFilter(this.value)"
-                class="bg-transparent text-xs font-bold text-[#0F172A] focus:outline-none cursor-pointer pr-1 w-full sm:w-auto"
+                class="bg-transparent text-xs font-semibold text-[#183654] focus:outline-none cursor-pointer pr-1 w-full sm:w-auto"
                 aria-label="Pilih Periode Bulan dan Tahun Laporan">
                 <option value="all" {{ $selectedReportPeriod === 'all' ? 'selected' : '' }}>Semua Periode</option>
                 @foreach($availableReportPeriods as $ymVal => $ymLabel)
@@ -154,27 +153,16 @@
             </select>
         </div>
 
-        <div class="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0] w-full sm:w-auto" role="group" aria-label="Pilih Format Laporan">
-            <button type="button" onclick="setReportFormat('professional')" data-format-btn="professional"
-                class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer text-center bg-white text-[#2563EB] border border-[#E2E8F0]">
-                Profesional
-            </button>
-            <button type="button" onclick="setReportFormat('ats')" data-format-btn="ats"
-                class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer text-center text-[#475569] hover:text-[#0F172A] border border-transparent">
-                Format ATS
-            </button>
-        </div>
-
         <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             <button type="button" onclick="openReportPreviewModal()"
-                class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] hover:bg-slate-100 text-[#334155] border border-[#E2E8F0] transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
-                <i data-lucide="eye" class="w-4 h-4 text-[#2563EB] shrink-0"></i>
+                class="h-[34px] px-3.5 rounded-[8px] text-xs font-semibold bg-white hover:bg-[#FAF8F4] text-[#183654] border border-[#E6E2D8] transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                <i data-lucide="eye" class="w-3.5 h-3.5 text-[#3368A0] shrink-0"></i>
                 <span>Pratinjau</span>
             </button>
 
             <button type="button" onclick="printOfficialReportPdf()"
-                class="px-4 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
-                <i data-lucide="printer" class="w-4 h-4 shrink-0"></i>
+                class="h-[34px] px-4 rounded-[8px] text-xs font-bold bg-[#3368A0] hover:bg-[#183654] text-white transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                <i data-lucide="printer" class="w-3.5 h-3.5 shrink-0"></i>
                 <span>Cetak PDF</span>
             </button>
         </div>
@@ -183,40 +171,39 @@
 
 <!-- 2. 4-CARD EXECUTIVE PERFORMANCE KPI STRIP -->
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    <div class="rounded-2xl p-4 bg-white border border-[#E2E8F0] space-y-1">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">Total Aduan Masuk</span>
-        <span class="font-outfit font-bold text-2xl text-[#0F172A] block">{{ $summary['total'] ?? 0 }} Laporan</span>
-        <span class="text-[11px] text-[#64748B] block">Periode: {{ $repPeriodLabel }}</span>
+    <div class="rounded-[12px] p-4 sm:px-5 bg-white border border-[#E6E2D8] space-y-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-[#49637A] block">Total Aduan Masuk</span>
+        <span class="font-outfit font-extrabold text-[22px] text-[#183654] block">{{ $summary['total'] ?? 0 }} Laporan</span>
+        <span class="text-[11px] text-[#49637A] block">Periode: {{ $repPeriodLabel }}</span>
     </div>
 
-    <div class="rounded-2xl p-4 bg-white border border-[#E2E8F0] space-y-1">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">Tingkat Penyelesaian</span>
-        <span class="font-outfit font-bold text-2xl text-[#10B981] block">{{ $summary['completion_rate'] ?? 0 }}%</span>
-        <span class="text-[11px] text-[#64748B] block">{{ $summary['completed'] ?? 0 }} dari {{ $summary['total'] ?? 0 }} aduan tuntas</span>
+    <div class="rounded-[12px] p-4 sm:px-5 bg-white border border-[#E6E2D8] space-y-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-[#49637A] block">Tingkat Penyelesaian</span>
+        <span class="font-outfit font-extrabold text-[22px] text-[#047857] block">{{ $summary['completion_rate'] ?? 0 }}%</span>
+        <span class="text-[11px] text-[#49637A] block">{{ $summary['completed'] ?? 0 }} dari {{ $summary['total'] ?? 0 }} aduan tuntas</span>
     </div>
 
-    <div class="rounded-2xl p-4 bg-white border border-[#E2E8F0] space-y-1">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">Kepatuhan SLA (&le; {{ $sopTargetDays }} Hari)</span>
-        <span class="font-outfit font-bold text-2xl text-[#2563EB] block">{{ $slaComplianceRate }}%</span>
-        <span class="text-[11px] text-[#64748B] block">Rata-rata {{ $avgDays }} hari / aduan</span>
+    <div class="rounded-[12px] p-4 sm:px-5 bg-white border border-[#E6E2D8] space-y-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-[#49637A] block">Kepatuhan SLA (&le; {{ $sopTargetDays }} Hari)</span>
+        <span class="font-outfit font-extrabold text-[22px] text-[#3368A0] block">{{ $slaComplianceRate }}%</span>
+        <span class="text-[11px] text-[#49637A] block">Rata-rata {{ $avgDays }} hari / aduan</span>
     </div>
 
-    <div class="rounded-2xl p-4 bg-white border border-[#E2E8F0] space-y-1">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">Klasifikasi Kerusakan</span>
-        <span class="font-outfit font-bold text-xl text-[#0F172A] block pt-0.5">{{ $minorCount }} Ringan / {{ $majorCount }} Berat</span>
-        <span class="text-[11px] text-[#64748B] block">{{ $minorPct }}% kerusakan titik minor</span>
+    <div class="rounded-[12px] p-4 sm:px-5 bg-white border border-[#E6E2D8] space-y-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-[#49637A] block">Klasifikasi Kerusakan</span>
+        <span class="font-outfit font-extrabold text-[20px] text-[#183654] block pt-0.5">{{ $minorCount }} Titik / {{ $majorCount }} Berat</span>
+        <span class="text-[11px] text-[#49637A] block">{{ $minorPct }}% kerusakan titik minor</span>
     </div>
 </div>
 
-<!-- 3. BARIS ANALITIK: STATUS SIKLUS PENANGANAN (7 KOLOM) & SEBARAN KATEGORI (5 KOLOM) -->
+<!-- 3. BARIS ANALITIK: STATUS SIKLUS PENANGANAN & SEBARAN KATEGORI -->
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-    <!-- Kiri: Status Progres Siklus Penanganan -->
-    <div class="lg:col-span-7 rounded-[20px] p-5 bg-white border border-[#E2E8F0] flex flex-col justify-between space-y-4">
+    <div class="lg:col-span-7 rounded-[12px] p-5 bg-white border border-[#E6E2D8] flex flex-col justify-between space-y-4">
         <div class="flex items-center justify-between gap-2">
-            <h3 class="font-outfit font-bold text-[15px] text-[#0F172A]">
+            <h3 class="font-outfit font-bold text-[15px] text-[#183654]">
                 Status Progres Siklus Penanganan Pengaduan
             </h3>
-            <span class="text-xs font-bold text-[#2563EB]">
+            <span class="text-[11.5px] font-bold text-[#3368A0]">
                 Total: {{ $summary['total'] ?? 0 }} Laporan
             </span>
         </div>
@@ -224,10 +211,10 @@
         @php
             $stageRows = [
                 ['label' => 'Verifikasi', 'count' => $summary['pending'] ?? 0, 'color' => '#EF4444'],
-                ['label' => 'Ditugaskan', 'count' => $summary['dispatched'] ?? 0, 'color' => '#2563EB'],
-                ['label' => 'Dikerjakan', 'count' => $summary['in_progress'] ?? 0, 'color' => '#F59E0B'],
-                ['label' => 'Pemeriksaan AI', 'count' => $summary['waiting_verification'] ?? 0, 'color' => '#F59E0B'],
-                ['label' => 'Selesai', 'count' => $summary['completed'] ?? 0, 'color' => '#10B981'],
+                ['label' => 'Ditugaskan', 'count' => $summary['dispatched'] ?? 0, 'color' => '#3368A0'],
+                ['label' => 'Dikerjakan', 'count' => $summary['in_progress'] ?? 0, 'color' => '#D97706'],
+                ['label' => 'Pemeriksaan AI', 'count' => $summary['waiting_verification'] ?? 0, 'color' => '#D97706'],
+                ['label' => 'Selesai', 'count' => $summary['completed'] ?? 0, 'color' => '#047857'],
                 ['label' => 'Ditolak', 'count' => $summary['rejected'] ?? 0, 'color' => '#DC2626'],
             ];
         @endphp
@@ -236,15 +223,15 @@
             @foreach($stageRows as $st)
                 @php $pct = ($summary['total'] ?? 0) > 0 ? round(($st['count'] / $totalRep) * 100) : 0; @endphp
                 <div class="grid grid-cols-12 items-center gap-3">
-                    <div class="col-span-4 sm:col-span-3 text-xs font-semibold text-[#334155]">
+                    <div class="col-span-4 sm:col-span-3 text-xs font-medium text-[#49637A]">
                         {{ $st['label'] }}
                     </div>
                     <div class="col-span-5 sm:col-span-6">
-                        <div class="w-full h-2.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                        <div class="w-full h-2 rounded-full bg-[#F2EFE7] overflow-hidden">
                             <div class="h-full rounded-full transition-all duration-300" style="width: {{ $pct }}%; background-color: {{ $st['color'] }};"></div>
                         </div>
                     </div>
-                    <div class="col-span-3 text-right text-[11px] font-bold {{ $pct > 0 ? 'text-[#0F172A]' : 'text-[#64748B]' }} whitespace-nowrap">
+                    <div class="col-span-3 text-right text-[11.5px] font-bold {{ $pct > 0 ? 'text-[#183654]' : 'text-[#49637A]' }} whitespace-nowrap">
                         {{ $st['count'] }} dari {{ $summary['total'] ?? 0 }} ({{ $pct }}%)
                     </div>
                 </div>
@@ -252,10 +239,9 @@
         </div>
     </div>
 
-    <!-- Kanan: Sebaran Kategori Infrastruktur -->
-    <div class="lg:col-span-5 rounded-[20px] p-5 bg-white border border-[#E2E8F0] flex flex-col justify-between space-y-4">
+    <div class="lg:col-span-5 rounded-[12px] p-5 bg-white border border-[#E6E2D8] flex flex-col justify-between space-y-4">
         <div class="flex items-center justify-between gap-2">
-            <h3 class="font-outfit font-bold text-[15px] text-[#0F172A]">
+            <h3 class="font-outfit font-bold text-[15px] text-[#183654]">
                 Sebaran Kategori Infrastruktur
             </h3>
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]">
@@ -391,18 +377,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <!-- Toggle Format Profesional vs Format ATS -->
-                <div class="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0]">
-                    <button type="button" onclick="setReportFormat('professional')" data-format-btn="professional"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer bg-white text-[#2563EB] border border-[#E2E8F0]">
-                        Format Profesional
-                    </button>
-                    <button type="button" onclick="setReportFormat('ats')" data-format-btn="ats"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer text-[#475569] hover:text-[#0F172A] border border-transparent">
-                        Format ATS
-                    </button>
-                </div>
-
                 <button type="button" onclick="closeReportPreviewModal()"
                     class="w-9 h-9 rounded-[10px] bg-white hover:bg-slate-100 text-slate-500 border border-[#E2E8F0] flex items-center justify-center transition cursor-pointer shrink-0"
                     aria-label="Tutup">
@@ -426,7 +400,7 @@
                             Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
                         </h2>
                         <p class="text-[10.5px] text-slate-600">
-                            Kompleks Perkantoran Pemerintah Kabupaten, Lasusua, Sulawesi Tenggara
+                            Kompleks Perkantoran Pemerintah Kabupaten, Lasusua
                         </p>
                     </div>
 
@@ -721,7 +695,7 @@
                     <div>
                         <h3 class="text-xs font-bold uppercase border-b border-black pb-0.5 mb-1.5">2. RINGKASAN EKSEKUTIF DAN INDIKATOR KINERJA UTAMA</h3>
                         <div class="text-[11px] space-y-0.5">
-                            <div>- Total Pengaduan Masuk: {{ $summary['total'] }} Laporan ({{ $minorCount }} Kerusakan Titik/Ringan, {{ $majorCount }} Kerusakan Ruas Panjang/Berat)</div>
+                            <div>- Total Pengaduan Masuk: {{ $summary['total'] }} Laporan ({{ $minorCount }} Kerusakan Titik, {{ $majorCount }} Kerusakan Ruas Panjang)</div>
                             <div>- Tingkat Ketuntasan Penanganan: {{ $summary['completion_rate'] ?? 0 }}% ({{ $summary['completed'] ?? 0 }} dari {{ $summary['total'] ?? 0 }} Laporan Selesai)</div>
                             <div>- Kepatuhan SLA Dinas PUPR: {{ $slaComplianceRate }}% ({{ $totalOnTime }} Tepat Waktu, {{ $totalLate }} Terlambat)</div>
                             <div>- Rata-Rata Durasi Siklus Penanganan: {{ $avgDays }} Hari Kerja (Target SOP: Maksimal {{ $sopTargetDays }} Hari Kerja)</div>
@@ -943,8 +917,8 @@
             if (panel) panel.classList.toggle('hidden', t !== tab);
             if (btn) {
                 btn.className = t === tab
-                    ? 'px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition cursor-pointer bg-[#2563EB] text-white inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap'
-                    : 'px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A] inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap';
+                    ? 'h-[36px] px-2 sm:px-4 rounded-[8px] text-[11px] sm:text-[12px] font-bold transition cursor-pointer bg-[#3368A0] text-white inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap'
+                    : 'h-[36px] px-2 sm:px-4 rounded-[8px] text-[11px] sm:text-[12px] font-semibold transition cursor-pointer bg-white text-[#183654] border border-[#E6E2D8] hover:border-[#3368A0] inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap';
             }
         });
     }

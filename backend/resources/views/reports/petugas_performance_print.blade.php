@@ -34,7 +34,7 @@
                 Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
             </h1>
             <p class="text-[11px] text-slate-500">
-                Sistem Informasi Pengaduan &amp; Penanganan Infrastruktur (SI-APPIK) &bull; Lasusua, Sulawesi Tenggara
+                Sistem Informasi Pengaduan &amp; Penanganan Infrastruktur (SI-APPIK) &bull; Kabupaten
             </p>
         </div>
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -6,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../shared/models/complaint_model.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/report_pagination_controls.dart';
+import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../complaints/presentation/complaint_detail_screen.dart';
@@ -45,11 +47,24 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isGridView = false;
   int _currentPage = 1;
   int _pageSize = 5;
+  Timer? _autoSyncTimer;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted) return;
+      _fetchSummary();
+      _fetchComplaints();
+      _fetchUnreadNotifications();
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -197,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
 
-      // 1b. Filter Tipe Laporan (Kerusakan Ringan vs Kerusakan Berat)
+      // 1b. Filter Tipe Laporan (Kerusakan Titik vs Kerusakan Berat)
       if (_selectedDamageTypeFilter != 'ALL') {
         final compDamageType = (c.damageType ?? 'minor').toLowerCase().trim();
         final targetDamageType = _selectedDamageTypeFilter.toLowerCase().trim();
@@ -524,12 +539,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // Complaint Feed Items
             if (_isLoading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(40),
-                  child: CircularProgressIndicator(),
-                ),
-              )
+              const ComplaintListSkeleton(itemCount: 4)
             else if (_filteredComplaints.isEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
@@ -738,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Cari label tipe laporan yang sedang terpilih
     String selectedDamageTypeLabel = 'Semua Tipe';
-    if (_selectedDamageTypeFilter == 'minor') selectedDamageTypeLabel = 'Kerusakan Ringan';
+    if (_selectedDamageTypeFilter == 'minor') selectedDamageTypeLabel = 'Kerusakan Titik';
     if (_selectedDamageTypeFilter == 'major') selectedDamageTypeLabel = 'Kerusakan Berat';
 
     final hasActiveSubFilter = _selectedCategoryFilter != null || _selectedDamageTypeFilter != 'ALL';
@@ -968,7 +978,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 itemBuilder: (context) => [
                   {'label': 'Semua Tipe', 'value': 'ALL'},
-                  {'label': 'Kerusakan Ringan', 'value': 'minor'},
+                  {'label': 'Kerusakan Titik', 'value': 'minor'},
                   {'label': 'Kerusakan Berat', 'value': 'major'},
                 ].map((d) {
                   final isTypeSelected = _selectedDamageTypeFilter == d['value'];

@@ -14,88 +14,88 @@ class WebReportController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse
     {
-        $mode = $request->query('mode');
-        if (in_array($mode, ['team', 'individual'], true)) {
+        $mode = $request->query(KmodeK);
+        if (in_array($mode, [KteamK, KindividualK], true)) {
             return $this->exportPerformanceCsv($request, $mode);
         }
 
-        $query = Complaint::with(['category', 'user', 'citizen', 'region', 'latestDisposition.team', 'rating'])
-            ->latest('created_at');
+        $query = Complaint::with([KcategoryK, KuserK, KcitizenK, KregionK, KlatestDisposition.teamK, KratingK])
+            ->latest(Kcreated_atK);
 
-        if ($request->filled('status') && $request->status !== 'ALL') {
-            if ($request->status === 'COMPLETED') {
-                $query->whereIn('status', ['COMPLETED', 'CLOSED']);
+        if ($request->filled(KstatusK) && $request->status !== KALLK) {
+            if ($request->status === KCOMPLETEDK) {
+                $query->whereIn(KstatusK, [KCOMPLETEDK, KCLOSEDK]);
             } else {
-                $query->where('status', $request->status);
+                $query->where(KstatusK, $request->status);
             }
         }
-        if ($request->filled('category_id') && $request->category_id !== 'ALL') {
-            $query->where('category_id', (int) $request->category_id);
+        if ($request->filled(Kcategory_idK) && $request->category_id !== KALLK) {
+            $query->where(Kcategory_idK, (int) $request->category_id);
         }
-        if ($request->filled('from')) {
-            $query->whereDate('created_at', '>=', $request->from);
+        if ($request->filled(KfromK)) {
+            $query->whereDate(Kcreated_atK, K>=K, $request->from);
         }
-        if ($request->filled('to')) {
-            $query->whereDate('created_at', '<=', $request->to);
+        if ($request->filled(KtoK)) {
+            $query->whereDate(Kcreated_atK, K<=K, $request->to);
         }
 
         $complaints = $query->get();
-        $filename = 'rekap-aduan-siappik-' . now('Asia/Makassar')->format('Ymd-His') . '.csv';
+        $filename = Krekap-aduan-siappik-K . now(KAsia/MakassarK)->format(KYmd-HisK) . K.csvK;
 
         return response()->streamDownload(function () use ($complaints) {
-            $out = fopen('php://output', 'w');
+            $out = fopen(Kphp://outputK, KwK);
             // UTF-8 BOM agar Microsoft Excel langsung membaca karakter & kolom dengan rapi
             fwrite($out, "\xEF\xBB\xBF");
 
             $this->putCsvRow($out, [
-                'Kode Tiket',
-                'Tanggal Masuk (WITA)',
-                'Judul Laporan',
-                'Kategori',
-                'Tipe Kerusakan',
-                'Status',
-                'Kecamatan',
-                'Alamat Lengkap',
-                'Koordinat GPS',
-                'Pelapor',
-                'Regu Pelaksana',
-                'Rating Warga (1-5)',
-                'Ulasan Warga',
+                KKode TiketK,
+                KTanggal Masuk (WITA)K,
+                KJudul LaporanK,
+                KKategoriK,
+                KTipe KerusakanK,
+                KStatusK,
+                KKecamatanK,
+                KAlamat LengkapK,
+                KKoordinat GPSK,
+                KPelaporK,
+                KRegu PelaksanaK,
+                KRating Warga (1-5)K,
+                KUlasan WargaK,
             ]);
 
             foreach ($complaints as $c) {
                 $statusLabel = match ($c->status) {
-                    'COMPLETED', 'CLOSED' => 'Selesai',
-                    'WAITING_VERIFICATION' => 'Menunggu Validasi',
-                    'IN_PROGRESS' => 'Sedang Dikerjakan',
-                    'REVISION_REQUIRED' => 'Perlu Revisi',
-                    'DISPATCHED' => 'Ditugaskan',
-                    'VERIFIED' => 'Terverifikasi',
-                    'REJECTED' => 'Ditolak',
-                    'CANCELLED' => 'Dibatalkan',
-                    default => 'Menunggu Verifikasi',
+                    KCOMPLETEDK, KCLOSEDK => KSelesaiK,
+                    KWAITING_VERIFICATIONK => KMenunggu ValidasiK,
+                    KIN_PROGRESSK => KSedang DikerjakanK,
+                    KREVISION_REQUIREDK => KPerlu RevisiK,
+                    KDISPATCHEDK => KDitugaskanK,
+                    KVERIFIEDK => KTerverifikasiK,
+                    KREJECTEDK => KDitolakK,
+                    KCANCELLEDK => KDibatalkanK,
+                    default => KMenunggu VerifikasiK,
                 };
 
                 $this->putCsvRow($out, [
-                    '#' . $c->public_code,
-                    $c->created_at?->timezone('Asia/Makassar')->format('d/m/Y H:i') ?? '-',
+                    K#K . $c->public_code,
+                    $c->created_at?->timezone(KAsia/MakassarK)->format(Kd/m/Y H:iK) ?? K-K,
                     $c->title,
-                    $c->category?->name ?? 'Umum',
-                    $c->damage_type === 'major' ? 'Kerusakan Berat' : 'Kerusakan Ringan',
+                    $c->category?->name ?? KUmumK,
+                    $c->damage_type === KmajorK ? KKerusakan BeratK : KKerusakan RinganK,
                     $statusLabel,
-                    $c->region?->district ?? '-',
-                    $c->address ?? '-',
-                    ($c->latitude && $c->longitude) ? "{$c->latitude}, {$c->longitude}" : '-',
-                    $c->is_anonymous ? 'Anonim' : ($c->user?->name ?? $c->citizen?->name ?? 'Warga'),
-                    $c->latestDisposition?->team?->name ?? '-',
-                    $c->rating?->rating ?? '-',
-                    $c->rating?->comment ?? '-',
+                    $c->region?->district ?? K-K,
+                    $c->address ?? K-K,
+                    ($c->latitude && $c->longitude) ? "{$c->latitude}, {$c->longitude}" : K-K,
+                    $c->is_anonymous ? KAnonimK : ($c->user?->name ?? $c->citizen?->name ?? KWargaK),
+                    $c->latestDisposition?->team?->name ?? K-K,
+                    $c->rating?->rating ?? K-K,
+                    $c->rating?->comment ?? K-K,
                 ]);
             }
 
             fclose($out);
         }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            KContent-TypeK => Ktext/csv; charset=UTF-8K,
         ]);
     }
 
@@ -105,37 +105,37 @@ class WebReportController extends Controller
     public function printBap(int $id)
     {
         $complaint = Complaint::with([
-            'category',
-            'user',
-            'citizen',
-            'region',
-            'photos',
-            'latestDisposition.team.leader',
-            'latestDisposition.assignee',
-            'statusHistories.user',
-            'rating',
+            KcategoryK,
+            KuserK,
+            KcitizenK,
+            KregionK,
+            KphotosK,
+            KlatestDisposition.team.leaderK,
+            KlatestDisposition.assigneeK,
+            KstatusHistories.userK,
+            KratingK,
         ])->findOrFail($id);
 
         // Aturan 4.3 (anti-BOLA): petugas/pengawas hanya boleh mencetak BAP tugasnya sendiri/regunya.
         $user = auth()->user();
-        if ($user && in_array(strtoupper((string) $user->role), ['PETUGAS', 'PENGAWAS'], true)) {
-            $teamIds = $user->teams()->pluck('teams.id')->all();
-            $isAssigned = \App\Models\Disposition::where('complaint_id', $complaint->id)
+        if ($user && in_array(strtoupper((string) $user->role), [KPETUGASK, KPENGAWASK], true)) {
+            $teamIds = $user->teams()->pluck(Kteams.idK)->all();
+            $isAssigned = \App\Models\Disposition::where(Kcomplaint_idK, $complaint->id)
                 ->where(function ($q) use ($user, $teamIds) {
-                    $q->where('assigned_to', $user->id);
+                    $q->where(Kassigned_toK, $user->id);
                     if (! empty($teamIds)) {
-                        $q->orWhereIn('team_id', $teamIds);
+                        $q->orWhereIn(Kteam_idK, $teamIds);
                     }
                 })
                 ->exists();
 
-            abort_unless($isAssigned, 403, 'Anda tidak memiliki akses ke Berita Acara laporan ini.');
+            abort_unless($isAssigned, 403, KAnda tidak memiliki akses ke Berita Acara laporan ini.K);
         }
 
-        $beforePhotos = $complaint->photos->where('type', 'evidence_before')->values();
-        $afterPhotos  = $complaint->photos->where('type', 'resolution_after')->values();
+        $beforePhotos = $complaint->photos->where(KtypeK, Kevidence_beforeK)->values();
+        $afterPhotos  = $complaint->photos->where(KtypeK, Kresolution_afterK)->values();
 
-        return view('reports.bap_print', compact('complaint', 'beforePhotos', 'afterPhotos'));
+        return view(Kreports.bap_printK, compact(KcomplaintK, KbeforePhotosK, KafterPhotosK));
     }
 
     /**
@@ -144,106 +144,106 @@ class WebReportController extends Controller
     private function exportPerformanceCsv(Request $request, string $mode): StreamedResponse
     {
         $perfService = app(\App\Services\PerformanceMetricsService::class);
-        $timestamp = now('Asia/Makassar')->format('Ymd-His');
-        [$from, $to, $periodLabel] = \App\Services\PerformanceMetricsService::resolvePeriodBounds($request->query('period'));
+        $timestamp = now(KAsia/MakassarK)->format(KYmd-HisK);
+        [$from, $to, $periodLabel] = \App\Services\PerformanceMetricsService::resolvePeriodBounds($request->query(KperiodK));
 
-        if ($mode === 'team') {
-            $teamId = $request->integer('team_id') ?: null;
+        if ($mode === KteamK) {
+            $teamId = $request->integer(Kteam_idK) ?: null;
             $rows = $perfService->getFieldTeamMetrics($from, $to, $teamId);
             $slug = ($teamId && !empty($rows))
-                ? strtolower(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $rows[0]['team_code'] ?? 'regu'))
-                : 'semua-regu';
+                ? strtolower(preg_replace(K/[^a-zA-Z0-9_-]+/K, K-K, $rows[0][Kteam_codeK] ?? KreguK))
+                : Ksemua-reguK;
             $filename = "kinerja-regu-{$slug}-{$timestamp}.csv";
 
             return response()->streamDownload(function () use ($rows) {
-                $out = fopen('php://output', 'w');
+                $out = fopen(Kphp://outputK, KwK);
                 fwrite($out, "\xEF\xBB\xBF");
                 $this->putCsvRow($out, [
-                    'Kode Regu',
-                    'Nama Regu',
-                    'Ketua Regu',
-                    'Wilayah Tugas',
-                    'Jumlah Anggota',
-                    'Total Tugas',
-                    'Tugas Tuntas',
-                    'Persentase Tuntas (%)',
-                    'Kuota Aktif',
-                    'Rata-rata Respon (Jam)',
-                    'Rata-rata Perbaikan (Jam)',
-                    'Lolos 1x Validasi (%)',
-                    'Rating Warga (1-5)',
-                    'Skor Kinerja',
+                    KKode ReguK,
+                    KNama ReguK,
+                    KKetua ReguK,
+                    KWilayah TugasK,
+                    KJumlah AnggotaK,
+                    KTotal TugasK,
+                    KTugas TuntasK,
+                    KPersentase Tuntas (%)K,
+                    KKuota AktifK,
+                    KRata-rata Respon (Jam)K,
+                    KRata-rata Perbaikan (Jam)K,
+                    KLolos 1x Validasi (%)K,
+                    KRating Warga (1-5)K,
+                    KSkor KinerjaK,
                 ]);
                 foreach ($rows as $tm) {
                     $this->putCsvRow($out, [
-                        $tm['team_code'],
-                        $tm['team_name'],
-                        $tm['leader_name'],
-                        $tm['district'],
-                        $tm['members_count'],
-                        $tm['total_tasks'],
-                        $tm['completed'],
-                        $tm['completion_rate'],
-                        "{$tm['active_quota']}/" . \App\Models\SystemSetting::get('max_active_tasks', 3),
-                        $tm['avg_response_hours'] ?? '-',
-                        $tm['avg_repair_hours'] ?? '-',
-                        $tm['first_pass_rate'],
-                        $tm['avg_rating'] ?? '-',
-                        $tm['score'],
+                        $tm[Kteam_codeK],
+                        $tm[Kteam_nameK],
+                        $tm[Kleader_nameK],
+                        $tm[KdistrictK],
+                        $tm[Kmembers_countK],
+                        $tm[Ktotal_tasksK],
+                        $tm[KcompletedK],
+                        $tm[Kcompletion_rateK],
+                        "{$tm[Kactive_quotaK]}/" . \App\Models\SystemSetting::get(Kmax_active_tasksK, 3),
+                        $tm[Kavg_response_hoursK] ?? K-K,
+                        $tm[Kavg_repair_hoursK] ?? K-K,
+                        $tm[Kfirst_pass_rateK],
+                        $tm[Kavg_ratingK] ?? K-K,
+                        $tm[KscoreK],
                     ]);
                 }
                 fclose($out);
             }, $filename, [
-                'Content-Type' => 'text/csv; charset=UTF-8',
+                KContent-TypeK => Ktext/csv; charset=UTF-8K,
             ]);
         }
 
-        // mode === 'individual'
-        $officerId = $request->integer('officer_id') ?: null;
+        // mode === KindividualK
+        $officerId = $request->integer(Kofficer_idK) ?: null;
         $rows = $perfService->getFieldOfficerMetrics($from, $to, null, $officerId);
         $slug = ($officerId && !empty($rows))
-            ? strtolower(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $rows[0]['name'] ?? 'petugas'))
-            : 'semua-individu';
+            ? strtolower(preg_replace(K/[^a-zA-Z0-9_-]+/K, K-K, $rows[0][KnameK] ?? KpetugasK))
+            : Ksemua-individuK;
         $filename = "kinerja-individu-{$slug}-{$timestamp}.csv";
 
         return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
+            $out = fopen(Kphp://outputK, KwK);
             fwrite($out, "\xEF\xBB\xBF");
             $this->putCsvRow($out, [
-                'Nama Petugas',
-                'Email',
-                'Telepon',
-                'Regu Lapangan',
-                'Peran',
-                'Total Tugas',
-                'Tugas Tuntas',
-                'Persentase Tuntas (%)',
-                'Rata-rata Perbaikan (Jam)',
-                'Jumlah Revisi',
-                'Lolos 1x Validasi (%)',
-                'Rating Warga (1-5)',
-                'Skor Kinerja',
+                KNama PetugasK,
+                KEmailK,
+                KTeleponK,
+                KRegu LapanganK,
+                KPeranK,
+                KTotal TugasK,
+                KTugas TuntasK,
+                KPersentase Tuntas (%)K,
+                KRata-rata Perbaikan (Jam)K,
+                KJumlah RevisiK,
+                KLolos 1x Validasi (%)K,
+                KRating Warga (1-5)K,
+                KSkor KinerjaK,
             ]);
             foreach ($rows as $of) {
                 $this->putCsvRow($out, [
-                    $of['name'],
-                    $of['email'],
-                    $of['phone'],
-                    $of['team_name'],
-                    $of['team_role'],
-                    $of['total_tasks'],
-                    $of['completed'],
-                    $of['completion_rate'],
-                    $of['avg_repair_hours'] ?? '-',
-                    $of['revision_count'],
-                    $of['first_pass_rate'],
-                    $of['avg_rating'] ?? '-',
-                    $of['score'],
+                    $of[KnameK],
+                    $of[KemailK],
+                    $of[KphoneK],
+                    $of[Kteam_nameK],
+                    $of[Kteam_roleK],
+                    $of[Ktotal_tasksK],
+                    $of[KcompletedK],
+                    $of[Kcompletion_rateK],
+                    $of[Kavg_repair_hoursK] ?? K-K,
+                    $of[Krevision_countK],
+                    $of[Kfirst_pass_rateK],
+                    $of[Kavg_ratingK] ?? K-K,
+                    $of[KscoreK],
                 ]);
             }
             fclose($out);
         }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            KContent-TypeK => Ktext/csv; charset=UTF-8K,
         ]);
     }
 
@@ -254,13 +254,13 @@ class WebReportController extends Controller
     {
         $perfService = app(\App\Services\PerformanceMetricsService::class);
         $authUser = auth()->user();
-        $mode = $request->query('mode', 'individual') === 'team' ? 'team' : 'individual';
+        $mode = $request->query(KmodeK, KindividualK) === KteamK ? KteamK : KindividualK;
         $canMonitorAll = $authUser->isSuperAdmin() || $authUser->isOperator() || $authUser->isBupati();
 
-        $reqTeamId = $request->integer('team_id');
-        $reqOfficerId = $request->integer('officer_id');
-        $reqScope = $request->query('scope');
-        [$from, $to, $periodLabel] = \App\Services\PerformanceMetricsService::resolvePeriodBounds($request->query('period'));
+        $reqTeamId = $request->integer(Kteam_idK);
+        $reqOfficerId = $request->integer(Kofficer_idK);
+        $reqScope = $request->query(KscopeK);
+        [$from, $to, $periodLabel] = \App\Services\PerformanceMetricsService::resolvePeriodBounds($request->query(KperiodK));
 
         $isAll = false;
         $allTeamMetrics = [];
@@ -273,15 +273,15 @@ class WebReportController extends Controller
         $tasks = collect();
 
         if ($canMonitorAll) {
-            if ($mode === 'team') {
-                if ($reqScope === 'all' || ($reqTeamId <= 0 && $reqOfficerId <= 0)) {
+            if ($mode === KteamK) {
+                if ($reqScope === KallK || ($reqTeamId <= 0 && $reqOfficerId <= 0)) {
                     $isAll = true;
                     $allTeamMetrics = $perfService->getFieldTeamMetrics($from, $to);
                 } else {
                     if ($reqTeamId > 0) {
-                        $team = \App\Models\Team::with('leader')->find($reqTeamId);
+                        $team = \App\Models\Team::with(KleaderK)->find($reqTeamId);
                     } elseif ($reqOfficerId > 0) {
-                        $officer = \App\Models\User::where('role', 'PETUGAS')->with('teams.leader')->find($reqOfficerId);
+                        $officer = \App\Models\User::where(KroleK, KPETUGASK)->with(Kteams.leaderK)->find($reqOfficerId);
                         $team = $officer?->teams?->first();
                     }
                     if ($team) {
@@ -289,27 +289,27 @@ class WebReportController extends Controller
                         $teamMetric = $teamList[0] ?? null;
                         $teamMembers = $perfService->getFieldOfficerMetrics($from, $to, $team->id);
                         $leaderOrMemberId = $team->leader_id ?? $officer?->id ?? 0;
-                        $tasks = $perfService->getPetugasPrintableTasks($team->id, $leaderOrMemberId, 'team', $from, $to);
+                        $tasks = $perfService->getPetugasPrintableTasks($team->id, $leaderOrMemberId, KteamK, $from, $to);
                     }
                 }
             } else {
                 // individual
-                if ($reqScope === 'all' || $reqOfficerId <= 0) {
+                if ($reqScope === KallK || $reqOfficerId <= 0) {
                     $isAll = true;
                     $allOfficerMetrics = $perfService->getFieldOfficerMetrics($from, $to);
                 } else {
-                    $officer = \App\Models\User::where('role', 'PETUGAS')->with('teams.leader')->find($reqOfficerId);
+                    $officer = \App\Models\User::where(KroleK, KPETUGASK)->with(Kteams.leaderK)->find($reqOfficerId);
                     $team = $officer?->teams?->first();
                     if ($officer) {
                         $individualList = $perfService->getFieldOfficerMetrics($from, $to, null, $officer->id);
                         $individualMetric = $individualList[0] ?? null;
-                        $tasks = $perfService->getPetugasPrintableTasks($team?->id, $officer->id, 'individual', $from, $to);
+                        $tasks = $perfService->getPetugasPrintableTasks($team?->id, $officer->id, KindividualK, $from, $to);
                     }
                 }
             }
         } else {
             // Pengawas Lapangan biasa: hanya bisa mencetak kinerja diri sendiri atau regunya sendiri
-            $officer = \App\Models\User::with('teams.leader')->find($authUser->id);
+            $officer = \App\Models\User::with(Kteams.leaderK)->find($authUser->id);
             $team = $officer?->teams?->first();
             $teamId = $team?->id;
 
@@ -325,9 +325,9 @@ class WebReportController extends Controller
                 : collect();
         }
 
-        return view('reports.petugas_performance_print', compact(
-            'mode', 'isAll', 'allTeamMetrics', 'allOfficerMetrics', 'periodLabel',
-            'officer', 'team', 'individualMetric', 'teamMetric', 'teamMembers', 'tasks'
+        return view(Kreports.petugas_performance_printK, compact(
+            KmodeK, KisAllK, KallTeamMetricsK, KallOfficerMetricsK, KperiodLabelK,
+            KofficerK, KteamK, KindividualMetricK, KteamMetricK, KteamMembersK, KtasksK
         ));
     }
 
@@ -337,10 +337,10 @@ class WebReportController extends Controller
     public function printPetugasPerformanceSigned(Request $request, int $user)
     {
         $perfService = app(\App\Services\PerformanceMetricsService::class);
-        $mode = $request->query('mode', 'individual') === 'team' ? 'team' : 'individual';
-        [$from, $to, $periodLabel] = \App\Services\PerformanceMetricsService::resolvePeriodBounds($request->query('period'));
+        $mode = $request->query(KmodeK, KindividualK) === KteamK ? KteamK : KindividualK;
+        [$from, $to, $periodLabel] = \App\Services\PerformanceMetricsService::resolvePeriodBounds($request->query(KperiodK));
 
-        $officer = \App\Models\User::with('teams.leader')->findOrFail($user);
+        $officer = \App\Models\User::with(Kteams.leaderK)->findOrFail($user);
         $team = $officer->teams->first();
         $teamId = $team?->id;
 
@@ -357,9 +357,9 @@ class WebReportController extends Controller
 
         $tasks = $perfService->getPetugasPrintableTasks($teamId, $officer->id, $mode, $from, $to);
 
-        return view('reports.petugas_performance_print', compact(
-            'mode', 'isAll', 'allTeamMetrics', 'allOfficerMetrics', 'periodLabel',
-            'officer', 'team', 'individualMetric', 'teamMetric', 'teamMembers', 'tasks'
+        return view(Kreports.petugas_performance_printK, compact(
+            KmodeK, KisAllK, KallTeamMetricsK, KallOfficerMetricsK, KperiodLabelK,
+            KofficerK, KteamK, KindividualMetricK, KteamMetricK, KteamMembersK, KtasksK
         ));
     }
 
@@ -376,7 +376,7 @@ class WebReportController extends Controller
      */
     private function putCsvRow($handle, array $row): void
     {
-        fputcsv($handle, array_map([$this, 'csvCell'], $row));
+        fputcsv($handle, array_map([$this, KcsvCellK], $row));
     }
 
     private function csvCell(mixed $value): mixed
@@ -387,8 +387,8 @@ class WebReportController extends Controller
 
         $trimmed = ltrim($value);
 
-        return ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@', "\t", "\r"], true))
-            ? "'" . $value
+        return ($trimmed !== KK && in_array($trimmed[0], [K=K, K+K, K-K, K@K, "\t", "\r"], true))
+            ? "K" . $value
             : $value;
     }
 }

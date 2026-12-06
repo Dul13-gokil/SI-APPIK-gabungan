@@ -140,7 +140,9 @@ class DashboardController extends Controller
             $host = $request->getSchemeAndHttpHost();
 
             $beforePhoto = $p->photos->where('type', 'evidence_before')->first() ?? $p->photos->first();
-            $afterPhoto = $p->photos->where('type', 'resolution_after')->first();
+            $afterPhoto = in_array($p->status, ['COMPLETED', 'CLOSED'], true)
+                ? $p->photos->where('type', 'resolution_after')->sortByDesc('id')->first()
+                : null;
 
             $photoUrl = null;
             if ($beforePhoto) {

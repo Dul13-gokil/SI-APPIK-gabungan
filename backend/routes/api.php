@@ -31,6 +31,22 @@ Route::prefix('v1')->group(function () {
     });
 
     // Public feeds & GIS analytics (Data telepon disensor di ComplaintResource demi privasi UU PDP)
+    Route::get('/complaints/sync-hash', function () {
+        $row = \Illuminate\Support\Facades\DB::table('complaints')
+            ->selectRaw('COUNT(*) as total, MAX(updated_at) as last_updated')
+            ->first();
+        $photos = \Illuminate\Support\Facades\DB::table('complaint_photos')->count();
+        $sig = ($row->total ?? 0) . '|' . ($row->last_updated ?? '') . '|' . $photos;
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'hash'       => md5($sig),
+                'total'      => (int) ($row->total ?? 0),
+                'photos'     => (int) $photos,
+                'updated_at' => $row->last_updated,
+            ],
+        ]);
+    });
     Route::get('/complaints',                           [ComplaintController::class, 'index']);
     Route::get('/complaints/nearby-duplicates',         [ComplaintController::class, 'nearbyDuplicates']);
     Route::post('/complaints',                          [ComplaintController::class, 'store'])->middleware('throttle:complaint-create'); // Mendukung Warga Login & Anonim (Rate Limited)

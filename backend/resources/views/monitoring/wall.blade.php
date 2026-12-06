@@ -119,7 +119,7 @@
 <header>
     <div class="merek">
         <strong>SI-APPIK</strong>
-        <span>Pusat Pantau Aduan Infrastruktur · Kabupaten Kolaka Utara</span>
+        <span>Pusat Pantau Aduan Infrastruktur · Kabupaten</span>
     </div>
     <div class="kanan-atas">
         <div class="tanggal">

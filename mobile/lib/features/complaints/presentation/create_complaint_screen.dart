@@ -49,7 +49,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
   double? _endLatitude;
   double? _endLongitude;
   bool _isPickingEndPoint = false;
-  String _damageType = 'minor'; // 'minor' = Kerusakan Ringan, 'major' = Kerusakan Berat
+  String _damageType = 'minor'; // 'minor' = Kerusakan Titik, 'major' = Kerusakan Berat
   String _selectedRoadCondition = 'Jalan Tanah';
   bool _isLoadingLocation = false;
   int _selectedCategoryId = 1;
@@ -79,7 +79,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
         if (result.distanceMeters < 500) {
           showV2Toast(
             context,
-            message: 'Panjang jalan di bawah 500 meter (${result.formattedDistance}). Pertimbangkan tipe "Kerusakan Ringan".',
+            message: 'Panjang jalan di bawah 500 meter (${result.formattedDistance}). Pertimbangkan tipe "Kerusakan Titik".',
             type: V2ToastType.warning,
             duration: const Duration(seconds: 5),
           );
@@ -576,15 +576,17 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
       }
 
       final response = await _apiClient.dio.post('/ai/classify-image', data: formData);
-      if (response.statusCode == 200 && response.data['data'] != null && mounted) {
-        final data = response.data['data'];
-        final isValid = data['is_valid_infrastructure'] as bool? ?? false;
-        final isDamaged = data['is_damaged'] as bool? ?? false;
-        final categoryId = data['category_id'] as int? ?? 1;
-        final categoryLabel = data['category_label'] as String? ?? 'Kerusakan Jalan';
-        final llmDesc = data['llm_description'] as String? ?? '';
-        final suggestedTitle = data['suggested_title'] as String? ?? '';
-        final suggestedCondition = data['suggested_road_condition'] as String? ?? '';
+      if (response.statusCode == 200 && response.data is Map && response.data['data'] is Map && mounted) {
+        final data = Map<String, dynamic>.from(response.data['data'] as Map);
+        final isValid = data['is_valid_infrastructure'] == true;
+        final isDamaged = data['is_damaged'] == true;
+        final categoryId = (data['category_id'] as num?)?.toInt() ?? 1;
+        final categoryLabel = data['category_label']?.toString() ?? 'Jalan & Jembatan';
+        final aiDamageType = data['damage_type']?.toString().toLowerCase() ?? 'minor';
+        final isCorridorView = data['is_corridor_view'] == true;
+        final llmDesc = data['llm_description']?.toString() ?? '';
+        final suggestedTitle = data['suggested_title']?.toString() ?? '';
+        final suggestedCondition = data['suggested_road_condition']?.toString() ?? '';
 
         setState(() {
           _aiDiagnostic = data;
@@ -598,13 +600,21 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
             'Lainnya',
           ];
 
+          if (isValid && isDamaged) {
+            if (aiDamageType == 'major' && isCorridorView && categoryId == 1) {
+              _damageType = 'major';
+            } else {
+              _damageType = 'minor';
+            }
+          }
+
           if (_damageType == 'major') {
             _selectedCategoryId = 1; // Khusus Ruas Panjang selalu Jalan & Jembatan
             if (suggestedCondition.isNotEmpty && validConditions.contains(suggestedCondition)) {
               _selectedRoadCondition = suggestedCondition;
             }
           } else {
-            _selectedCategoryId = categoryId;
+            _selectedCategoryId = (categoryId == 3 || categoryId == 2) ? 3 : 1;
           }
 
           if (!isValid) {
@@ -621,6 +631,14 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
           } else {
             _titleController.text = suggestedTitle.isNotEmpty ? suggestedTitle : 'Laporan $categoryLabel';
             _descriptionController.text = llmDesc;
+            if (_damageType == 'major') {
+              showV2Toast(
+                context,
+                message: 'Foto terdeteksi sebagai Ruas Panjang. Pastikan jarak Titik Awal & Akhir di peta minimal 500 meter.',
+                type: V2ToastType.info,
+                duration: const Duration(seconds: 4),
+              );
+            }
           }
         });
       }
@@ -722,7 +740,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
           if (mounted) {
             showV2Toast(
               context,
-              message: 'Panjang kerusakan di bawah 500 meter. Gunakan tipe Kerusakan Ringan.',
+              message: 'Panjang kerusakan di bawah 500 meter. Gunakan tipe Kerusakan Titik.',
               type: V2ToastType.warning,
             );
             setState(() => _isSubmitting = false);
@@ -829,7 +847,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16.0),
           children: [
-            // 1. Tipe Pelaporan Kerusakan (Kerusakan Ringan vs Kerusakan Berat)
+            // 1. Tipe Pelaporan Kerusakan (Kerusakan Titik vs Kerusakan Berat)
             _buildDamageTypeSelector(),
             const SizedBox(height: 16),
 
@@ -1041,7 +1059,13 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
     }
 
     // 3. Tampilan KERUSAKAN JALAN NYATA
-    final damageType = d['damage_type'] ?? d['category_label'] ?? 'Kerusakan Jalan';
+    final sdiCategory = d['sdi_category']?.toString();
+    final formLabel = (d['damage_type']?.toString().toLowerCase() == 'major')
+        ? 'Ruas Panjang (≥ 500m)'
+        : 'Kerusakan Titik';
+    final damageType = (sdiCategory != null && sdiCategory.isNotEmpty)
+        ? '$formLabel • $sdiCategory'
+        : formLabel;
     final damageDetail = d['damage_detail'] as String? ?? 'Terdeteksi kerusakan pada permukaan jalan.';
     final multiCount = d['multi_image_count'] as int?;
 

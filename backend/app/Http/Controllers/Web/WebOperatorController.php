@@ -211,7 +211,7 @@ class WebOperatorController extends Controller
         ];
     }
 
-    $teams = \App\Models\Team::where('is_active', true)->with(['leader', 'members.user', 'department'])->get();
+    $teams = \App\Models\Team::where('is_active', true)->with(['leader', 'members.user', 'department'])->orderBy('code')->orderBy('id')->get();
     $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
 
     // Peringatan bila klasifikasi AI terakhir gagal dalam 24 jam terakhir.
@@ -459,14 +459,32 @@ class WebOperatorController extends Controller
     {
         $teams = \App\Models\Team::with(['leader', 'members.user', 'department'])
             ->withCount('members')
+            ->orderBy('code')
+            ->orderBy('id')
+            ->get();
+
+        $availableOfficers = User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
+            ->where('is_active', true)
             ->orderBy('name')
             ->get();
 
-        $petugasTanpaRegu = User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
+        $unassignedOfficers = User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
+            ->where('is_active', true)
             ->whereNotIn('id', \App\Models\TeamMember::query()->select('user_id'))
             ->orderBy('name')
             ->get();
 
-        return view('operator.teams', compact('teams', 'petugasTanpaRegu'));
+        $dispatchMode = \App\Models\SystemSetting::where('key', 'dispatch_mode')->value('value') ?? 'HYBRID';
+        $districts = \App\Models\Region::distinct()->orderBy('district')->pluck('district');
+        $departments = \App\Models\Department::orderBy('name')->get();
+
+        return view('operator.teams', compact(
+            'teams',
+            'availableOfficers',
+            'unassignedOfficers',
+            'dispatchMode',
+            'districts',
+            'departments'
+        ));
     }
 }

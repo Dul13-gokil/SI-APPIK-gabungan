@@ -319,6 +319,30 @@ class ComplaintController extends Controller
             if (!is_array($route) || count($route) < 2) {
                 return ApiResponse::error('Rute ruas panjang minimal terdiri dari 2 titik koordinat.', 422);
             }
+
+            // Validasi panjang ruas nyata >= 500 meter berdasarkan rute polyline (Haversine)
+            $totalRouteMeters = 0.0;
+            for ($i = 1; $i < count($route); $i++) {
+                $p1 = $route[$i - 1];
+                $p2 = $route[$i];
+                $lat1 = is_array($p1) ? (float) ($p1['lat'] ?? $p1[0] ?? 0) : 0.0;
+                $lon1 = is_array($p1) ? (float) ($p1['lng'] ?? $p1['lon'] ?? $p1[1] ?? 0) : 0.0;
+                $lat2 = is_array($p2) ? (float) ($p2['lat'] ?? $p2[0] ?? 0) : 0.0;
+                $lon2 = is_array($p2) ? (float) ($p2['lng'] ?? $p2['lon'] ?? $p2[1] ?? 0) : 0.0;
+                if ($lat1 != 0.0 && $lat2 != 0.0) {
+                    $dLat = deg2rad($lat2 - $lat1);
+                    $dLon = deg2rad($lon2 - $lon1);
+                    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
+                    $totalRouteMeters += 6371000.0 * 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
+                }
+            }
+            if ($totalRouteMeters < 500.0) {
+                $roundedM = (int) round($totalRouteMeters);
+                return ApiResponse::error(
+                    "Panjang ruas jalan terukur baru {$roundedM} meter (di bawah batas minimal 500 meter). Gunakan bentuk laporan Kerusakan Titik.",
+                    422
+                );
+            }
         }
 
         // Tipe laporan Kerusakan Ruas Panjang / Parah khusus hanya untuk Jalan & Jembatan (Category ID 1)
@@ -459,11 +483,23 @@ class ComplaintController extends Controller
                 }
             }
 
+            // Klasifikasi kewenangan ruas jalan otomatis dari AI Gemini + nama ruas jalan
+            $detectedAuthority = strtoupper((string) ($aiResult['road_authority'] ?? ''));
+            $addrLower = strtolower($enrichedAddress);
+            if (str_contains($addrLower, 'trans sulawesi') || str_contains($addrLower, 'jalan nasional')) {
+                $detectedAuthority = 'NASIONAL';
+            } elseif (str_contains($addrLower, 'jalan provinsi') || str_contains($addrLower, 'poros provinsi')) {
+                $detectedAuthority = 'PROVINSI';
+            } elseif (! in_array($detectedAuthority, ['KABUPATEN', 'PROVINSI', 'NASIONAL', 'DESA'], true)) {
+                $detectedAuthority = 'KABUPATEN';
+            }
+
             $complaint = Complaint::create([
                 'public_code'       => $publicCode,
                 'user_id'           => $userId,
                 'category_id'       => $validated['category_id'],
                 'region_id'         => $regionId,
+                'authority'         => $detectedAuthority,
                 'damage_type'       => $damageType,
                 'road_length'       => $validated['road_length'] ?? null,
                 'road_condition'    => $validated['road_condition'] ?? null,
@@ -477,7 +513,7 @@ class ComplaintController extends Controller
                 'route_coordinates' => $routeCoords,
                 'status'            => $initialStatus,
                 'verified_by_ai'    => $autoVerified,
-                'radius_m'          => (int) ($validated['radius_m'] ?? 20),
+                'radius_m'          => (int) ($validated['radius_m'] ?? 50),
                 'priority_score'    => $priorityCalc['score'],
                 'priority_level'    => $priorityCalc['level'],
                 'is_anonymous'      => $isAnon,
@@ -1030,7 +1066,10 @@ class ComplaintController extends Controller
      */
     protected function enrichAddressWithAdministrativeLocation(string $address, float $lat, float $lon): string
     {
-        if (str_contains($address, 'Kec.') && str_contains($address, 'Kab.')) {
+        if (
+            (str_contains($address, 'Kec.') || str_contains($address, 'Kecamatan'))
+            && (str_contains($address, 'Kab.') || str_contains($address, 'Kabupaten'))
+        ) {
             return $address;
         }
 

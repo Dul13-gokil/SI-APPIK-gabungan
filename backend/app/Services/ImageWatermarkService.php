@@ -48,36 +48,85 @@ class ImageWatermarkService
                 return false;
             }
 
+            // Perbaiki orientasi EXIF foto dari kamera HP sebelum membakar watermark agar tidak miring 90 derajat
+            if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+                $exif = @exif_read_data($absolutePath);
+                $orientation = (int) ($exif['Orientation'] ?? 1);
+                if ($orientation === 3) {
+                    $rotated = @imagerotate($image, 180, 0);
+                    if ($rotated) { imagedestroy($image); $image = $rotated; }
+                } elseif ($orientation === 6) {
+                    $rotated = @imagerotate($image, -90, 0);
+                    if ($rotated) { imagedestroy($image); $image = $rotated; }
+                } elseif ($orientation === 8) {
+                    $rotated = @imagerotate($image, 90, 0);
+                    if ($rotated) { imagedestroy($image); $image = $rotated; }
+                }
+            }
+
+            $width = imagesx($image);
+            $height = imagesy($image);
+
             $code = str_starts_with($publicCode, '#') ? $publicCode : "#{$publicCode}";
             $timestamp = now('Asia/Makassar')->format('d/m/Y H:i') . ' WITA';
             $gpsText = ($latitude !== null && $longitude !== null)
                 ? sprintf('GPS: %.5f, %.5f', $latitude, $longitude)
                 : 'Kabupaten Kolaka Utara';
 
-            $line1 = "SI-APPIK KABUPATEN  |  {$code}  |  {$timestamp}";
-            $line2 = $officerName ? "{$gpsText}  |  Petugas: {$officerName}" : $gpsText;
+            $line1 = "SI-APPIK KOLAKA UTARA  |  {$code}  |  {$timestamp}";
+            $line2 = $officerName ? "{$gpsText}  |  Personil: {$officerName}" : $gpsText;
 
-            $barHeight = max(46, (int) round($height * 0.085));
-            $barHeight = min($barHeight, 76);
+            $barHeight = max(84, (int) round($height * 0.115));
+            $barHeight = min($barHeight, max(160, (int) round($height * 0.16)));
 
             imagealphablending($image, true);
-            $bgOverlay = imagecolorallocatealpha($image, 15, 23, 42, 32); // #0F172A ~75% opacity
+            $bgOverlay = imagecolorallocatealpha($image, 15, 23, 42, 22); // #0F172A ~83% opacity
             $accentBar = imagecolorallocate($image, 37, 99, 235);        // #2563EB
             $white     = imagecolorallocate($image, 255, 255, 255);
-            $muted     = imagecolorallocate($image, 203, 213, 225);      // #CBD5E1
+            $muted     = imagecolorallocate($image, 226, 232, 240);      // #E2E8F0
 
             $yStart = max(0, $height - $barHeight);
             imagefilledrectangle($image, 0, $yStart, $width, $height, $bgOverlay);
-            imagefilledrectangle($image, 0, $yStart, $width, $yStart + 3, $accentBar);
+            $accentH = max(4, (int) round($barHeight * 0.05));
+            imagefilledrectangle($image, 0, $yStart, $width, $yStart + $accentH, $accentBar);
 
-            $font1 = $width >= 720 ? 4 : 2;
-            $font2 = $width >= 720 ? 3 : 1;
-            $padX  = max(10, (int) round($width * 0.02));
-            $y1    = $yStart + (int) round($barHeight * 0.22);
-            $y2    = $yStart + (int) round($barHeight * 0.58);
+            $padX = max(16, (int) round($width * 0.025));
 
-            imagestring($image, $font1, $padX, $y1, $line1, $white);
-            imagestring($image, $font2, $padX, $y2, $line2, $muted);
+            // Gunakan font TrueType besar & tajam agar jam dan titik GPS sangat jelas terbaca
+            $ttfBold = collect([
+                'C:/Windows/Fonts/segoeuib.ttf',
+                'C:/Windows/Fonts/arialbd.ttf',
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            ])->first(fn ($f) => is_file($f));
+
+            $ttfReg = collect([
+                'C:/Windows/Fonts/segoeui.ttf',
+                'C:/Windows/Fonts/arial.ttf',
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            ])->first(fn ($f) => is_file($f)) ?: $ttfBold;
+
+            if ($ttfBold && function_exists('imagettftext')) {
+                $size1 = max(16, (int) round($width * 0.024));
+                $size2 = max(14, (int) round($width * 0.020));
+                // Pastikan baris 1 muat di dalam lebar gambar
+                $box1 = @imagettfbbox($size1, 0, $ttfBold, $line1);
+                if ($box1 && ($box1[2] - $box1[0]) > ($width - $padX * 2)) {
+                    $scale = ($width - $padX * 2) / max(1, ($box1[2] - $box1[0]));
+                    $size1 = max(12, (int) floor($size1 * $scale));
+                    $size2 = max(11, (int) floor($size2 * $scale));
+                }
+                $y1 = $yStart + (int) round($barHeight * 0.44);
+                $y2 = $yStart + (int) round($barHeight * 0.80);
+                @imagettftext($image, $size1, 0, $padX, $y1, $white, $ttfBold, $line1);
+                @imagettftext($image, $size2, 0, $padX, $y2, $muted, $ttfReg, $line2);
+            } else {
+                $font1 = $width >= 720 ? 5 : 4;
+                $font2 = $width >= 720 ? 4 : 3;
+                $y1    = $yStart + (int) round($barHeight * 0.24);
+                $y2    = $yStart + (int) round($barHeight * 0.60);
+                imagestring($image, $font1, $padX, $y1, $line1, $white);
+                imagestring($image, $font2, $padX, $y2, $line2, $muted);
+            }
 
             $saved = match ($type) {
                 IMAGETYPE_JPEG => @imagejpeg($image, $absolutePath, 88),

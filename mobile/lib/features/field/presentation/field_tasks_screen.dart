@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../../../core/offline/offline_resolution_queue_service.dart';
 import '../../../shared/models/complaint_model.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/widgets/report_pagination_controls.dart';
+import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/v2_components.dart';
 import '../../../shared/widgets/v2_toast.dart';
@@ -59,12 +61,23 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
   bool _isGridView = false;
   int _currentPage = 1;
   int _pageSize = 5;
+  Timer? _autoSyncTimer;
 
   @override
   void initState() {
     super.initState();
     _loadUserAndData();
     _loadAndSyncOfflineQueue(silent: true);
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted || _isLoading) return;
+      _fetchTasks();
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAndSyncOfflineQueue({bool silent = false}) async {
@@ -721,6 +734,34 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
       return;
     }
 
+    // Validasi radius 50 meter untuk kerusakan titik (ringan/minor) sebelum membuka kamera.
+    final isPointDamage = (task.damageType ?? 'minor').toLowerCase() != 'major';
+    if (isPointDamage && task.latitude != 0.0 && task.longitude != 0.0) {
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 10),
+        );
+        final distM = Geolocator.distanceBetween(
+          task.latitude,
+          task.longitude,
+          pos.latitude,
+          pos.longitude,
+        );
+        if (distM > 50.0 && mounted) {
+          showV2Toast(
+            context,
+            message: 'Jarak Anda ${distM.round()} meter dari titik aduan. Unggah bukti perbaikan kerusakan titik wajib dalam radius 50 meter.',
+            type: V2ToastType.error,
+            duration: const Duration(seconds: 4),
+          );
+          return;
+        }
+      } catch (_) {
+        // Jika GPS belum siap saat pra-cek, tetap dicek ulang saat pengiriman ke server.
+      }
+    }
+
     final photo = await _mediaService.takePhoto();
     if (photo == null || !mounted) return;
     final photoBytes = await photo.readAsBytes();
@@ -1315,12 +1356,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
             // Task list items
             if (_isLoading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(40),
-                  child: CircularProgressIndicator(),
-                ),
-              )
+              const ComplaintListSkeleton(itemCount: 4)
             else if (_filteredTasks.isEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
@@ -1381,7 +1417,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
   Widget _buildWelcomeCard() {
     final fullName = (_currentUser?.name ?? '').trim();
-    final userName = fullName.isNotEmpty ? fullName : 'Pengawas Lapangan';
+    final userName = fullName.isNotEmpty ? fullName : 'Personil Lapangan';
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1538,12 +1574,12 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
 
     final damageTypeChips = [
       {'label': 'Semua Tipe', 'value': 'ALL'},
-      {'label': 'Kerusakan Ringan', 'value': 'minor'},
+      {'label': 'Kerusakan Titik', 'value': 'minor'},
       {'label': 'Kerusakan Berat', 'value': 'major'},
     ];
 
     String selectedDamageTypeLabel = 'Semua Tipe';
-    if (_selectedDamageType == 'minor') selectedDamageTypeLabel = 'Kerusakan Ringan';
+    if (_selectedDamageType == 'minor') selectedDamageTypeLabel = 'Kerusakan Titik';
     if (_selectedDamageType == 'major') selectedDamageTypeLabel = 'Kerusakan Berat';
 
     final hasActiveSubFilter = _selectedCategoryFilter != null || _selectedDamageType != 'ALL';
@@ -1676,7 +1712,7 @@ class _FieldTasksScreenState extends State<FieldTasksScreen> {
             ),
             const SizedBox(width: 8),
 
-            // Dropdown Filter Tipe Laporan (Kerusakan Ringan vs Berat)
+            // Dropdown Filter Tipe Laporan (Kerusakan Titik vs Berat)
             Expanded(
               child: PopupMenuButton<String>(
                 tooltip: 'Pilih Tipe Laporan',

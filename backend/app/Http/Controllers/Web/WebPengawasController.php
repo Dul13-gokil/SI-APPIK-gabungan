@@ -19,28 +19,39 @@ class WebPengawasController extends Controller
 {
     private const MAX_MEMBERS = 15;
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $user = auth()->user();
-        $team = $this->ownTeamOrFail();
-        $this->assertMayManage($team);
+        $allTeams = $user->isSuperAdmin() ? Team::orderBy('code')->orderBy('id')->get() : collect();
+        $team = $user->isSuperAdmin()
+            ? ($request->filled('team_id') ? Team::find($request->integer('team_id')) : $allTeams->first())
+            : $this->ownTeamOrFail($request);
+
+        $canManage = false;
+        if ($team) {
+            $canManage = $user->isSuperAdmin() || (int) $team->leader_id === (int) $user->id;
+            $team->load(['leader', 'members.user', 'department']);
+        }
 
         $members = $team
             ? $team->users()->orderBy('name')->get()
             : collect();
 
-        // Kandidat: pengawas lapangan yang belum tergabung di regu mana pun.
-        $candidates = User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
-            ->whereNotIn('id', TeamMember::query()->select('user_id'))
-            ->orderBy('name')
-            ->get();
+        // Kandidat hanya dibutuhkan oleh penanggung jawab / Super Admin yang boleh menambah anggota.
+        $candidates = $canManage
+            ? User::whereIn('role', ['PETUGAS', 'PENGAWAS'])
+                ->where('is_active', true)
+                ->whereNotIn('id', TeamMember::query()->select('user_id'))
+                ->orderBy('name')
+                ->get()
+            : collect();
 
-        return view('pengawas.team', compact('team', 'members', 'candidates'));
+        return view('pengawas.team', compact('team', 'members', 'candidates', 'allTeams', 'canManage'));
     }
 
     public function addMember(Request $request): RedirectResponse
     {
-        $team = $this->ownTeamOrFail();
+        $team = $this->ownTeamOrFail($request);
         $this->assertMayManage($team);
 
         $validated = $request->validate([
@@ -88,7 +99,7 @@ class WebPengawasController extends Controller
 
     public function removeMember(Request $request, int $user): RedirectResponse
     {
-        $team = $this->ownTeamOrFail();
+        $team = $this->ownTeamOrFail($request);
         $this->assertMayManage($team);
         $member = User::findOrFail($user);
 
@@ -123,23 +134,31 @@ class WebPengawasController extends Controller
      * Pengawas tanpa regu tidak boleh mengelola apa pun.
      */
     /**
-     * Hanya ketua regu (team.leader_id) atau akun berperan PENGAWAS yang boleh
-     * mengubah susunan anggota. Anggota biasa tetap 403.
+     * Hanya penanggung jawab regu (team.leader_id) atau Super Admin yang boleh mengubah susunan anggota.
+     * Anggota biasa tetap 403.
      */
     private function assertMayManage(Team $team): void
     {
         $user = auth()->user();
 
         abort_unless(
-            $user->isPengawas() || (int) $team->leader_id === (int) $user->id,
+            $user->isSuperAdmin() || (int) $team->leader_id === (int) $user->id,
             403,
-            'Hanya ketua regu yang dapat mengelola anggota regu.'
+            'Hanya penanggung jawab regu yang dapat mengelola anggota regu.'
         );
     }
 
-    private function ownTeamOrFail(): Team
+    private function ownTeamOrFail(?Request $request = null): Team
     {
-        $team = auth()->user()->currentTeam();
+        $user = auth()->user();
+        if ($user->isSuperAdmin()) {
+            $teamId = $request?->integer('team_id');
+            $team = $teamId ? Team::find($teamId) : Team::orderBy('code')->orderBy('id')->first();
+            abort_if(! $team, 404, 'Belum ada regu lapangan yang terbentuk.');
+            return $team;
+        }
+
+        $team = $user->currentTeam();
 
         abort_if(! $team, 403, 'Akun Anda belum terdaftar pada regu mana pun. Hubungi Operator untuk penempatan regu.');
 

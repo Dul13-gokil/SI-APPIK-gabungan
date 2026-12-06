@@ -32,7 +32,7 @@
                 Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
             </h1>
             <p class="text-[11px] text-slate-500">
-                Sistem Informasi Pengaduan &amp; Penanganan Infrastruktur (SI-APPIK) &bull; Lasusua, Sulawesi Tenggara
+                Sistem Informasi Pengaduan &amp; Penanganan Infrastruktur (SI-APPIK) &bull; Kabupaten
             </p>
         </div>
 
@@ -52,7 +52,7 @@
                     <td class="bg-slate-50 px-3.5 py-2.5 font-bold text-slate-600">Kategori &amp; Tipe</td>
                     <td class="px-3.5 py-2.5 text-slate-800">
                         {{ $complaint->category?->name ?? 'Umum' }} &bull;
-                        {{ $complaint->damage_type === 'major' ? 'Kerusakan Berat (Ruas Panjang)' : 'Kerusakan Ringan (Titik)' }}
+                        {{ $complaint->damage_type === 'major' ? 'Kerusakan Berat (Ruas Panjang)' : 'Kerusakan Titik (Titik)' }}
                         @if($complaint->road_length) ({{ $complaint->road_length }}) @endif
                     </td>
                 </tr>

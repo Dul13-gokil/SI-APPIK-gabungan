@@ -71,6 +71,15 @@ class ChatbotController extends Controller
         $requestedRole = strtoupper((string) $request->input('role', 'WARGA'));
         $role = $user?->role ?? (in_array($requestedRole, ['WARGA', 'TAMU'], true) ? $requestedRole : 'WARGA');
 
+        // Ambil riwayat percakapan singkat untuk konteks Gemini
+        $history = ChatMessage::where('chat_session_id', $session->id)
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get(['sender', 'message'])
+            ->reverse()
+            ->values()
+            ->toArray();
+
         // Record User Message
         ChatMessage::create([
             'chat_session_id' => $session->id,
@@ -78,12 +87,18 @@ class ChatbotController extends Controller
             'message' => $request->message,
         ]);
 
-        // Process via Chatbot Domain Service
+        // Process via Chatbot Domain Service (Gemini AI + Live DB Ticket Lookup)
+        $fieldPosition = $user && ($user->isPetugas() || $user->isPengawas())
+            ? $user->fieldPositionLabel()
+            : null;
+
         $result = $this->chatbotService->handleMessage(
             $session->current_state,
             $request->message,
             $session->draft_json ?? [],
-            $role
+            $role,
+            $history,
+            $fieldPosition
         );
 
         // Update Session State & Draft

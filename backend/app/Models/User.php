@@ -50,6 +50,8 @@ class User extends Authenticatable
 
     protected $appends = [
         'needs_first_login_setup',
+        'is_field_supervisor',
+        'field_position_label',
     ];
 
     /**
@@ -140,6 +142,36 @@ class User extends Authenticatable
     public function leadsTeam(): bool
     {
         return Team::where('leader_id', $this->id)->exists();
+    }
+
+    /**
+     * Penanggung jawab regu lapangan (hanya 1 per regu: Pengawas Lapangan).
+     * Anggota regu lainnya berjabatan Personil Lapangan.
+     */
+    public function isFieldSupervisor(): bool
+    {
+        return $this->isPengawas() || $this->leadsTeam();
+    }
+
+    public function fieldPositionLabel(): string
+    {
+        return $this->isFieldSupervisor() ? 'Pengawas Lapangan' : 'Personil Lapangan';
+    }
+
+    public function getIsFieldSupervisorAttribute(): bool
+    {
+        if (!in_array($this->role, ['PETUGAS', 'PENGAWAS'], true)) {
+            return false;
+        }
+        return $this->isFieldSupervisor();
+    }
+
+    public function getFieldPositionLabelAttribute(): ?string
+    {
+        if (!in_array($this->role, ['PETUGAS', 'PENGAWAS'], true)) {
+            return null;
+        }
+        return $this->fieldPositionLabel();
     }
 
     /**

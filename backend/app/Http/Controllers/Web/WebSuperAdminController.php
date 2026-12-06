@@ -305,7 +305,10 @@ class WebSuperAdminController extends Controller
             ];
         });
 
-        $teams = \App\Models\Team::with(['leader', 'members.user', 'department', 'dispositions'])->get();
+        $teams = \App\Models\Team::with(['leader', 'members.user', 'department', 'dispositions'])
+            ->orderBy('code')
+            ->orderBy('id')
+            ->get();
         $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
         
         // Petugas yang sudah terdaftar di sebuah regu (anggota maupun ketua)
@@ -845,6 +848,9 @@ class WebSuperAdminController extends Controller
             'ai_completion_threshold'      => (float) \App\Models\SystemSetting::get('ai_completion_threshold', 0.80),
             'photo_radius_require_location' => (bool) \App\Models\SystemSetting::get('photo_radius_require_location', false),
             'ai_last_failure_at'           => \App\Models\SystemSetting::get('ai_last_failure_at'),
+            'ai_cv_provider'               => (string) \App\Models\SystemSetting::get('ai_cv_provider', env('AI_CV_PROVIDER', 'gemini')),
+            'gemini_model'                 => (string) \App\Models\SystemSetting::get('gemini_model', env('GEMINI_MODEL', 'gemini-3.5-flash-lite')),
+            'gemini_api_key'               => (string) \App\Models\SystemSetting::get('gemini_api_key', env('GEMINI_API_KEY', '')),
         ];
 
         return view('admin.settings', compact('settings'));
@@ -853,9 +859,12 @@ class WebSuperAdminController extends Controller
     public function updateSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'ai_verify_threshold'     => 'required|numeric|min:0.50|max:0.99',
-            'ai_completion_threshold' => 'required|numeric|min:0.50|max:0.99',
+            'ai_verify_threshold'           => 'required|numeric|min:0.50|max:0.99',
+            'ai_completion_threshold'       => 'required|numeric|min:0.50|max:0.99',
             'photo_radius_require_location' => 'nullable|boolean',
+            'ai_cv_provider'                => 'nullable|in:gemini,local,auto',
+            'gemini_model'                  => 'nullable|string|max:100',
+            'gemini_api_key'                => 'nullable|string|max:255',
         ], [
             'ai_verify_threshold.min' => 'Ambang verifikasi minimal 0,50 (50%).',
             'ai_verify_threshold.max' => 'Ambang verifikasi maksimal 0,99 (99%).',
@@ -864,14 +873,26 @@ class WebSuperAdminController extends Controller
         ]);
 
         $before = [
-            'ai_verify_threshold'     => (float) \App\Models\SystemSetting::get('ai_verify_threshold', 0.80),
-            'ai_completion_threshold' => (float) \App\Models\SystemSetting::get('ai_completion_threshold', 0.80),
+            'ai_verify_threshold'           => (float) \App\Models\SystemSetting::get('ai_verify_threshold', 0.80),
+            'ai_completion_threshold'       => (float) \App\Models\SystemSetting::get('ai_completion_threshold', 0.80),
             'photo_radius_require_location' => (bool) \App\Models\SystemSetting::get('photo_radius_require_location', false),
+            'ai_cv_provider'                => (string) \App\Models\SystemSetting::get('ai_cv_provider', env('AI_CV_PROVIDER', 'gemini')),
+            'gemini_model'                  => (string) \App\Models\SystemSetting::get('gemini_model', env('GEMINI_MODEL', 'gemini-3.5-flash-lite')),
         ];
 
         \App\Models\SystemSetting::set('ai_verify_threshold', (float) $validated['ai_verify_threshold'], 'float', 'Ambang keyakinan AI untuk verifikasi otomatis laporan.');
         \App\Models\SystemSetting::set('ai_completion_threshold', (float) $validated['ai_completion_threshold'], 'float', 'Ambang skor AI untuk menyatakan pekerjaan selesai otomatis.');
         \App\Models\SystemSetting::set('photo_radius_require_location', $request->boolean('photo_radius_require_location'), 'boolean', 'Wajibkan lokasi GPS saat petugas mengirim bukti pengerjaan.');
+
+        if (! empty($validated['ai_cv_provider'])) {
+            \App\Models\SystemSetting::set('ai_cv_provider', $validated['ai_cv_provider'], 'string', 'Mesin AI aktif (gemini / local / auto).');
+        }
+        if (! empty($validated['gemini_model'])) {
+            \App\Models\SystemSetting::set('gemini_model', trim($validated['gemini_model']), 'string', 'Nama model Google Gemini Vision.');
+        }
+        if (array_key_exists('gemini_api_key', $validated) && trim((string) $validated['gemini_api_key']) !== '') {
+            \App\Models\SystemSetting::set('gemini_api_key', trim((string) $validated['gemini_api_key']), 'string', 'API Key Google Gemini Vision.');
+        }
 
         \App\Models\AuditLog::create([
             'actor_id'    => auth()->id(),

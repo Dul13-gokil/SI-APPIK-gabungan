@@ -1022,7 +1022,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ? null
           : _buildV2BottomNav(
               items: navItems,
-              centerActionIndex: 2,
             ),
     );
   }

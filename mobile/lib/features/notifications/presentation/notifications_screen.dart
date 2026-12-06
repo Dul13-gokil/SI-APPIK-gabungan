@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/app_colors.dart';
+import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/v2_toast.dart';
 import '../../complaints/presentation/complaint_detail_screen.dart';
 
@@ -212,7 +213,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const NotificationListSkeleton()
           : RefreshIndicator(
               onRefresh: _fetchNotifications,
               child: _notifications.isEmpty

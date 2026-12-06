@@ -45,36 +45,85 @@
             dateEl.innerText = item.created_at_full || item.created_at_formatted || (item.time_ago ? `${item.created_at} (${item.time_ago})` : item.created_at) || '-';
         }
 
-        // 3. Status Badge (Harmonisasi Warna Standar Landing Page)
+        // 3. Status Badge (1:1 Solid Landing Page Blue & Cream)
         const statusBadge = document.getElementById('sharedModalStatusBadge');
         if (statusBadge) {
             const s = (item.status || '').toUpperCase();
             if (s === 'COMPLETED' || s === 'CLOSED') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap';
-                statusBadge.innerText = 'SELESAI';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#047857] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Selesai';
             } else if (s === 'WAITING_VERIFICATION') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-300 whitespace-nowrap';
-                statusBadge.innerText = 'DIPROSES';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#B45309] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Diproses';
             } else if (s === 'IN_PROGRESS') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap';
-                statusBadge.innerText = 'DIKERJAKAN';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#B45309] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Dikerjakan';
             } else if (s === 'REVISION_REQUIRED') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap';
-                statusBadge.innerText = 'PERLU REVISI';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#B45309] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Perlu Revisi';
             } else if (s === 'DISPATCHED') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-[#2563EB] border border-blue-200 whitespace-nowrap';
-                statusBadge.innerText = 'DITUGASKAN';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#3368A0] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Ditugaskan';
             } else if (s === 'REJECTED') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap';
-                statusBadge.innerText = 'DITOLAK';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#DC2626] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Ditolak';
             } else if (s === 'CANCELLED') {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap';
-                statusBadge.innerText = 'DIBATALKAN';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#49637A] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Dibatalkan';
             } else {
-                statusBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap';
-                statusBadge.innerText = 'VERIFIKASI';
+                statusBadge.className = 'shrink-0 px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold bg-[#DC2626] text-white leading-none whitespace-nowrap';
+                statusBadge.innerText = 'Verifikasi';
             }
         }
+
+        // Ditangani oleh (Kartu Info Krem 1:1 Landing Page)
+        const sharedHandledBy = document.getElementById('sharedModalHandledBy');
+        if (sharedHandledBy) {
+            if (item.team_name) sharedHandledBy.innerText = `${item.team_name}, Dinas PUPR`;
+            else if (item.assignee_name || item.officer_name) sharedHandledBy.innerText = `${item.assignee_name || item.officer_name}, Dinas PUPR`;
+            else sharedHandledBy.innerText = 'Menunggu Penugasan Regu, Dinas PUPR';
+        }
+
+        // Progres Penanganan Aduan 4-Tahap (1:1 Landing Page)
+        (function updateSharedProgress(statusStr, shortDateStr) {
+            const timeline = document.getElementById('sharedModalTimeline');
+            if (!timeline) return;
+            const s = String(statusStr || '').toUpperCase();
+            let activeStep = 1;
+            let isDone = false;
+            if (s === 'DISPATCHED') activeStep = 2;
+            else if (s === 'IN_PROGRESS' || s === 'WAITING_VERIFICATION' || s === 'REVISION_REQUIRED') activeStep = 3;
+            else if (s === 'COMPLETED' || s === 'CLOSED') { activeStep = 4; isDone = true; }
+
+            const fillEl = document.getElementById('sharedProgressFill');
+            if (fillEl) {
+                fillEl.style.width = ((activeStep - 1) / 3 * 100) + '%';
+                fillEl.style.backgroundColor = '#3368A0';
+            }
+
+            timeline.querySelectorAll('[data-step]').forEach(node => {
+                const n = parseInt(node.getAttribute('data-step'), 10);
+                const dot = node.querySelector('.step-dot');
+                const lbl = node.querySelector('.step-label');
+                const sub = node.querySelector('.step-sub');
+                const conn = node.querySelector('[data-mobile-connector]');
+
+                if (n === 1 && sub) {
+                    sub.textContent = (shortDateStr || 'Tercatat').split(',')[0];
+                }
+                if (n <= activeStep) {
+                    const isFinalDone = (n === 4 && isDone);
+                    if (dot) dot.className = `step-dot w-3.5 h-3.5 rounded-full ${isFinalDone ? 'bg-[#047857]' : 'bg-[#3368A0]'} ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block`;
+                    if (lbl) lbl.className = `step-label block text-[13px] sm:text-[12.5px] font-bold ${isFinalDone ? 'text-[#047857]' : 'text-[#183654]'} leading-tight`;
+                } else {
+                    if (dot) dot.className = 'step-dot w-3.5 h-3.5 rounded-full bg-[#C8DFDB] ring-[3px] ring-white transition-colors duration-300 shrink-0 mt-0.5 sm:mt-0 block';
+                    if (lbl) lbl.className = 'step-label block text-[13px] sm:text-[12.5px] font-medium text-[#49637A] leading-tight';
+                }
+                if (conn) {
+                    conn.style.backgroundColor = n < activeStep ? '#3368A0' : '#E6E2D8';
+                }
+            });
+        })(item.status, item.created_at_full || item.created_at_formatted || item.created_at);
 
         // Tombol Cetak BAP (khusus laporan COMPLETED / CLOSED)
         const bapBtn = document.getElementById('sharedModalBapBtn');
@@ -90,12 +139,12 @@
             }
         }
 
-        // 4. Tingkat Kerusakan Badge
+        // 4. Tingkat Kerusakan Subtitle (1:1 Landing Page)
         const typeBadge = document.getElementById('sharedModalTypeBadge');
         if (typeBadge) {
             const isMajor = item.damage_type === 'major';
-            typeBadge.className = 'shrink-0 px-2.5 py-1 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1.5 whitespace-nowrap';
-            typeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span><span>${isMajor ? 'Kerusakan Berat' : 'Kerusakan Ringan'}</span>`;
+            typeBadge.className = 'font-medium text-[#49637A]';
+            typeBadge.textContent = isMajor ? 'Kerusakan Berat' : 'Kerusakan Titik';
         }
 
         // 5. Kategori Infrastruktur
@@ -104,38 +153,41 @@
             catBadge.innerText = item.category_name || item.ai_category || 'Jalan & Jembatan';
         }
 
-        // 6. Foto Bukti Kerusakan Awal (Warga) & Galeri Thumbnail
+        // 6. Foto Kondisi Dilaporkan (Carousel Panah Kiri/Kanan jika > 1 foto — 1:1 Landing Page)
         const photoContainer = document.getElementById('sharedModalPhotoContainer');
         const photoImg = document.getElementById('sharedModalPhoto');
-        const citizenGallery = document.getElementById('sharedModalCitizenGallery');
         const photoLabel = document.getElementById('sharedModalPhotoCountLabel');
+        const sPrevBtn = document.getElementById('sharedPhotoPrevBtn');
+        const sNextBtn = document.getElementById('sharedPhotoNextBtn');
+        const sCounter = document.getElementById('sharedPhotoCounter');
 
         const citizenPhotos = (item.citizen_photos && item.citizen_photos.length > 0)
             ? item.citizen_photos
             : (item.photo_url ? [item.photo_url] : (item.photos && item.photos.length > 0 ? item.photos.map(p => p.url) : []));
 
+        window._sharedCitizenPhotos = citizenPhotos;
+        window._sharedCitizenIdx = 0;
+
+        window.stepSharedCitizenPhoto = function(delta) {
+            const list = window._sharedCitizenPhotos || [];
+            if (list.length <= 1) return;
+            window._sharedCitizenIdx = (window._sharedCitizenIdx + delta + list.length) % list.length;
+            const imgEl = document.getElementById('sharedModalPhoto');
+            const cntEl = document.getElementById('sharedPhotoCounter');
+            if (imgEl) imgEl.src = list[window._sharedCitizenIdx];
+            if (cntEl) cntEl.textContent = `${window._sharedCitizenIdx + 1}/${list.length}`;
+        };
+
         if (citizenPhotos.length > 0) {
             photoImg.src = citizenPhotos[0];
             photoContainer.classList.remove('hidden');
-            if (photoLabel) photoLabel.innerText = citizenPhotos.length > 1 ? `Foto Bukti 1 dari ${citizenPhotos.length}` : 'Foto Bukti Kerusakan';
-
-            if (citizenGallery) {
-                if (citizenPhotos.length > 1) {
-                    citizenGallery.classList.remove('hidden');
-                    citizenGallery.innerHTML = citizenPhotos.map((url, idx) => `
-                        <button type="button" onclick="document.getElementById('sharedModalPhoto').src='${url}'; document.getElementById('sharedModalPhotoCountLabel').innerText='Foto Bukti ${idx + 1} dari ${citizenPhotos.length}';" 
-                            class="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 hover:ring-2 hover:ring-[#2563EB] transition cursor-pointer">
-                            <img src="${url}" class="w-full h-full object-cover">
-                        </button>
-                    `).join('');
-                } else {
-                    citizenGallery.classList.add('hidden');
-                    citizenGallery.innerHTML = '';
-                }
-            }
+            if (photoLabel) photoLabel.innerText = 'Kondisi Dilaporkan';
+            const showArrows = citizenPhotos.length > 1;
+            if (sPrevBtn) { sPrevBtn.classList.toggle('hidden', !showArrows); sPrevBtn.classList.toggle('flex', showArrows); }
+            if (sNextBtn) { sNextBtn.classList.toggle('hidden', !showArrows); sNextBtn.classList.toggle('flex', showArrows); }
+            if (sCounter) { sCounter.classList.toggle('hidden', !showArrows); sCounter.textContent = `1/${citizenPhotos.length}`; }
         } else {
             photoContainer.classList.add('hidden');
-            if (citizenGallery) citizenGallery.classList.add('hidden');
         }
 
         // 7. Foto Bukti Hasil Pengerjaan Fisik (Selalu tampil berdampingan)
@@ -144,76 +196,79 @@
         const compPlaceholder = document.getElementById('sharedModalCompletionPlaceholder');
         const officerGallery = document.getElementById('sharedModalOfficerGallery');
 
-        const officerPhotos = (item.officer_photos && item.officer_photos.length > 0)
+        const rawOfficerPhotos = (item.officer_photos && item.officer_photos.length > 0)
             ? item.officer_photos
             : (item.completion_photo_url ? [item.completion_photo_url] : []);
+        const isPublicLanding = window.location.pathname === '/' || window.location.pathname === '';
+        const stUpperForPhoto = String(item.status || '').toUpperCase();
+        const officerPhotos = isPublicLanding
+            ? ((stUpperForPhoto === 'COMPLETED' || stUpperForPhoto === 'CLOSED') && rawOfficerPhotos.length > 0
+                ? [rawOfficerPhotos[rawOfficerPhotos.length - 1]]
+                : [])
+            : rawOfficerPhotos;
 
         const compBox = document.getElementById('sharedModalCompletionBox');
         const compPill = document.getElementById('sharedModalCompletionPill');
+        const soPrevBtn = document.getElementById('sharedOfficerPhotoPrevBtn');
+        const soNextBtn = document.getElementById('sharedOfficerPhotoNextBtn');
+        const soCounter = document.getElementById('sharedOfficerPhotoCounter');
+
+        window._sharedOfficerPhotos = officerPhotos;
+        window._sharedOfficerIdx = Math.max(0, officerPhotos.length - 1);
+
+        window.stepSharedOfficerPhoto = function(delta) {
+            const list = window._sharedOfficerPhotos || [];
+            if (list.length <= 1) return;
+            window._sharedOfficerIdx = (window._sharedOfficerIdx + delta + list.length) % list.length;
+            const imgEl = document.getElementById('sharedModalCompletionPhoto');
+            const cntEl = document.getElementById('sharedOfficerPhotoCounter');
+            if (imgEl) imgEl.src = list[window._sharedOfficerIdx];
+            if (cntEl) cntEl.textContent = `${window._sharedOfficerIdx + 1}/${list.length}`;
+        };
 
         if (compContainer) compContainer.classList.remove('hidden');
+        if (compBox) compBox.className = 'aspect-[16/10] sm:h-[208px] w-full rounded-[8px] overflow-hidden bg-[#F2EFE7] relative flex items-center justify-center group';
+
         if (officerPhotos.length > 0) {
-            compImg.src = officerPhotos[0];
+            compImg.src = officerPhotos[window._sharedOfficerIdx];
             compImg.classList.remove('hidden');
             if (compPlaceholder) compPlaceholder.classList.add('hidden');
-            if (compBox) compBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center';
             if (compPill) {
-                compPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                compPill.innerHTML = '<i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="sharedModalCompletionPhotoLabel">Foto Hasil Pengerjaan</span>';
+                compPill.classList.remove('hidden');
+                compPill.className = 'absolute bottom-3 left-3 bg-[#047857] text-white text-[11.5px] font-semibold px-3 py-1.5 rounded-[6px] inline-flex items-center gap-1 pointer-events-none';
+                compPill.innerHTML = '<span>&#10003;</span><span id="sharedModalCompletionPhotoLabel">Hasil Perbaikan</span>';
             }
-
-            if (officerGallery) {
-                if (officerPhotos.length > 1) {
-                    officerGallery.classList.remove('hidden');
-                    officerGallery.innerHTML = officerPhotos.map((url, idx) => `
-                        <button type="button" onclick="document.getElementById('sharedModalCompletionPhoto').src='${url}';" 
-                            class="w-12 h-12 rounded-xl overflow-hidden border border-emerald-300 bg-emerald-50 shrink-0 hover:ring-2 hover:ring-emerald-600 transition cursor-pointer">
-                            <img src="${url}" class="w-full h-full object-cover">
-                        </button>
-                    `).join('');
-                } else {
-                    officerGallery.classList.add('hidden');
-                    officerGallery.innerHTML = '';
-                }
-            }
+            const showOArrows = officerPhotos.length > 1;
+            if (soPrevBtn) { soPrevBtn.classList.toggle('hidden', !showOArrows); soPrevBtn.classList.toggle('flex', showOArrows); }
+            if (soNextBtn) { soNextBtn.classList.toggle('hidden', !showOArrows); soNextBtn.classList.toggle('flex', showOArrows); }
+            if (soCounter) { soCounter.classList.toggle('hidden', !showOArrows); soCounter.textContent = `${window._sharedOfficerIdx + 1}/${officerPhotos.length}`; }
             if (window.lucide) window.lucide.createIcons();
         } else {
             compImg.classList.add('hidden');
+            if (soPrevBtn) { soPrevBtn.classList.add('hidden'); soPrevBtn.classList.remove('flex'); }
+            if (soNextBtn) { soNextBtn.classList.add('hidden'); soNextBtn.classList.remove('flex'); }
+            if (soCounter) soCounter.classList.add('hidden');
             if (compPlaceholder) compPlaceholder.classList.remove('hidden');
-            if (officerGallery) officerGallery.classList.add('hidden');
 
             const statusUpper = String(item.status || '').toUpperCase();
-
             if (statusUpper === 'CANCELLED') {
-                if (compBox) compBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 relative flex items-center justify-center';
                 if (compPlaceholder) {
-                    compPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-slate-600 bg-slate-50';
-                    compPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-6 h-6 mb-1 text-slate-400"></i><span id="sharedModalCompletionText" class="text-[11px] sm:text-xs font-semibold leading-tight">Laporan Dibatalkan</span>';
+                    compPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#F2EFE7] text-[#49637A]';
+                    compPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-5 h-5 mb-1.5 text-[#49637A]"></i><span class="text-xs font-bold text-[#183654]">Laporan Dibatalkan</span>';
                 }
-                if (compPill) {
-                    compPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-slate-600/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                    compPill.innerHTML = '<i data-lucide="x-circle" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="sharedModalCompletionPhotoLabel">Laporan Dibatalkan</span>';
-                }
+                if (compPill) compPill.classList.add('hidden');
             } else if (statusUpper === 'REJECTED') {
-                if (compBox) compBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-red-200 bg-red-50 relative flex items-center justify-center';
                 if (compPlaceholder) {
-                    compPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-red-700 bg-red-50';
-                    compPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-6 h-6 mb-1 text-red-500"></i><span id="sharedModalCompletionText" class="text-[11px] sm:text-xs font-semibold leading-tight">Laporan Ditolak</span>';
+                    compPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#FEF2F2] text-[#DC2626]';
+                    compPlaceholder.innerHTML = '<i data-lucide="x-circle" class="w-5 h-5 mb-1.5 text-[#DC2626]"></i><span class="text-xs font-bold text-[#DC2626]">Laporan Ditolak</span>';
                 }
-                if (compPill) {
-                    compPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-red-600/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                    compPill.innerHTML = '<i data-lucide="x-circle" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="sharedModalCompletionPhotoLabel">Laporan Ditolak</span>';
-                }
+                if (compPill) compPill.classList.add('hidden');
             } else {
-                if (compBox) compBox.className = 'aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-[#A7F3D0] bg-[#ECFDF5] relative flex items-center justify-center';
                 if (compPlaceholder) {
-                    compPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-3 text-[#047857] bg-[#ECFDF5]';
-                    compPlaceholder.innerHTML = '<i data-lucide="clock" class="w-5 h-5 mb-1 text-[#10B981]"></i><span id="sharedModalCompletionText" class="text-[11px] sm:text-xs font-semibold leading-tight">Menunggu Foto Hasil Pengerjaan</span>';
+                    compPlaceholder.className = 'inset-0 absolute flex flex-col items-center justify-center text-center p-4 bg-[#F2EFE7] text-[#49637A]';
+                    compPlaceholder.innerHTML = '<i data-lucide="clock" class="w-5 h-5 mb-1.5 text-[#3368A0]"></i><span class="text-xs font-bold text-[#183654]">Menunggu Dokumentasi Perbaikan</span><span class="text-[11px] text-[#49637A] mt-0.5">Foto tampil setelah Personil Lapangan selesai</span>';
                 }
-                if (compPill) {
-                    compPill.className = 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-[#047857]/90 text-white text-[10px] sm:text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none';
-                    compPill.innerHTML = '<i data-lucide="badge-check" class="w-3 h-3 shrink-0 hidden sm:inline"></i><span id="sharedModalCompletionPhotoLabel">Foto Hasil Pengerjaan</span>';
-                }
+                if (compPill) compPill.classList.add('hidden');
             }
             if (window.lucide) window.lucide.createIcons();
         }
@@ -312,7 +367,10 @@
 
         const fullAddrEl = document.getElementById('sharedModalFullAddress');
         if (fullAddrEl) {
-            fullAddrEl.innerText = item.address || 'Wilayah Kabupaten';
+            const seenAddr = new Set();
+            fullAddrEl.innerText = item.address
+                ? String(item.address).split(',').map(s => s.trim()).filter(p => p && !seenAddr.has(p.toLowerCase()) && seenAddr.add(p.toLowerCase())).join(', ')
+                : 'Wilayah Kabupaten';
         }
 
         // Tombol Navigasi Google Maps (khusus Petugas)
@@ -347,24 +405,35 @@
         const descEl = document.getElementById('sharedModalDescription');
         if (descEl) descEl.innerText = item.description || 'Tidak ada deskripsi rinci.';
 
-        // 13. Estimasi Teknis Kebutuhan Material (Dinas PUPR)
-        const materialBox = document.getElementById('sharedModalMaterialBox');
-        const est = item.technical_estimation;
-        if (materialBox) materialBox.classList.toggle('hidden', !est);
-        if (est) {
+        // 12.5. Hasil Pemeriksaan AI (Standar SDI PUPR)
+        const aiBox = document.getElementById('sharedModalAiBox');
+        if (aiBox) {
+            aiBox.classList.remove('hidden');
+            const sevRaw = Number(item.severity_level || 0);
+            const sevStr = String(item.severity_text || item.ai_severity || '').toUpperCase();
+            let sdiLevel = 1;
+            if (sevRaw >= 3 || sevStr.includes('BERAT') || sevStr.includes('PARAH')) sdiLevel = 3;
+            else if (sevRaw === 2 || sevStr.includes('SEDANG')) sdiLevel = 2;
+            else if (item.damage_type === 'major') sdiLevel = 3;
+            else sdiLevel = 1;
 
-            const areaEl = document.getElementById('sharedModalMaterialArea') || document.getElementById('admModalMaterialArea');
-            const tonsEl = document.getElementById('sharedModalMaterialTons') || document.getElementById('admModalMaterialTons');
-            const sacksEl = document.getElementById('sharedModalMaterialSacks') || document.getElementById('admModalMaterialSacks');
-            const methodEl = document.getElementById('sharedModalMaterialMethod') || document.getElementById('admModalMaterialMethod');
-            const urgencyEl = document.getElementById('sharedModalMaterialUrgency') || document.getElementById('admModalMaterialUrgency');
+            const bentukLabel = item.damage_type === 'major' ? 'Ruas Panjang' : 'Kerusakan Titik';
+            const kategoriKerusakan = sdiLevel === 3
+                ? `Rusak Berat (${bentukLabel})`
+                : (sdiLevel === 2 ? `Rusak Sedang (${bentukLabel})` : `Rusak Ringan (${bentukLabel})`);
+            const prioritasSdi = sdiLevel === 3
+                ? 'Prioritas Tinggi (SDI > 150)'
+                : (sdiLevel === 2 ? 'Prioritas Sedang (SDI 100-150)' : 'Prioritas Rendah (SDI 50-100)');
 
-            if (areaEl) areaEl.innerText = '± ' + (est.estimated_area_sqm || 0) + ' m²';
-            if (tonsEl) tonsEl.innerText = (est.asphalt_tons >= 1) ? (est.asphalt_tons + ' Ton') : (est.asphalt_kg + ' Kg');
-            if (sacksEl) sacksEl.innerText = (est.cold_mix_sacks || 0) + ' Karung (@25kg)';
-            if (methodEl) methodEl.innerText = (est.recommended_material || '') + ', ' + (est.handling_method || '');
-            if (urgencyEl) urgencyEl.innerText = est.urgency || 'Standar Bina Marga';
+            const aiTypeEl = document.getElementById('sharedModalAiType');
+            const aiPrioEl = document.getElementById('sharedModalAiPriority');
+            if (aiTypeEl) aiTypeEl.innerText = kategoriKerusakan;
+            if (aiPrioEl) aiPrioEl.innerText = prioritasSdi;
         }
+
+        // 13. Estimasi Teknis Kebutuhan Material disembunyikan sementara
+        const materialBox = document.getElementById('sharedModalMaterialBox');
+        if (materialBox) materialBox.classList.add('hidden');
 
         // Buka Modal & Render Lucide Icons
         modal.classList.remove('hidden');

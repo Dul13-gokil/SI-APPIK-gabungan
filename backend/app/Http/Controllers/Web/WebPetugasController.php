@@ -17,10 +17,10 @@ class WebPetugasController extends Controller
     {
         $user = auth()->user();
 
-        // Super Admin, Kepala Daerah, dan Kepala Dinas melihat SEMUA tugas penanganan fisik aktif.
+        // Super Admin, Kepala Daerah, dan Kepala Dinas memantau SEMUA tugas penanganan fisik aktif (read-only).
         if ($user->hasFullAdminAccess()) {
-            $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'citizen'])
-                ->whereIn('status', ['VERIFIED', 'DISPATCHED'])
+            $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'latestDisposition.team', 'citizen'])
+                ->where('status', 'DISPATCHED')
                 ->latest('updated_at')
                 ->get();
 
@@ -51,10 +51,20 @@ class WebPetugasController extends Controller
                 }
             })->pluck('complaint_id')->unique();
 
-            // 1. Tugas Penugasan Baru (Belum dimulai)
+            $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
+            $allowSelfClaim = in_array($dispatchMode, ['HYBRID', 'SELF_CLAIM_ONLY'], true);
+
+            // 1. Tugas Penugasan Baru (HANYA status DISPATCHED yang ditugaskan ke regu ini atau terbuka klaim mandiri)
             $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'latestDisposition.team', 'citizen'])
-                ->whereIn('status', ['VERIFIED', 'DISPATCHED'])
-                ->whereIn('id', $assignedComplaintIds)
+                ->where('status', 'DISPATCHED')
+                ->where(function ($q) use ($assignedComplaintIds, $allowSelfClaim) {
+                    $q->whereIn('id', $assignedComplaintIds);
+                    if ($allowSelfClaim) {
+                        $q->orWhereHas('latestDisposition', function ($dq) {
+                            $dq->whereNull('team_id')->whereNull('assigned_to');
+                        });
+                    }
+                })
                 ->latest('updated_at')
                 ->get();
 
@@ -96,7 +106,7 @@ class WebPetugasController extends Controller
 
         $total = $scoped()->count();
         $completedCount = $scoped()->whereIn('status', ['COMPLETED', 'CLOSED'])->count();
-        $dispatchedCount = $scoped()->whereIn('status', ['VERIFIED', 'DISPATCHED'])->count();
+        $dispatchedCount = $scoped()->where('status', 'DISPATCHED')->count();
         $inProgressCount = $scoped()->whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
         $pendingCount = 0; // verifikasi manual dihapus; tak ada antrean milik regu
         $waitingVerificationCount = $scoped()->where('status', 'WAITING_VERIFICATION')->count();
@@ -256,6 +266,7 @@ class WebPetugasController extends Controller
 
     public function startWork(int $id): RedirectResponse
     {
+        abort_if(auth()->user()->hasFullAdminAccess(), 403, 'Super Admin hanya dapat memantau tugas lapangan (tidak dapat memulai pekerjaan).');
         $complaint = Complaint::findOrFail($id);
 
         app(WorkflowService::class)->startWork($complaint, auth()->user(), request()->ip());
@@ -265,6 +276,7 @@ class WebPetugasController extends Controller
 
     public function finishWork(Request $request, int $id): RedirectResponse
     {
+        abort_if(auth()->user()->hasFullAdminAccess(), 403, 'Super Admin hanya dapat memantau tugas lapangan (tidak dapat menyelesaikan pekerjaan).');
         $validated = $request->validate([
             'note'      => 'required|string',
             'photo'     => 'nullable|file|image|max:10240',

@@ -74,29 +74,30 @@ Route::post('/auth/check-warga', [WebAuthController::class, 'checkWargaRole'])->
 Route::post('/profile/first-login-setup', [WebAuthController::class, 'completeFirstLoginSetup'])->middleware(['auth', 'active'])->name('profile.first-login.setup');
 Route::get('/download-apk', [WebAuthController::class, 'downloadApk'])->name('download.apk');
 
-// 3. Panel Super Admin
+// 3. Panel Super Admin & Monitoring Kepala Dinas
 Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEPALA_DAERAH,DINAS'])->group(function () {
     Route::get('/', [WebSuperAdminController::class, 'index'])->name('admin.dashboard');
-    Route::post('/complaints/{id}/reject', [WebSuperAdminController::class, 'rejectComplaint'])->name('admin.complaints.reject');
 
-    // Pengaturan Dispatch Mode & Manajemen Regu Tim Lapangan
-    Route::post('/settings/dispatch-mode', [WebTeamController::class, 'updateDispatchMode'])->name('admin.settings.dispatch-mode');
-    Route::post('/teams', [WebTeamController::class, 'store'])->name('admin.teams.store');
-    Route::match(['post', 'put'], '/teams/{team}', [WebTeamController::class, 'update'])->name('admin.teams.update');
-    Route::match(['post', 'delete'], '/teams/{team}/delete', [WebTeamController::class, 'destroy'])->name('admin.teams.destroy');
-    Route::post('/teams/{team}/members', [WebTeamController::class, 'addMember'])->name('admin.teams.members.add');
-    // Identitas personil baru langsung diisi di sini, sama seperti di portal Operator.
-    Route::post('/teams/{team}/anggota-baru', [WebTeamController::class, 'storeMemberIdentity'])->name('admin.teams.members.create');
-    Route::match(['post', 'delete'], '/teams/{team}/members/{user}', [WebTeamController::class, 'removeMember'])->name('admin.teams.members.remove');
-    Route::post('/teams/{team}/leader/{user}', [WebTeamController::class, 'setLeader'])->name('admin.teams.leader.set');
-
-    // Manajemen Wilayah GIS
-    Route::post('/regions/{id}/coordinates', [WebSuperAdminController::class, 'updateCoordinates'])->name('admin.regions.coordinates');
-    Route::post('/regions', [WebSuperAdminController::class, 'storeRegion'])->name('admin.regions.store');
-    Route::match(['post', 'delete'], '/regions/{id}/delete', [WebSuperAdminController::class, 'deleteRegion'])->name('admin.regions.delete');
-
-    // Log aktivitas & pengaturan sistem: hanya Super Admin (Kepala Daerah tidak).
+    // Aksi mutasi data & manajemen penuh: hanya Super Admin / Admin (Kepala Dinas hanya monitoring read-only).
     Route::middleware('role:SUPERADMIN,ADMIN')->group(function () {
+        Route::post('/complaints/{id}/reject', [WebSuperAdminController::class, 'rejectComplaint'])->name('admin.complaints.reject');
+
+        // Pengaturan Dispatch Mode & Manajemen Regu Tim Lapangan
+        Route::post('/settings/dispatch-mode', [WebTeamController::class, 'updateDispatchMode'])->name('admin.settings.dispatch-mode');
+        Route::post('/teams', [WebTeamController::class, 'store'])->name('admin.teams.store');
+        Route::match(['post', 'put'], '/teams/{team}', [WebTeamController::class, 'update'])->name('admin.teams.update');
+        Route::match(['post', 'delete'], '/teams/{team}/delete', [WebTeamController::class, 'destroy'])->name('admin.teams.destroy');
+        Route::post('/teams/{team}/members', [WebTeamController::class, 'addMember'])->name('admin.teams.members.add');
+        // Identitas personil baru langsung diisi di sini, sama seperti di portal Operator.
+        Route::post('/teams/{team}/anggota-baru', [WebTeamController::class, 'storeMemberIdentity'])->name('admin.teams.members.create');
+        Route::match(['post', 'delete'], '/teams/{team}/members/{user}', [WebTeamController::class, 'removeMember'])->name('admin.teams.members.remove');
+        Route::post('/teams/{team}/leader/{user}', [WebTeamController::class, 'setLeader'])->name('admin.teams.leader.set');
+
+        // Manajemen Wilayah GIS
+        Route::post('/regions/{id}/coordinates', [WebSuperAdminController::class, 'updateCoordinates'])->name('admin.regions.coordinates');
+        Route::post('/regions', [WebSuperAdminController::class, 'storeRegion'])->name('admin.regions.store');
+        Route::match(['post', 'delete'], '/regions/{id}/delete', [WebSuperAdminController::class, 'deleteRegion'])->name('admin.regions.delete');
+
         // Manajemen akun hanya Super Admin/Admin: Kepala Daerah & Dinas tidak boleh
         // mereset sandi atau menonaktifkan akun pimpinan (takeover).
         Route::post('/users', [WebSuperAdminController::class, 'storeUser'])->name('admin.users.store');
@@ -111,7 +112,7 @@ Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEP
 });
 
 // 4. Pusat Kendali Operator Dinas
-Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADMIN,ADMIN,KEPALA_DAERAH,DINAS'])->group(function () {
+Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADMIN,ADMIN'])->group(function () {
     Route::get('/', [WebOperatorController::class, 'index'])->name('operator.dashboard');
     Route::post('/complaints/{id}/verify-dispatch', [WebOperatorController::class, 'verifyAndDispatch'])->name('operator.complaints.dispatch');
     Route::post('/complaints/{id}/reject', [WebOperatorController::class, 'reject'])->name('operator.complaints.reject');
@@ -119,9 +120,13 @@ Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADM
 
     // Regu & anggota: identitas personil diisi di sini (tanpa menu Kelola Akun).
     Route::get('/regu', [WebOperatorController::class, 'teams'])->name('operator.teams');
+    Route::post('/regu/mode', [WebTeamController::class, 'updateDispatchMode'])->name('operator.settings.dispatch-mode');
     Route::post('/regu', [WebTeamController::class, 'store'])->name('operator.teams.store');
+    Route::match(['post', 'put'], '/regu/{team}', [WebTeamController::class, 'update'])->name('operator.teams.update');
+    Route::match(['post', 'delete'], '/regu/{team}/hapus', [WebTeamController::class, 'destroy'])->name('operator.teams.delete');
+    Route::post('/regu/{team}/personil', [WebTeamController::class, 'addMember'])->name('operator.teams.members.add');
     Route::post('/regu/{team}/anggota', [WebTeamController::class, 'storeMemberIdentity'])->name('operator.teams.members.create');
-    Route::delete('/regu/{team}/anggota/{user}', [WebTeamController::class, 'removeMember'])->name('operator.teams.members.remove');
+    Route::match(['post', 'delete'], '/regu/{team}/anggota/{user}', [WebTeamController::class, 'removeMember'])->name('operator.teams.members.remove');
     Route::post('/regu/{team}/ketua/{user}', [WebTeamController::class, 'setLeader'])->name('operator.teams.leader');
 });
 
@@ -141,16 +146,15 @@ Route::prefix('monitoring')
     });
 
 // 6. Portal Petugas Lapangan
-Route::prefix('petugas')->middleware(['auth', 'active', 'role:PETUGAS,PENGAWAS,SUPERADMIN,ADMIN,KEPALA_DAERAH,DINAS'])->group(function () {
+Route::prefix('petugas')->middleware(['auth', 'active', 'role:PETUGAS,PENGAWAS,SUPERADMIN,ADMIN'])->group(function () {
     Route::get('/', [WebPetugasController::class, 'index'])->name('petugas.dashboard');
     Route::post('/complaints/{id}/start', [WebPetugasController::class, 'startWork'])->name('petugas.complaints.start');
     Route::post('/complaints/{id}/finish', [WebPetugasController::class, 'finishWork'])->name('petugas.complaints.finish');
     Route::post('/profile', [WebPetugasController::class, 'updateProfile'])->name('petugas.profile.update');
 
     // Pengawas dan ketua regu mengelola anggota regunya sendiri (keputusan rapat).
-    // Ketua regu ditunjuk lewat team.leader_id, jadi perannya boleh tetap anggota;
-    // penjagaan sebenarnya ada di WebPengawasController::assertMayManage().
-    Route::middleware('role:PENGAWAS,PETUGAS')->group(function () {
+    // Super Admin juga dapat memantau dan menguji alur ini dari sidebar Pengawas Lapangan.
+    Route::middleware('role:PENGAWAS,PETUGAS,SUPERADMIN,ADMIN')->group(function () {
         Route::get('/regu', [WebPengawasController::class, 'index'])->name('pengawas.team');
         Route::post('/regu/anggota', [WebPengawasController::class, 'addMember'])->name('pengawas.team.members.add');
         Route::post('/regu/{team}/anggota/baru', [WebTeamController::class, 'storeMemberIdentity'])->name('pengawas.team.members.create');
