@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 64" fill="none" role="img" aria-label="Logo SI-APPIK Dinas PUPR">
+  <!-- Upper sweeping orbital arc -->
+  <path d="M74 14 C118 2, 168 3, 178 16 C181 20, 178 26, 170 29" stroke="#061B44" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>
+  <!-- Lower returning orbital arc -->
+  <path d="M136 50 C92 62, 42 61, 32 48 C29 44, 32 38, 41 35" stroke="#1E4FA8" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Primary Wordmark: SI-APPIK -->
+  <text x="106" y="33" text-anchor="middle" fill="#061B44" font-family="'Georgia', 'Times New Roman', serif" font-size="25" font-weight="700" letter-spacing="2.2">SI-APPIK</text>
+  <!-- Bold Compact Subtitle: DINAS PUPR -->
+  <text x="106" y="48" text-anchor="middle" fill="#1E4FA8" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="800" letter-spacing="2.6">DINAS PUPR</text>
+</svg>

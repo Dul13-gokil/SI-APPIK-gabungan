@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-outfit: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-primary: #1E4FA8;
+    --color-primaryLight: #3B82F6;
+    --color-primaryDark: #163E8A;
+    --color-secondary: #061B44;
+    --color-accent: #1E4FA8;
+    --color-textPrimary: #0F172A;
+    --color-textSecondary: #475569;
+    --color-borderSlate: #E2E8F0;
+    --color-bgSlate: #EEF3FA;
+}
+
+@layer base {
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    a[href],
+    select:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
+/* Modal Zero-Lag Performance: hilangkan backdrop-filter blur berat & transisi scale pada seluruh modal */
+[id$="Modal"].fixed.inset-0,
+[id$="modal"].fixed.inset-0 {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+[id$="Modal"] [id$="Card"],
+[id$="Modal"] [id$="Content"] {
+    transition-property: opacity !important;
+    transition-duration: 120ms !important;
+    transform: none !important;
+}
+
+/*
+ * Lapisan penyelaras tampilan.
+ * Menyeragamkan radius, bayangan, garis tabel, dan ritme tipografi supaya
+ * halaman tidak terlihat seperti kumpulan komponen dari sumber berbeda.
+ */
+@layer components {
+    /* Permukaan kartu: satu garis tipis bersih tanpa glow. */
+    .bg-white.rounded-2xl,
+    .bg-white.rounded-3xl {
+        border-radius: 12px;
+        box-shadow: none;
+    }
+
+    /* Judul halaman memakai Outfit dengan tracking rapat. */
+    h1.font-outfit,
+    h1[class*="text-2xl"],
+    h1[class*="text-3xl"] {
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+    }
+
+    /* Tabel data: kepala tabel tenang, baris bergaris satu, angka rata kanan. */
+    table thead th {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748B;
+    }
+    table tbody tr + tr {
+        border-top: 1px solid #E2E8F0;
+    }
+    table tbody tr:hover {
+        background-color: #F8FAFC;
+    }
+    table td.numeric,
+    table th.numeric {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Tombol utama seragam: radius 10px, kuning primer PUPR + teks gelap kontras tajam. */
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        border-radius: 10px;
+        background-color: #FFB800;
+        padding: 0.5rem 0.875rem;
+        font-size: 13px;
+        font-weight: 700;
+        color: #0F172A;
+        transition: background-color 120ms ease;
+    }
+    .btn-primary:hover {
+        background-color: #E5A600;
+    }
+}
+
+@layer base {
+    /* Fokus keyboard tetap terlihat, tapi tidak memakai cincin biru bawaan. */
+    :where(a, button, input, select, textarea):focus-visible {
+        outline: 2px solid #2563EB;
+        outline-offset: 2px;
+    }
+}
