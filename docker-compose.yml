@@ -1,8 +1,64 @@
 name: si-appik
 
+x-app-build: &app-build
+  context: ./backend
+  dockerfile: Dockerfile
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app-env: &app-env
+  APP_NAME: ${APP_NAME:-SI-APPIK}
+  APP_ENV: ${APP_ENV:-production}
+  APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
+  APP_DEBUG: ${APP_DEBUG:-false}
+  APP_TIMEZONE: Asia/Makassar
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  APP_LOCALE: id
+  APP_FALLBACK_LOCALE: id
+  APP_FAKER_LOCALE: id_ID
+  MOBILE_APK_BASE_URL: ${MOBILE_APK_BASE_URL:-}
+
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_DATABASE: ${DB_DATABASE:-sik}
+  DB_USERNAME: ${DB_USERNAME:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-postgres}
+
+  SESSION_DRIVER: database
+  SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  FILESYSTEM_DISK: public
+  LOG_CHANNEL: stack
+  LOG_STACK: "single,stderr"
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SI-APPIK Dinas PUPR}
+
+  # AI Computer Vision (YOLOv8 ONNX + Gemini Vision) & Chatbot Asisten
+  AI_PYTHON_BINARY: /usr/bin/python3
+  AI_CV_PROVIDER: ${AI_CV_PROVIDER:-gemini}
+  AI_CV_CONFIDENCE_THRESHOLD: ${AI_CV_CONFIDENCE_THRESHOLD:-0.55}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+  DUPLICATE_RADIUS_M: ${DUPLICATE_RADIUS_M:-100}
+  UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-10}
+
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE:-sik}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
@@ -11,67 +67,34 @@ services:
       PGTZ: Asia/Makassar
     volumes:
       - db-data:/var/lib/postgresql/data
+      # Dump SQL terbaru hanya dijalankan PostgreSQL SEKALI saat volume db-data masih kosong.
+      # Restart/redeploy berikutnya tidak akan pernah menimpa data yang sudah ada.
+      - ./backend/database/si-appik-latest.sql:/docker-entrypoint-initdb.d/01-si-appik.sql:ro
     ports:
-      # Hanya diakses dari host (127.0.0.1) agar tidak terbuka ke jaringan.
-      # Host 5433 dipakai supaya tidak bentrok dengan PostgreSQL lokal di 5432.
-      - "127.0.0.1:5433:5432"
+      # Hanya terikat ke localhost (127.0.0.1) agar database tidak terbuka ke publik.
+      # Host default 5433 agar tidak bentrok dengan PostgreSQL lokal di port 5432.
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 24
+    networks:
+      - si-appik-net
+    logging: *default-logging
     restart: unless-stopped
 
   app:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: *app-build
     image: si-appik-app:latest
-    environment:
-      APP_NAME: "Aduan Infrastruktur Kolaka Utara"
-      APP_ENV: ${APP_ENV:-production}
-      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_TIMEZONE: Asia/Makassar
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      APP_LOCALE: id
-      APP_FALLBACK_LOCALE: id
-      APP_FAKER_LOCALE: id_ID
-
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-sik}
-      DB_USERNAME: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-
-      SESSION_DRIVER: database
-      SESSION_LIFETIME: 120
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
-      FILESYSTEM_DISK: public
-      # Log ditulis ke berkas sekaligus stderr, agar error terlihat di `docker compose logs`.
-      LOG_CHANNEL: stack
-      LOG_STACK: "single,stderr"
-
-      MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_HOST: ${MAIL_HOST:-}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
-      MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
-
-      # Python di image Debian bernama python3, bukan python.
-      AI_PYTHON_BINARY: /usr/bin/python3
+    environment: *app-env
     volumes:
       # Foto aduan & bukti pengerjaan bertahan walau container dibuat ulang.
       - app-storage:/var/www/html/storage/app
-      # GeoJSON jaringan jalan dibagi dengan container scheduler agar hasil impor
-      # bulanan langsung terbaca oleh aplikasi.
+      # GeoJSON jaringan jalan dibagi dengan container scheduler agar impor OSM langsung terbaca.
       - geojson-data:/var/www/html/public/geojson
     ports:
-      # APP_BIND=127.0.0.1 saat di belakang reverse proxy (VPS), 0.0.0.0 untuk akses LAN.
+      # APP_BIND=127.0.0.1 saat di belakang reverse proxy (VPS), 0.0.0.0 untuk akses LAN/Tailscale.
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:80"
     depends_on:
       db:
@@ -82,33 +105,18 @@ services:
       timeout: 5s
       retries: 10
       start_period: 40s
+    networks:
+      - si-appik-net
+    logging: *default-logging
     restart: unless-stopped
 
-  # Penjadwal tugas Laravel (impor jalan OSM bulanan, dll).
-  # Memakai image app yang sama agar PHP & konfigurasi identik.
+  # Penjadwal tugas Laravel (impor jalan OSM bulanan, arsip otomatis 14 hari, backup terjadwal).
   scheduler:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: *app-build
+    image: si-appik-app:latest
     command: ["php", "artisan", "schedule:work", "--verbose"]
-    environment:
-      APP_ENV: ${APP_ENV:-production}
-      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_TIMEZONE: Asia/Makassar
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-sik}
-      DB_USERNAME: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
-      FILESYSTEM_DISK: public
-      AI_PYTHON_BINARY: /usr/bin/python3
+    environment: *app-env
     volumes:
-      # Berbagi folder storage & GeoJSON agar hasil impor jalan langsung terbaca aplikasi.
       - app-storage:/var/www/html/storage/app
       - geojson-data:/var/www/html/public/geojson
     depends_on:
@@ -116,51 +124,17 @@ services:
         condition: service_healthy
       app:
         condition: service_healthy
+    networks:
+      - si-appik-net
+    logging: *default-logging
     restart: unless-stopped
 
-  # Worker antrean Laravel (pemrosesan email, notifikasi, dan tugas latar belakang asinkron).
+  # Worker antrean Laravel (email OTP, notifikasi, dan proses latar belakang asinkron).
   worker:
-    # Pakai build block yang sama seperti scheduler. Dengan `image:` saja, compose
-    # mencoba `pull` lebih dulu di mesin baru dan gagal ("pull access denied")
-    # sebelum image app sempat dibangun.
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: *app-build
+    image: si-appik-app:latest
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90", "--verbose"]
-    environment:
-      APP_NAME: "Aduan Infrastruktur Kolaka Utara"
-      APP_ENV: ${APP_ENV:-production}
-      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di file .env root}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_TIMEZONE: Asia/Makassar
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      APP_LOCALE: id
-      APP_FALLBACK_LOCALE: id
-      APP_FAKER_LOCALE: id_ID
-
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-sik}
-      DB_USERNAME: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
-      FILESYSTEM_DISK: public
-      LOG_CHANNEL: stack
-      LOG_STACK: "single,stderr"
-
-      MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_HOST: ${MAIL_HOST:-}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@kabupaten.go.id}
-      MAIL_FROM_NAME: "Aduan Infrastruktur Kolaka Utara"
-
-      AI_PYTHON_BINARY: /usr/bin/python3
+    environment: *app-env
     volumes:
       - app-storage:/var/www/html/storage/app
       - geojson-data:/var/www/html/public/geojson
@@ -169,24 +143,30 @@ services:
         condition: service_healthy
       app:
         condition: service_healthy
+    networks:
+      - si-appik-net
+    logging: *default-logging
     restart: unless-stopped
 
-  # Konektor Cloudflare Tunnel untuk PC yang melayani domain publik. Service ini
-  # opt-in (profile "tunnel") karena tanpa TUNNEL_TOKEN ia hanya akan restart terus.
+  # Konektor Cloudflare Tunnel opt-in untuk domain publik.
+  # Jalankan dengan: docker compose --profile tunnel up -d
   tunnel:
-    # Opt-in: `docker compose up -d` tidak menyalakan tunnel, karena tanpa
-    # TUNNEL_TOKEN container ini langsung exit dan restart terus. Nyalakan dengan:
-    #   docker compose --profile tunnel up -d
     profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
-    # QUIC (UDP 7844) sering diblokir jaringan kantor/ISP; HTTP/2 lewat TCP lebih tahan.
     command: tunnel --no-autoupdate --protocol http2 run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
       app:
         condition: service_healthy
+    networks:
+      - si-appik-net
+    logging: *default-logging
     restart: unless-stopped
+
+networks:
+  si-appik-net:
+    driver: bridge
 
 volumes:
   db-data:
