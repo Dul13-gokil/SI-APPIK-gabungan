@@ -81,6 +81,20 @@ Catatan: `ServerTokens` dari `conf-available/hardening.conf` kalah oleh
 `conf-enabled/security.conf` milik Debian yang memuat `ServerTokens OS`; karena itu
 Dockerfile memakai nama `zz-hardening.conf` agar dimuat terakhir.
 
+## Mobile (Flutter)
+
+- Build rilis hanya memakai HTTPS: `AppConfig.defaultBaseUrl` menjadi
+  `https://aduan.aispektra.com` (alamat dev Tailscale/LAN hanya aktif saat debug),
+  dan alamat kustom `http://` diabaikan pada build rilis sehingga token, sandi,
+  serta foto tidak pernah dikirim tanpa TLS.
+- `android:usesCleartextTraffic="false"` pada manifest utama; hanya manifest debug
+  yang mengizinkannya untuk server pengembangan.
+- Antrean bukti pekerjaan offline dipisah per akun (`..._queue_v1_<user_id>`) dan
+  dihapus saat logout, agar bukti milik satu petugas tidak terbaca atau terkirim
+  oleh akun berikutnya di perangkat yang sama.
+- Smoke test Flutter yang sebelumnya merah (pending timer 650 ms di `_checkAuth`)
+  sekarang menguji boot aplikasi pada ukuran layar ponsel.
+
 ## Temuan yang belum diperbaiki / perlu validasi lanjutan
 
 1. Reset password: semua sesi web belum dicabut konsisten; reset web juga belum
@@ -104,6 +118,10 @@ Dockerfile memakai nama `zz-hardening.conf` agar dimuat terakhir.
 10. Google audience kosong masih perlu dibuat fail-closed; konfigurasi deployment
     tidak diperiksa.
 11. Keselarasan mode CLAIM versus SELF_CLAIM_ONLY dan dispatch web/API belum selesai.
+12. UI login Flutter: dua `Row` di `login_screen.dart` (sekitar baris 1253 dan 1276)
+    overflow pada layar ponsel sempit (23–87 px). Belum diperbaiki karena itu
+    perubahan tata letak, bukan keamanan; smoke test mencatatnya lewat
+    `takeException()` agar tidak menutupi kegagalan boot.
 
 Tidak mengklaim proyek bebas bug/celah. UI, build APK, perangkat fisik, SMTP,
 Gemini nyata, race PostgreSQL multi-koneksi, dependency advisory scan, dan konfigurasi

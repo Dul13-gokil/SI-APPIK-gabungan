@@ -5,14 +5,17 @@ class AppConfig {
   static const String appName = 'SI-APPIK';
   static const String appVersion = '1.1.3';
 
-  // Dual Server API:
-  // - Flutter Web (Chrome): http://127.0.0.1:8000
-  // - Handphone (Android/iOS): Tailscale IP http://100.86.30.42:8000
-  static const String webBaseUrl = 'http://127.0.0.1:8000';
-  static const String mobileTailscaleUrl = 'http://100.86.30.42:8000';
+  // Build rilis wajib HTTPS: token, sandi, dan foto tidak boleh lewat cleartext.
+  // Alamat dev hanya dipakai build debug (Flutter web di Chrome memakai
+  // 127.0.0.1, perangkat Android memakai IP Tailscale).
+  static const String productionUrl = 'https://aduan.aispektra.com';
+  static const String webDevUrl = 'http://127.0.0.1:8000';
+  static const String mobileDevUrl = 'http://100.86.30.42:8000';
 
-  static String get defaultBaseUrl => kIsWeb ? webBaseUrl : mobileTailscaleUrl;
-  static String activeOrigin = kIsWeb ? webBaseUrl : mobileTailscaleUrl;
+  static String get devBaseUrl => kIsWeb ? webDevUrl : mobileDevUrl;
+
+  static String get defaultBaseUrl => kDebugMode ? devBaseUrl : productionUrl;
+  static String activeOrigin = defaultBaseUrl;
   static String get baseUrl => normalizeUrl(defaultBaseUrl);
   
   static const int connectTimeout = 20000;
@@ -83,12 +86,16 @@ class AppConfig {
   static Future<String> getBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
     var custom = prefs.getString(_keyCustomBaseUrl);
-    // Bersihkan cache lama agar Web memakai 127.0.0.1:8000 dan Mobile memakai Tailscale 100.86.30.42:8000.
-    if (custom != null &&
-        (custom.contains('aduan.aispektra.com') ||
-            custom.contains('tail09bd7a.ts.net') ||
-            (!kIsWeb && (custom.contains('127.0.0.1') || custom.contains('localhost'))) ||
-            (kIsWeb && custom.contains('100.86.30.42')))) {
+
+    // Build rilis menolak endpoint cleartext: alamat http:// diabaikan agar token
+    // dan sandi tidak pernah terkirim tanpa TLS.
+    if (custom != null && !kDebugMode && !custom.startsWith('https://')) {
+      await prefs.remove(_keyCustomBaseUrl);
+      custom = null;
+    }
+
+    // Web tidak boleh memakai IP Tailscale milik perangkat.
+    if (custom != null && kIsWeb && custom.contains('100.86.30.42')) {
       await prefs.remove(_keyCustomBaseUrl);
       custom = null;
     }

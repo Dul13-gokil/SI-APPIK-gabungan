@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../network/api_client.dart';
+import '../offline/offline_resolution_queue_service.dart';
 import '../storage/secure_storage_service.dart';
 
 class UserModel {
@@ -434,6 +435,11 @@ class AuthService {
       if (!await isGuestMode()) {
         await _apiClient.dio.post('/auth/logout');
       }
+    } catch (_) {}
+    // Bukti pekerjaan offline milik akun ini ikut dibuang agar tidak terbaca
+    // atau terkirim oleh akun berikutnya di perangkat yang sama.
+    try {
+      await OfflineResolutionQueueService().clear();
     } catch (_) {}
     await _storage.clearAuth();
   }

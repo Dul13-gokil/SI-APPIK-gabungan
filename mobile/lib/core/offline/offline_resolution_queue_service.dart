@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../network/api_client.dart';
+import '../storage/secure_storage_service.dart';
 
 class OfflineResolutionItem {
   final int complaintId;
@@ -53,12 +54,30 @@ class OfflineResolutionItem {
 }
 
 class OfflineResolutionQueueService {
-  static const _storageKey = 'siappik_offline_resolution_queue_v1';
+  static const _storageKeyPrefix = 'siappik_offline_resolution_queue_v1';
+
+  /// Antrean dipisah per akun: bukti milik petugas A tidak boleh ikut terkirim
+  /// ketika akun lain login di perangkat yang sama.
+  Future<String> _storageKey() async {
+    final raw = await SecureStorageService().getUserData();
+    var owner = 'tamu';
+    if (raw != null && raw.isNotEmpty && raw != 'GUEST_USER') {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded['id'] != null) {
+          owner = decoded['id'].toString();
+        }
+      } catch (_) {
+        // Data pengguna rusak: tetap pakai kunci aman, jangan menebak pemilik.
+      }
+    }
+    return '${_storageKeyPrefix}_$owner';
+  }
 
   Future<List<OfflineResolutionItem>> getQueue() async {
     if (kIsWeb) return [];
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_storageKey);
+    final raw = prefs.getString(await _storageKey());
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
@@ -81,9 +100,16 @@ class OfflineResolutionQueueService {
   Future<void> _saveQueue(List<OfflineResolutionItem> queue) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-      _storageKey,
+      await _storageKey(),
       jsonEncode(queue.map((e) => e.toJson()).toList()),
     );
+  }
+
+  /// Hapus antrean milik akun yang sedang login (dipanggil saat logout).
+  Future<void> clear() async {
+    if (kIsWeb) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(await _storageKey());
   }
 
   /// Coba unggah seluruh antrean bukti perbaikan yang tersimpan saat offline.
