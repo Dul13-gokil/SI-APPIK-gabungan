@@ -5,7 +5,7 @@ Platform terpadu Dinas Pekerjaan Umum dan Penataan Ruang (PUPR) Kabupaten Kolaka
 | Komponen | Teknologi |
 | --- | --- |
 | **Backend & Portal Web** | Laravel 13 (PHP 8.3+), Blade + Tailwind CSS + Vite, Leaflet.js, PostgreSQL 18 (kompatibel 15–18) |
-| **Aplikasi Mobile (`v1.1.2+4`)** | Flutter (BLoC), OpenStreetMap (`flutter_map`), Android APK siap instal lewat QR Code website |
+| **Aplikasi Mobile (`v1.1.3+5`)** | Flutter (BLoC), OpenStreetMap (`flutter_map`), Android APK siap instal lewat QR Code website |
 | **Layanan AI** | Computer Vision (YOLOv8 ONNX + Gemini Vision) untuk verifikasi & validasi foto, Gemini untuk Asisten Chat |
 | **Kontainer & Deploy** | Docker Compose (`db`, `app`, `scheduler`, `worker`, serta `tunnel` Cloudflare opt-in) |
 

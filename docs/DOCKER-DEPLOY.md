@@ -140,7 +140,7 @@ docker compose version          # harus muncul versi, bukan error
 
 ### 3.2 Ambil kode
 
-Kode SI-APPIK terbaru (Web & Mobile `v1.1.2+4`, desain Deep Midnight Navy & Royal Blue) berada di branch **`main`**:
+Kode SI-APPIK terbaru (Web & Mobile `v1.1.3+5`, desain Deep Midnight Navy & Royal Blue) berada di branch **`main`**:
 
 ```bash
 cd /opt

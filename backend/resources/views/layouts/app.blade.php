@@ -10,9 +10,10 @@
     @if(request()->routeIs('home'))
         <link rel="preload" as="image" href="{{ asset('images/hero/hero-1.webp') }}" fetchpriority="high">
     @endif
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-pin.png') }}?v=6">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('images/logo-pin.png') }}?v=6">
-    <link rel="apple-touch-icon" href="{{ asset('images/logo-pin.png') }}?v=6">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon-siappik.svg') }}?v=7">
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('images/favicon-siappik.png') }}?v=7">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=7">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon-siappik.png') }}?v=7">
 
     <!-- Google Fonts: Plus Jakarta Sans + Preconnect CDN -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -944,11 +945,9 @@
                 <div class="h-[1px] bg-[#E2E8F0] w-full"></div>
                 <div class="py-7 md:h-[108px] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
                     <div class="flex items-center gap-3">
-                        <div class="w-[34px] h-[34px] rounded-none bg-white flex items-center justify-center p-1.5 shrink-0">
-                            <img src="{{ asset('images/logo-pin.png') }}" class="w-full h-full object-contain" alt="Logo SI-APPIK">
-                        </div>
+                        <img src="{{ asset('images/logo-siappik-dark.svg') }}" class="h-[34px] w-auto object-contain shrink-0" alt="Logo SI-APPIK">
                         <div>
-                            <span class="font-outfit font-bold text-[16px] text-[#0F3D4C] block leading-tight">SI-APPIK Kabupaten</span>
+                            <span class="font-outfit font-bold text-[15px] text-[#061B44] block leading-tight">SI-APPIK Kabupaten</span>
                             <span class="text-[12px] text-[#475569] block mt-0.5">&copy; 2026 Pemerintah Kabupaten &bull; Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)</span>
                         </div>
                     </div>
