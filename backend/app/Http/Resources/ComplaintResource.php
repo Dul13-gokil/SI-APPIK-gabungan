@@ -10,7 +10,7 @@ class ComplaintResource extends JsonResource
     public function toArray(Request $request): array
     {
         $user = $request->user() ?? \App\Http\Controllers\Api\v1\AuthController::resolveUser($request);
-        $isInternal = $user && in_array(strtoupper($user->role), ['ADMIN', 'SUPERADMIN', 'OPERATOR', 'DINAS', 'PETUGAS', 'BUPATI', 'KEPALA_DAERAH'], true);
+        $isInternal = $user && in_array(strtoupper($user->role), ['ADMIN', 'SUPERADMIN', 'OPERATOR', 'DINAS', 'PETUGAS', 'PENGAWAS', 'BUPATI', 'KEPALA_DAERAH'], true);
         $canViewPrivateData = $isInternal || ($user && $user->id === $this->user_id);
 
         // Masking nomor telepon untuk publik / non-internal (UU Perlindungan Data Pribadi No. 27/2022)
@@ -45,7 +45,7 @@ class ComplaintResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'user_id' => $this->user_id,
+            'user_id' => ($this->is_anonymous && ! $canViewPrivateData) ? null : $this->user_id,
             'public_code' => $this->public_code,
             'title' => $this->title,
             'description' => $this->description,
@@ -59,7 +59,7 @@ class ComplaintResource extends JsonResource
             'team_name' => $latestDisp?->team?->name,
             'team_code' => $latestDisp?->team?->code,
             'team_leader_name' => $latestDisp?->team?->leader?->name,
-            'team_leader_phone' => $latestDisp?->team?->leader?->phone,
+            'team_leader_phone' => $isInternal ? $latestDisp?->team?->leader?->phone : null,
             'team_members_count' => $latestDisp?->team?->members()->count() ?? 0,
             'team' => $latestDisp?->team ? [
                 'id' => $latestDisp->team->id,
@@ -67,7 +67,7 @@ class ComplaintResource extends JsonResource
                 'code' => $latestDisp->team->code,
                 'district' => $latestDisp->team->district,
                 'leader_name' => $latestDisp->team->leader?->name,
-                'leader_phone' => $latestDisp->team->leader?->phone,
+                'leader_phone' => $isInternal ? $latestDisp->team->leader?->phone : null,
                 'members_count' => $latestDisp->team->members()->count(),
                 'members' => $latestDisp->team->users->map(fn($u) => [
                     'id' => $u->id,
@@ -138,8 +138,8 @@ class ComplaintResource extends JsonResource
                 'team_name'      => $latestDisp->team?->name,
                 'assigned_to'    => $latestDisp->assigned_to,
                 'assignee_name'  => $latestDisp->assignee?->name ?? ($latestDisp->team ? $latestDisp->team->name : 'Pengawas Lapangan'),
-                'assignee_phone' => $latestDisp->assignee?->phone,
-                'instruction'    => $latestDisp->instruction,
+                'assignee_phone' => $isInternal ? $latestDisp->assignee?->phone : null,
+                'instruction'    => $isInternal ? $latestDisp->instruction : null,
                 'deadline'       => $deadlineStr,
                 'deadline_human' => $deadlineHuman,
                 'is_overdue'     => $isOverdue,

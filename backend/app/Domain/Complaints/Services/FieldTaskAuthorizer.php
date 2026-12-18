@@ -27,7 +27,10 @@ class FieldTaskAuthorizer
      */
     public function assertCanStart(?User $user, Complaint $complaint): void
     {
-        if ($user === null || $this->isInternalAdmin($user)) {
+        if ($user === null) {
+            throw FieldTaskAuthorizationException::wrongTeam('Autentikasi petugas diperlukan.');
+        }
+        if ($this->isInternalAdmin($user)) {
             return;
         }
 
@@ -56,6 +59,11 @@ class FieldTaskAuthorizer
             throw FieldTaskAuthorizationException::wrongTeam($this->wrongTeamMessage($disposition->team_id));
         }
 
+        if ($disposition && ! $disposition->team_id && $disposition->assigned_to
+            && (int) $disposition->assigned_to !== (int) $user->id) {
+            throw FieldTaskAuthorizationException::wrongTeam('Laporan ini ditugaskan khusus untuk petugas lain.');
+        }
+
         $limit = (int) SystemSetting::get('max_active_tasks', self::DEFAULT_MAX_ACTIVE_TASKS);
         if ($limit > 0 && $this->activeTaskCount($user, $complaint->id) >= $limit) {
             throw FieldTaskAuthorizationException::quotaExceeded($limit);
@@ -67,13 +75,16 @@ class FieldTaskAuthorizer
      */
     public function assertCanFinish(?User $user, Complaint $complaint): void
     {
-        if ($user === null || $this->isInternalAdmin($user)) {
+        if ($user === null) {
+            throw FieldTaskAuthorizationException::wrongTeam('Autentikasi petugas diperlukan.');
+        }
+        if ($this->isInternalAdmin($user)) {
             return;
         }
 
         $disposition = $complaint->latestDisposition;
-        if (! $disposition) {
-            return;
+        if (! $disposition || (! $disposition->team_id && ! $disposition->assigned_to)) {
+            throw FieldTaskAuthorizationException::wrongTeam('Laporan ini belum ditugaskan kepada petugas atau regu Anda.');
         }
 
         if ($disposition->team_id) {

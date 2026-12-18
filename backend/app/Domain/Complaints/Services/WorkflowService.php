@@ -76,6 +76,20 @@ class WorkflowService
                     $dispUpdate['team_id'] = $workerTeam->id;
                 }
                 $complaint->latestDisposition->update($dispUpdate);
+            } else {
+                $departmentId = $workerTeam?->department_id ?? $complaint->category?->department_id;
+                if (! $departmentId) {
+                    throw new InvalidStatusTransitionException('Dinas penanggung jawab belum ditentukan. Hubungi Operator.');
+                }
+                Disposition::create([
+                    'complaint_id' => $complaint->id,
+                    'department_id' => $departmentId,
+                    'team_id' => $workerTeam?->id,
+                    'assigned_to' => $worker?->id,
+                    'assigned_by' => $worker?->id,
+                    'instruction' => 'Tugas diklaim oleh petugas lapangan.',
+                    'status' => 'IN_PROGRESS',
+                ]);
             }
 
             $teamStr = $workerTeam ? " dari {$workerTeam->name}" : '';
@@ -126,6 +140,12 @@ class WorkflowService
 
         // Otorisasi lebih dulu: regu lain selalu 403, bukan bocor status 422.
         $this->authorizer->assertCanFinish($worker, $complaint);
+
+        if (empty($photos)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'photos' => 'Lampirkan minimal satu foto bukti pengerjaan terbaru.',
+            ]);
+        }
 
         // Foto bukti wajib diambil di sekitar titik aduan.
         $this->radiusGuard->assertWithinRadius($complaint, $latitude, $longitude);

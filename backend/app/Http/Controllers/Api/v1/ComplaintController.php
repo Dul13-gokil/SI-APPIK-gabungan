@@ -291,7 +291,8 @@ class ComplaintController extends Controller
             'end_latitude'      => 'nullable|numeric|between:-90,90',
             'end_longitude'     => 'nullable|numeric|between:-180,180',
             'route_coordinates' => 'nullable',
-            'photos'            => 'required|array|min:1',
+            'photo'             => 'nullable|file|image|max:10240',
+            'photos'            => 'required|array|min:1|max:10',
             'photos.*'          => 'required|file|image|max:10240',
         ], [
             'photos.required' => 'Lampirkan minimal satu foto kerusakan yang diambil langsung dari kamera.',
@@ -360,6 +361,15 @@ class ComplaintController extends Controller
         }
         if ($request->hasFile('photo')) {
             $photoFiles[] = $request->file('photo');
+        }
+
+        // Batas per laporan berlaku untuk gabungan kedua field (photos[] + photo),
+        // bukan hanya array photos yang divalidasi.
+        if (count($photoFiles) > 10) {
+            return ApiResponse::error(
+                'Maksimal 10 foto per laporan (saat ini: ' . count($photoFiles) . ' foto).',
+                422
+            );
         }
 
         // Aturan validasi foto: Kerusakan Ruas Panjang / Parah wajib minimal 5 foto
@@ -461,7 +471,7 @@ class ComplaintController extends Controller
         );
 
 
-        $complaint = DB::transaction(function () use ($validated, $damageType, $userId, $priorityCalc, $photoFiles, $initialStatus, $autoVerified, $autoRejected) {
+        $complaint = DB::transaction(function () use ($validated, $damageType, $userId, $priorityCalc, $photoFiles, $initialStatus, $autoVerified, $autoRejected, $aiResult) {
             $publicCode = $this->generatePublicCode($damageType);
             $isAnon = filter_var($validated['is_anonymous'] ?? false, FILTER_VALIDATE_BOOLEAN);
 

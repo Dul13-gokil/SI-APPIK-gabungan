@@ -183,9 +183,6 @@ class AICVService implements AIServiceInterface
         try {
             $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
             $http = Http::timeout(20);
-            if (PHP_OS_FAMILY === 'Windows') {
-                $http = $http->withoutVerifying();
-            }
             $response = $http->post($url, [
                 'contents' => [
                     ['parts' => $parts],
@@ -307,9 +304,6 @@ class AICVService implements AIServiceInterface
         try {
             $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
             $http = Http::timeout(25);
-            if (PHP_OS_FAMILY === 'Windows') {
-                $http = $http->withoutVerifying();
-            }
 
             $response = $http->post($url, [
                 'contents' => [[

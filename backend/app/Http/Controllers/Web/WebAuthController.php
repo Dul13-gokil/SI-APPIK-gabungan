@@ -102,40 +102,21 @@ class WebAuthController extends Controller
 
         $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
-        if (!$user) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Akun dengan alamat email tersebut belum terdaftar dalam sistem.',
-            ], 404);
-        }
+        // Respons seragam untuk semua input: alamat yang tidak terdaftar, akun Warga,
+        // dan akun kedinasan tidak boleh dibedakan dari luar (anti-enumerasi akun).
+        $generic = [
+            'status'  => 'success',
+            'message' => 'Jika email tersebut terdaftar, kode OTP telah dikirim. Akun Warga mengatur ulang sandi melalui Aplikasi Mobile SI-APPIK.',
+        ];
 
-        // Khusus Akun WARGA: Portal website khusus aparatur internal (Operator, Pengawas Lapangan, Kepala Daerah).
-        // Warga masyarakat wajib diarahkan menggunakan Aplikasi Mobile SI-APPIK.
-        if ($user->isWarga()) {
-            return response()->json([
-                'status'   => 'warga_blocked',
-                'is_warga' => true,
-                'name'     => $user->name,
-                'message'  => 'Akun Anda terdaftar sebagai Warga Masyarakat. Portal website ini khusus diperuntukkan bagi Operator, Pengawas Lapangan, dan Kepala Daerah. Silakan gunakan Aplikasi Mobile SI-APPIK untuk mengatur ulang kata sandi Anda.',
-            ], 403);
-        }
-
-        if (empty($user->email)) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Akun ini tidak memiliki alamat email aktif untuk pengiriman kode OTP. Hubungi Administrator.',
-            ], 422);
+        if (!$user || $user->isWarga() || empty($user->email)) {
+            return response()->json($generic);
         }
 
         $otpService = app(\App\Services\OtpService::class);
         $result = $otpService->generateOtp($user->email, 'FORGOT_PASSWORD');
 
-        return response()->json([
-            'status'     => 'success',
-            'email'      => $user->email,
-            'message'    => 'Kode OTP berhasil dikirimkan ke email resmi Anda (' . substr($user->email, 0, 3) . '***@' . explode('@', $user->email)[1] . '). Silakan cek kotak masuk atau folder spam.',
-            'expires_in' => $result['expires_in'] ?? 10,
-        ]);
+        return response()->json($generic + ['expires_in' => $result['expires_in'] ?? 600]);
     }
 
     /**
@@ -309,8 +290,6 @@ class WebAuthController extends Controller
         if ($user && $user->isWarga()) {
             return response()->json([
                 'is_warga' => true,
-                'name'     => $user->name,
-                'email'    => $user->email,
                 'message'  => 'Akun ini terdaftar sebagai Warga Masyarakat. Portal website ini khusus diperuntukkan bagi Operator, Personil Lapangan, dan Kepala Dinas. Silakan gunakan Aplikasi Mobile SI-APPIK pada smartphone Anda.',
             ]);
         }

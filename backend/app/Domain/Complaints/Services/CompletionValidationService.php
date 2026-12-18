@@ -145,8 +145,13 @@ class CompletionValidationService
             }
 
             // Skor sederhana dan dapat dipertanggungjawabkan: kerusakan hilang = 1, masih ada = 0.
-            $stillDamaged = ($result['is_damaged'] ?? true) === true
-                && ((int) ($result['severity_level'] ?? 3) >= 2);
+            if (($result['is_valid_infrastructure'] ?? false) !== true) {
+                $this->markRevision($complaint, $actorId, 'foto bukti tidak memperlihatkan infrastruktur yang dapat dinilai.');
+
+                return 'REVISION_REQUIRED';
+            }
+
+            $stillDamaged = ($result['is_damaged'] ?? true) !== false;
             $score = $stillDamaged ? 0.0 : 1.0;
 
             AiAssessment::create([

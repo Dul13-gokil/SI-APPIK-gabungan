@@ -653,9 +653,6 @@ class ChatbotService
 
         try {
             $http = Http::timeout(20)->acceptJson();
-            if (PHP_OS_FAMILY === 'Windows') {
-                $http = $http->withoutVerifying();
-            }
 
             $response = $http->post(
                 "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}",

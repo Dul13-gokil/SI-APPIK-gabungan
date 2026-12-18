@@ -50,6 +50,20 @@ RUN a2dismod mpm_event mpm_worker || true \
     && rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.* \
     && a2enmod mpm_prefork rewrite deflate expires headers
 
+# Hardening header: jangan bocorkan versi PHP/Apache, matikan TRACE, dan batasi ukuran body
+# di level Apache agar permintaan raksasa tidak diproses PHP. Nama file diawali zz karena
+# conf Debian security.conf (ServerTokens OS) dimuat belakangan dan akan menimpanya.
+RUN { \
+    echo 'expose_php=Off'; \
+} > /usr/local/etc/php/conf.d/security.ini \
+    && printf '%s\n' \
+        'ServerTokens Prod' \
+        'ServerSignature Off' \
+        'TraceEnable Off' \
+        'LimitRequestBody 73400320' \
+    > /etc/apache2/conf-available/zz-hardening.conf \
+    && a2enconf zz-hardening
+
 # Konfigurasi Apache DocumentRoot ke folder /public dan aktifkan FollowSymLinks + AllowOverride All
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf

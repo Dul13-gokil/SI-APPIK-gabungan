@@ -24,7 +24,10 @@ class AuthController extends Controller
                 $pat = \Laravel\Sanctum\PersonalAccessToken::findToken($bearer);
                 // findToken() tidak memeriksa kedaluwarsa maupun status akun (beda dengan
                 // guard Sanctum), jadi pemeriksaan itu wajib diulang di sini.
-                $notExpired = !$pat || $pat->expires_at === null || $pat->expires_at->isFuture();
+                $expiration = config('sanctum.expiration');
+                $notExpired = $pat
+                    && (! $expiration || $pat->created_at->gt(now()->subMinutes($expiration)))
+                    && ($pat->expires_at === null || $pat->expires_at->isFuture());
                 if ($pat && $notExpired && $pat->tokenable instanceof User) {
                     return $pat->tokenable->is_active === false ? null : $pat->tokenable;
                 }
@@ -68,33 +71,23 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $request->email)->first();
-        if (!$user) {
-            return ApiResponse::error(
-                'Alamat email belum terdaftar dalam sistem. Pastikan email Anda sudah terdaftar.',
-                [],
-                404
-            );
-        }
 
-        $role = strtoupper($user->role);
+        // Respons seragam: status akun (tidak terdaftar, Warga, atau kedinasan) tidak boleh
+        // dapat dibedakan dari luar. OTP hanya dibuat untuk akun Warga/Petugas.
+        $generic = [
+            'email'      => strtolower(trim($request->email)),
+            'expires_in' => 600,
+            'dev_otp'    => null,
+            'mail_sent'  => false,
+        ];
 
-        // Hanya WARGA dan PETUGAS yang diizinkan menerima OTP reset sandi via mobile
-        if (!in_array($role, ['WARGA', 'PETUGAS'], true)) {
-            return ApiResponse::error(
-                'Pengiriman OTP hanya diizinkan untuk akun Warga dan Pengawas Lapangan. Akun pimpinan atau dinas tidak diizinkan melalui aplikasi mobile.',
-                [],
-                403
-            );
+        if (!$user || !in_array(strtoupper($user->role), ['WARGA', 'PETUGAS'], true) || empty($user->email)) {
+            return ApiResponse::success($generic, 'Jika email tersebut terdaftar, kode OTP telah dikirim.');
         }
 
         $result = $this->otpService->generateOtp($request->email, 'FORGOT_PASSWORD');
 
-        return ApiResponse::success([
-            'email'      => $result['email'],
-            'role'       => $role,
-            'expires_in' => $result['expires_in'],
-            'dev_otp'    => $result['dev_otp'],
-        ], 'Kode OTP untuk mengatur ulang kata sandi telah dikirimkan ke email Anda.');
+        return ApiResponse::success(array_merge($generic, $result), 'Jika email tersebut terdaftar, kode OTP telah dikirim.');
     }
 
     public function checkPhone(Request $request): JsonResponse
@@ -494,7 +487,9 @@ class AuthController extends Controller
             'current_password' => 'nullable|string',
             'password'         => ['nullable', 'string', 'min:8', 'regex:/[a-z]/', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
             'phone'            => ['nullable', 'string', 'regex:/^(?:\+62|62|0)8[1-9][0-9]{7,10}$/', 'unique:users,phone,' . $user->id],
-            'avatar'           => 'nullable',
+            'avatar'           => $request->hasFile('avatar')
+                ? ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']
+                : ['nullable', 'string', 'max:2048'],
         ], [
             'password.min'   => 'Kata sandi baru minimal 8 karakter.',
             'password.regex' => 'Kata sandi baru harus kombinasi huruf besar, huruf kecil, dan angka.',

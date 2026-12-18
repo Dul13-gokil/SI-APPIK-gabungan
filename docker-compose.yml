@@ -23,6 +23,7 @@ services:
     restart: unless-stopped
 
   app:
+    env_file: .env
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -87,6 +88,7 @@ services:
   # Penjadwal tugas Laravel (impor jalan OSM bulanan, dll).
   # Memakai image app yang sama agar PHP & konfigurasi identik.
   scheduler:
+    env_file: .env
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -120,6 +122,7 @@ services:
 
   # Worker antrean Laravel (pemrosesan email, notifikasi, dan tugas latar belakang asinkron).
   worker:
+    env_file: .env
     # Pakai build block yang sama seperti scheduler. Dengan `image:` saja, compose
     # mencoba `pull` lebih dulu di mesin baru dan gagal ("pull access denied")
     # sebelum image app sempat dibangun.
@@ -171,13 +174,10 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Konektor Cloudflare Tunnel untuk PC yang melayani domain publik. Service ini
-  # opt-in (profile "tunnel") karena tanpa TUNNEL_TOKEN ia hanya akan restart terus.
+  # Konektor Cloudflare Tunnel untuk PC yang melayani domain publik aduan.aispektra.com.
+  # Sengaja TIDAK memakai profile: `docker compose up -d` ikut menyalakannya, karena
+  # domain publik mati (Error 1033) selama tidak ada konektor yang terdaftar.
   tunnel:
-    # Opt-in: `docker compose up -d` tidak menyalakan tunnel, karena tanpa
-    # TUNNEL_TOKEN container ini langsung exit dan restart terus. Nyalakan dengan:
-    #   docker compose --profile tunnel up -d
-    profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     # QUIC (UDP 7844) sering diblokir jaringan kantor/ISP; HTTP/2 lewat TCP lebih tahan.
     command: tunnel --no-autoupdate --protocol http2 run
@@ -186,7 +186,9 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    restart: unless-stopped
+    # Tanpa token, cloudflared langsung exit; batasi percobaan ulang agar tidak
+    # berputar tanpa henti sementara log dibanjiri error.
+    restart: on-failure:3
 
 volumes:
   db-data:
