@@ -26,9 +26,10 @@ Route::get('/', function () {
         ->groupBy('status')
         ->pluck('total', 'status');
 
-    // Publik: Hanya hitung laporan valid (non-REJECTED) agar 100% sama dengan Peta GIS & API Summary
+    // Publik: Hanya hitung laporan aktif riil (tanpa REJECTED, CANCELLED, DRAFT) agar 100% sama dengan Peta GIS & API Summary
+    $excludedPublic = ['REJECTED', 'CANCELLED', 'DRAFT'];
     $publicTotal = (int) $allStatusCounts
-        ->reject(fn ($cnt, $st) => $st === 'REJECTED')
+        ->reject(fn ($cnt, $st) => in_array($st, $excludedPublic, true))
         ->sum();
 
     $stats = [
@@ -49,7 +50,7 @@ Route::get('/', function () {
         ->values()
         ->all();
 
-    $catCounts = Complaint::whereNotIn('status', ['REJECTED'])
+    $catCounts = Complaint::whereNotIn('status', ['REJECTED', 'CANCELLED', 'DRAFT'])
         ->selectRaw('category_id, count(*) as total')
         ->groupBy('category_id')
         ->pluck('total', 'category_id');

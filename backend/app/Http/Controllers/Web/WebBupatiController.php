@@ -12,8 +12,8 @@ class WebBupatiController extends Controller
 {
     public function index(): View
     {
-        // Sama dengan angka landing: laporan REJECTED tidak dihitung sebagai aduan masyarakat.
-        $total = Complaint::where('status', '!=', 'REJECTED')->count();
+        // Sama dengan angka landing: laporan REJECTED, CANCELLED, dan DRAFT tidak dihitung sebagai aduan aktif masyarakat.
+        $total = Complaint::whereNotIn('status', ['REJECTED', 'CANCELLED', 'DRAFT'])->count();
         $completed = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $inProgress = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
         $dispatched = Complaint::where('status', 'DISPATCHED')->count();

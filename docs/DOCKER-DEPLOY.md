@@ -1,12 +1,12 @@
 # Deploy SI-APPIK dengan Docker
 
 Panduan ini memakai susunan yang sudah diuji di mesin ini:
-aplikasi Laravel + Apache + Python (AI) dalam satu image, PostgreSQL 17 sebagai layanan terpisah,
+aplikasi Laravel + Apache + Python (AI) dalam satu image, PostgreSQL 18 sebagai layanan terpisah,
 data dan foto disimpan di volume Docker.
 
 ```
 ┌─────────────────────────────┐      ┌──────────────────────────┐
-│ app  (php:8.3-apache)       │      │ db (postgres:17-alpine)  │
+│ app  (php:8.3-apache)       │      │ db (postgres:18-alpine)  │
 │ - Laravel + Vite build      │─────▶│ - database "sik"         │
 │ - python3 + opencv + numpy  │      │ - volume db-data         │
 │ - volume app-storage (foto) │      │ - port host 5433         │
@@ -22,7 +22,7 @@ data dan foto disimpan di volume Docker.
 - RAM minimal 4 GB untuk build (opencv + composer)
 - Port host 8080 dan 5433 kosong
 - File yang dipakai: `docker-compose.yml`, `backend/Dockerfile`, `backend/docker-entrypoint.sh`,
-  `backend/requirements.txt`, `.env` (root, tidak di-commit), `si-appik.sql` (opsional, data demo)
+  `backend/requirements.txt`, `.env` (root, tidak di-commit), `backend/database/si-appik-latest.sql` (dump terbaru)
 
 ---
 
@@ -99,13 +99,13 @@ Semua harus 200. Login staf memakai akun hasil dump: `admin@kabupaten.go.id` / `
 
 Pada volume database yang masih kosong, entrypoint otomatis:
 1. menunggu PostgreSQL siap,
-2. mengimpor `si-appik.sql` (di-mount dari root repo),
+2. mengimpor `backend/database/si-appik-latest.sql` secara otomatis saat volume `db-data` masih kosong,
 3. menjalankan `php artisan migrate --force`,
 4. membuat symlink storage dan cache produksi.
 
-Pada start berikutnya, penanda `app_db_sync_marker` mencegah impor ulang sehingga data Anda aman.
+Pada start berikutnya, volume `db-data` sudah berisi data sehingga PostgreSQL tidak akan menimpa data Anda.
 
-Ingin database kosong tanpa data demo? Hapus baris mount `./si-appik.sql` dari `docker-compose.yml`
+Ingin database kosong tanpa data dump? Hapus baris mount `./backend/database/si-appik-latest.sql` dari `docker-compose.yml`
 sebelum `up`, lalu isi lewat aplikasi atau `php artisan db:seed`:
 
 ```bash
@@ -140,12 +140,20 @@ docker compose version          # harus muncul versi, bukan error
 
 ### 3.2 Ambil kode
 
-Pekerjaan terbaru ada di branch `ugga`. Deploy branch itu, bukan `main`.
+Kode SI-APPIK terbaru (Web & Mobile `v1.1.2+4`, desain Deep Midnight Navy & Royal Blue) berada di branch **`main`**:
 
 ```bash
 cd /opt
-git clone -b ugga https://github.com/Dul13-gokil/SI-APPIK-gabungan.git
+git clone -b main https://github.com/Dul13-gokil/SI-APPIK-gabungan.git
 cd SI-APPIK-gabungan
+```
+
+Jika sebelumnya sudah clone di branch lain atau ingin memperbarui image Docker setelah `git pull`:
+
+```bash
+git checkout main
+git pull origin main
+docker compose up -d --build
 ```
 
 ### 3.3 Buat berkas .env produksi
@@ -331,8 +339,7 @@ sebagai cadangan terakhir.
 4. Isi Variables: `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY=...`,
    `APP_URL=https://<domain-railway>`, `MAIL_MAILER=log`, `AI_PYTHON_BINARY=/usr/bin/python3`.
 5. Volume: tambahkan volume di `/var/www/html/storage/app` agar foto tidak hilang saat redeploy.
-6. Ingin data demo ikut ter-deploy? Salin dump ke dalam konteks build sebelum push:
-   `cp si-appik.sql backend/database/si-appik.sql`. Entrypoint akan mengimpornya sekali.
+6. Dump terbaru sudah tersedia di `backend/database/si-appik-latest.sql` dan siap diimpor ke PostgreSQL Railway via `psql`.
 7. Deploy. Port mengikuti variabel `PORT` yang diberikan Railway (entrypoint sudah menyesuaikan Apache).
 
 ---
