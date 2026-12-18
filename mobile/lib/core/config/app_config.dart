@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class AppConfig {
   static const String appName = 'SI-APPIK';
-  static const String appVersion = '1.1.2';
+  static const String appVersion = '1.1.3';
 
   // Dual Server API:
   // - Flutter Web (Chrome): http://127.0.0.1:8000

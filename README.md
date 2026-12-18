@@ -1,101 +1,205 @@
-# SI-APPIK — Sistem Pengaduan Infrastruktur Kabupaten Kolaka Utara
+# SI-APPIK — Sistem Informasi Pengaduan & Penanganan Kerusakan Infrastruktur
 
-Warga melaporkan kerusakan jalan, jembatan, dan fasilitas umum lewat aplikasi mobile.
-AI memeriksa foto laporan, Operator PUPR menugaskan regu, pengawas lapangan mengerjakan,
-dan hasil kerja diperiksa otomatis oleh AI. Kepala Daerah dan masyarakat memantau lewat
-peta serta layar pantau.
+Platform terpadu Dinas Pekerjaan Umum dan Penataan Ruang (PUPR) Kabupaten Kolaka Utara untuk menerima laporan kerusakan infrastruktur dari warga, memverifikasi foto secara otomatis berbasis AI, menugaskan regu lapangan, memvalidasi hasil perbaikan, serta memantau sebaran penanganan secara terbuka lewat peta GIS.
 
-| Bagian | Teknologi |
+| Komponen | Teknologi |
 | --- | --- |
-| Backend & panel web | Laravel 13 (PHP 8.3), Blade + Tailwind, PostgreSQL |
-| Aplikasi warga & petugas | Flutter (BLoC), OpenStreetMap |
-| AI | YOLOv8 (ONNX) untuk deteksi kerusakan, Gemini untuk chatbot |
-| Penjalanan | Docker Compose (`app`, `db`, `scheduler`, `tunnel`) |
+| **Backend & Portal Web** | Laravel 13 (PHP 8.3+), Blade + Tailwind CSS + Vite, Leaflet.js, PostgreSQL 18 (kompatibel 15–18) |
+| **Aplikasi Mobile (`v1.1.3+5`)** | Flutter (BLoC), OpenStreetMap (`flutter_map`), Android APK siap instal lewat QR Code website |
+| **Layanan AI** | Computer Vision (YOLOv8 ONNX + Gemini Vision) untuk verifikasi & validasi foto, Gemini untuk Asisten Chat |
+| **Kontainer & Deploy** | Docker Compose (`db`, `app`, `scheduler`, `worker`, serta `tunnel` Cloudflare opt-in) |
 
-## Mulai cepat
+---
+
+## Fitur Utama
+
+- **Laporan Titik & Ruas Panjang:** Mendukung kerusakan titik (1 koordinat GPS) maupun ruas panjang (titik awal–akhir, estimasi panjang, dan rute polyline) pada dua kategori aktif: **Jalan & Jembatan** dan **Fasilitas Umum Lainnya**.
+- **Alur State Machine Terkendali:** Seluruh perubahan status berjalan melalui `ComplaintStateMachine` & `WorkflowService`:
+  `SUBMITTED` → `VERIFIED` / `REJECTED` → `DISPATCHED` → `IN_PROGRESS` → `WAITING_VERIFICATION` → (`REVISION_REQUIRED` ↔ perbaikan) → `COMPLETED` → `CLOSED` *(arsip otomatis 14 hari)*.
+- **Portal Multi-Peran (Web & Mobile):**
+  - **Web Portal:** Landing Publik + Peta GIS, Super Admin, Kepala Daerah/Dinas, Operator PUPR, serta monitoring Pengawas/Personil Lapangan.
+  - **Mobile Flutter:** Beranda Warga (`Aduan Warga` & `Aduan Saya`), Beranda Personil/Pengawas Lapangan (`Semua Tugas` & `Tugas Regu`), Peta Sebaran GIS seragam (`Semua`, `Terverifikasi`, `Diproses`, `Selesai`), Asisten AI, dan Notifikasi.
+- **Proteksi Regu & Kuota:** Regu lapangan hanya dapat mengerjakan tugas miliknya (validasi ganda di backend & UI), batas maksimal 3 tugas aktif per regu, dan radius foto pengerjaan 20 meter.
+- **Distribusi APK Otomatis via QR Code:** Berkas rilis di `backend/public/downloads/SI-APPIK.APK` otomatis disajikan di endpoint `/download-apk` dan terhubung ke QR Code pada halaman landing & login.
+
+---
+
+## Mulai Cepat dengan Docker Compose
+
+### 1. Buat berkas `.env` di root proyek
+
+Salin konfigurasi berikut ke `.env` di root repositori (berkas ini sudah masuk `.gitignore` sehingga tidak ikut ter-commit):
+
+```dotenv
+APP_NAME=SI-APPIK
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=http://localhost:8080
+APP_PORT=8080
+APP_BIND=0.0.0.0
+# Generate dengan: php -r "echo 'base64:'.base64_encode(random_bytes(32));"
+APP_KEY=base64:ISI_APP_KEY_ANDA
+
+# URL host jaringan/domain untuk QR Code unduh APK di HP (opsional saat localhost)
+MOBILE_APK_BASE_URL=http://localhost:8080
+
+# PostgreSQL (DB_HOST=127.0.0.1 & DB_PORT=5433 dipakai artisan di host; di container otomatis ke service db:5432)
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5433
+DB_HOST_PORT=5433
+DB_DATABASE=sik
+DB_USERNAME=postgres
+DB_PASSWORD=ganti_dengan_sandi_kuat
+
+# Email SMTP (untuk OTP pendaftaran & reset kata sandi; default 'log' untuk uji lokal)
+MAIL_MAILER=log
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=no-reply@kabupaten.go.id
+MAIL_FROM_NAME="SI-APPIK Dinas PUPR"
+
+# AI Computer Vision & Chatbot Asisten
+AI_CV_PROVIDER=gemini
+AI_CV_CONFIDENCE_THRESHOLD=0.55
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash-lite
+
+# Opsional: Cloudflare Tunnel (jika memakai profile tunnel)
+TUNNEL_TOKEN=
+```
+
+### 2. Bangun & jalankan seluruh layanan
 
 ```bash
-# buat .env di root (daftar kunci: docs/DOCKER-DEPLOY.md bagian 3.3), isi APP_KEY & DB_PASSWORD
-docker compose up -d
-docker compose exec app php artisan migrate --seed
+docker compose up -d --build
+docker compose ps
 ```
 
-Panel web: `http://localhost:8080`. Akun pertama dibuat manual lewat
-`php artisan user:password email@anda --password=SandiAnda` (lihat bagian Pemulihan).
+Saat pertama kali dijalankan dengan volume `db-data` kosong, container `db` (PostgreSQL 18) otomatis mengimpor skema & data awal terbaru dari `backend/database/si-appik-latest.sql`, kemudian `app` menjalankan `php artisan migrate --force` dan menyiapkan storage symlink. Pada restart berikutnya, data yang sudah ada tidak pernah tertimpa.
 
-Panduan lengkap: [docs/DOCKER-DEPLOY.md](docs/DOCKER-DEPLOY.md).
+- **Portal Web:** `http://localhost:8080`
+- **Unduh APK Android:** `http://localhost:8080/download-apk`
+- **Aktifkan Cloudflare Tunnel (opsional):**
+  ```bash
+  docker compose --profile tunnel up -d
+  ```
 
-## Peta folder
+---
 
+## Database SQL Terbaru & Impor Manual
+
+Dump PostgreSQL terbaru (kompatibel PostgreSQL 15–18, sudah disanitasi tanpa token sesi, OTP, cache, maupun API key) tersedia di:
+
+- [`backend/database/si-appik-latest.sql`](backend/database/si-appik-latest.sql) *(disalin identik ke [`backend/database/si-appik.sql`](backend/database/si-appik.sql))*
+
+### Impor manual ke PostgreSQL lokal / Laragon
+
+```bash
+createdb -h 127.0.0.1 -p 5432 -U postgres sik
+psql -h 127.0.0.1 -p 5432 -U postgres -d sik -f backend/database/si-appik-latest.sql
 ```
+
+### Impor manual ke container Docker yang sudah berjalan
+
+```bash
+docker compose exec -T db psql -U postgres -d sik < backend/database/si-appik-latest.sql
+docker compose exec app php artisan migrate --force
+```
+
+---
+
+## Pengembangan Lokal (Host + Flutter Mobile)
+
+### Backend Laravel (Laragon / PHP 8.3+)
+
+```bash
+cd backend
+composer install
+php artisan migrate
+php artisan storage:link
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+### Aplikasi Mobile Flutter
+
+```bash
+cd mobile
+flutter pub get
+flutter run -d chrome
+```
+
+Untuk membangun ulang APK rilis Android dan memperbarui berkas QR Code website:
+
+```bash
+cd mobile
+flutter build apk --release
+cp build/app/outputs/flutter-apk/app-release.apk ../backend/public/downloads/SI-APPIK.APK
+```
+
+---
+
+## Struktur Proyek
+
+```text
 .
-├── backend/            Laravel: API v1, panel web per peran, layanan domain
+├── backend/                     Laravel 13: API v1, portal web Blade, AI & migrasi
 │   ├── app/
-│   │   ├── Domain/     Logika inti, dipisah per masalah (bukan per tipe file)
-│   │   │   ├── Complaints/   aduan, state machine, workflow, otorisasi tugas
-│   │   │   ├── AI/           skrip + model YOLOv8, klasifikasi, chatbot
-│   │   │   ├── Chatbot/
-│   │   │   └── ...
-│   │   ├── Http/       Controller Api/v1 untuk mobile, Web/ untuk Blade
-│   │   ├── Models/     Eloquent
-│   │   ├── Services/   layanan lintas domain (watermark, OTP, email keamanan)
-│   │   └── Console/    perintah artisan (backup, restore, impor jalan, reset sandi)
-│   ├── database/       migrasi + seeder data acuan
-│   ├── resources/      Blade + CSS
-│   └── routes/         web.php (portal), api.php (mobile), console.php
-├── mobile/             Flutter: core/, features/<nama>/{data,domain,presentation}, shared/
-├── docs/               semua dokumentasi (indeks: docs/README.md)
-├── scripts/            skrip Windows: jalankan Laravel + tunnel, sambungkan HP via ADB
-├── .agents/            aturan wajib proyek + skill untuk agen AI
-├── AGENTS.md           ringkasan aturan (dibaca agen & wajib dipatuhi)
-└── docker-compose.yml
+│   │   ├── Console/Commands/    db:backup, db:restore, user:password, impor jalan OSM
+│   │   ├── Domain/              Logika inti (Complaints, AI YOLOv8/Gemini, Chatbot)
+│   │   ├── Http/Controllers/    Api/v1/ (mobile) dan Web/ (portal Blade)
+│   │   ├── Models/              Model Eloquent
+│   │   └── Services/            OTP, watermark foto, email keamanan
+│   ├── database/
+│   │   ├── migrations/          Skema migrasi PostgreSQL
+│   │   ├── seeders/             Seeder data acuan wilayah, kategori & akun awal
+│   │   ├── si-appik-latest.sql  Dump SQL PostgreSQL terbaru (siap impor)
+│   │   └── si-appik.sql         Salinan sinkron dump SQL terbaru
+│   ├── public/
+│   │   ├── downloads/           SI-APPIK.APK (rilis Android untuk QR Code website)
+│   │   ├── geojson/             Jaringan jalan Kabupaten
+│   │   └── images/              Logo SI-APPIK (dark/white SVG) & aset hero
+│   ├── resources/views/         Landing, login, panel peran, dan modal terpadu
+│   ├── routes/                  web.php, api.php, console.php
+│   ├── Dockerfile               Multi-stage Vite + PHP 8.3 Apache + Python AI
+│   └── docker-entrypoint.sh     Entrypoint migrasi, storage link, & cache produksi
+├── mobile/                      Flutter (core/, features/<nama>/, shared/)
+├── docs/                        Dokumentasi teknis lengkap (indeks: docs/README.md)
+├── scripts/                     Skrip bantu Windows (server lokal, tunnel, ADB)
+├── DESIGN.md                    Panduan sistem desain modern minimalis SI-APPIK
+├── AGENTS.md                    Aturan baku arsitektur & alur kerja proyek
+└── docker-compose.yml           Orkestrasi db, app, scheduler, worker, & tunnel
 ```
 
-## Aturan yang paling sering dilanggar
+---
 
-Baca [AGENTS.md](AGENTS.md) untuk lengkapnya. Ringkasnya:
-
-1. Semua mutasi status aduan lewat `App\Domain\Complaints\Services\WorkflowService` —
-   jangan mengubah kolom `status` langsung.
-2. Endpoint mobile di `App\Http\Controllers\Api\v1`, portal Blade di `...\Web`.
-3. Regu hanya boleh mengerjakan tugas miliknya; batas 3 tugas aktif per regu.
-4. Tidak ada validasi/verifikasi manual: foto laporan dan foto hasil kerja dinilai AI.
-5. Warna dan tipografi mengikuti Aturan 5 (Outfit untuk judul, Inter untuk isi).
-
-## Di mana menambah fitur
-
-| Kebutuhan | Lokasi |
-| --- | --- |
-| Endpoint baru untuk mobile | `backend/routes/api.php` + `app/Http/Controllers/Api/v1` |
-| Halaman/panel baru | `backend/routes/web.php` + `app/Http/Controllers/Web` + `resources/views` |
-| Aturan bisnis baru | `backend/app/Domain/<masalah>/Services` |
-| Tabel/kolom baru | `backend/database/migrations` |
-| Layar mobile baru | `mobile/lib/features/<nama>/{data,domain,presentation}` |
-| Perintah operasional | `backend/app/Console/Commands` |
-
-## Operasional
+## Operasional & Pemulihan Akun
 
 ```bash
-docker compose ps                      # status layanan
-docker compose logs -f app             # log aplikasi
-docker compose exec app php artisan db:backup     # cadangan DB + foto
-docker compose exec app php artisan db:restore    # pulihkan
+docker compose ps                                 # cek status semua container
+docker compose logs -f app worker                 # pantau log aplikasi & antrean
+docker compose exec app php artisan db:backup     # cadangkan DB PostgreSQL + foto
+docker compose exec app php artisan db:restore    # pulihkan dari cadangan
 ```
 
-## Pemulihan akun tanpa email
-
-Email OTP hanya berfungsi bila `MAIL_MAILER=smtp` diisi. Kalau tidak, reset sandi dari server:
+### Reset sandi akun dari server (tanpa SMTP)
 
 ```bash
 docker compose exec app php artisan user:password superadmin@gmail.com --password=SandiBaru2026
 ```
 
-Perintah ini mengaktifkan kembali akun, mencabut sesi lama, dan tidak memerlukan email.
+---
 
-## Dokumentasi
+## Dokumentasi Terkait
 
-- [docs/README.md](docs/README.md) — indeks seluruh dokumen
-- [docs/MATRIKS-PERAN.md](docs/MATRIKS-PERAN.md) — hak akses tiap peran
-- [docs/ALUR-WORKFLOW.md](docs/ALUR-WORKFLOW.md) — alur yang benar-benar berjalan di kode
-- [docs/DOCKER-DEPLOY.md](docs/DOCKER-DEPLOY.md) — deploy lokal dan VPS
-- [docs/FLUTTER-SETUP.md](docs/FLUTTER-SETUP.md) — menyiapkan toolchain mobile
+- [DESIGN.md](DESIGN.md) — sistem desain visual, palet warna, tipografi, dan komponen SI-APPIK
+- [AGENTS.md](AGENTS.md) — aturan wajib arsitektur, keamanan RBAC, dan alur state machine
+- [docs/README.md](docs/README.md) — indeks lengkap seluruh dokumen teknis
+- [docs/ALUR-WORKFLOW.md](docs/ALUR-WORKFLOW.md) — detail siklus status dan validasi AI
+- [docs/MATRIKS-PERAN.md](docs/MATRIKS-PERAN.md) — matriks hak akses tiap peran
+- [docs/DOCKER-DEPLOY.md](docs/DOCKER-DEPLOY.md) — panduan lengkap deploy lokal & VPS
+- [docs/FLUTTER-SETUP.md](docs/FLUTTER-SETUP.md) — penyiapan toolchain Flutter & build APK
+- [docs/api/openapi.yaml](docs/api/openapi.yaml) — spesifikasi REST API v1

@@ -82,21 +82,21 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* Tombol utama seragam: radius 10px, kuning primer PUPR + teks gelap kontras tajam. */
+    /* Tombol utama seragam: radius 10px, biru primer SI-APPIK (#1E4FA8) + teks putih kontras tajam. */
     .btn-primary {
         display: inline-flex;
         align-items: center;
         gap: 0.375rem;
         border-radius: 10px;
-        background-color: #FFB800;
+        background-color: #1E4FA8;
         padding: 0.5rem 0.875rem;
         font-size: 13px;
         font-weight: 700;
-        color: #0F172A;
+        color: #FFFFFF;
         transition: background-color 120ms ease;
     }
     .btn-primary:hover {
-        background-color: #E5A600;
+        background-color: #163E8A;
     }
 }
 

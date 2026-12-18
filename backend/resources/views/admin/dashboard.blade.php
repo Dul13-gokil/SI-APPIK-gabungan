@@ -1605,10 +1605,10 @@
         </div>
     </div>
 
-    <!-- MODAL NONAKTIFKAN AKUN PENGGUNA (CLEAN BORDERLESS DESIGN) -->
+    <!-- MODAL NONAKTIFKAN AKUN PENGGUNA (CLEAN BORDERLESS DESIGN — PROPORSI SAMA DENGAN EDIT AKUN) -->
     <div id="deactivateUserModal" class="fixed inset-0 z-[99999] hidden items-center justify-center p-4 bg-[#061B44]/60 backdrop-blur-[2px] transition-opacity duration-200">
-        <div id="deactivateUserCard" class="bg-white rounded-[20px] max-w-md w-full border-0 shadow-[0_28px_70px_rgba(6,27,68,0.28)] overflow-hidden transform scale-95 opacity-0 transition-all duration-200">
-            <div class="px-6 pt-5 pb-4 border-b border-[#F1F5F9] flex items-start justify-between gap-3 bg-white">
+        <div id="deactivateUserCard" class="bg-white rounded-[20px] max-w-lg w-full max-h-[90vh] flex flex-col border-0 shadow-[0_28px_70px_rgba(6,27,68,0.28)] overflow-hidden transform scale-95 opacity-0 transition-all duration-200">
+            <div class="px-6 pt-5 pb-3.5 border-b border-[#F1F5F9] flex items-start justify-between gap-3 bg-white shrink-0">
                 <div class="min-w-0">
                     <h3 class="font-outfit font-bold text-[17px] text-[#0F172A] truncate">Nonaktifkan Akun</h3>
                     <p class="text-[12px] text-[#64748B] mt-0.5 truncate">Cabut akses portal web dan aplikasi mobile</p>
@@ -1618,53 +1618,46 @@
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
             </div>
-            <form id="deactivateUserForm" method="POST" action="">
+            <form id="deactivateUserForm" method="POST" action="" class="flex flex-col min-h-0 flex-1">
                 @csrf
-                <div class="p-6 space-y-4 bg-white">
-                    <div class="p-3.5 rounded-[12px] bg-[#F8FAFC] text-xs space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[#64748B]">Nama Akun</span>
-                            <strong id="deactivateUserNameTarget" class="text-[#0F172A] truncate"></strong>
+                <div class="px-6 py-4 space-y-3.5 bg-white overflow-y-auto">
+                    <div class="px-3.5 py-2.5 rounded-[12px] bg-[#F8FAFC] flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div id="deactivateUserNameTarget" class="text-[13px] font-bold text-[#0F172A] truncate"></div>
+                            <div id="deactivateUserEmailTarget" class="font-mono text-[11.5px] text-[#64748B] truncate mt-0.5"></div>
                         </div>
-                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0]/70">
-                            <span class="text-[#64748B]">Email</span>
-                            <span id="deactivateUserEmailTarget" class="font-mono text-[#334155] font-medium truncate"></span>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0]/70">
-                            <span class="text-[#64748B]">Peran</span>
-                            <span id="deactivateUserRoleTarget" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#EEF3FA] text-[#1E4FA8]"></span>
-                        </div>
+                        <span id="deactivateUserRoleTarget" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EEF3FA] text-[#1E4FA8] shrink-0"></span>
                     </div>
 
-                    <div class="space-y-1.5">
+                    <div class="space-y-1">
                         <label class="block text-[12px] font-semibold text-[#0F172A]">Alasan Penonaktifan <span class="text-[#DC2626]">*</span></label>
                         <textarea id="deactivateReasonInput" name="reason" rows="2" required minlength="10"
                             oninput="validateDeactivateForm()"
                             placeholder="Tuliskan alasan resmi (min. 10 karakter)..."
-                            class="w-full text-[13px] px-3.5 py-2.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors"></textarea>
+                            class="w-full text-[13px] px-3.5 py-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors resize-none"></textarea>
                     </div>
 
-                    <div id="deactivateLeaderPasswordWrap" class="hidden space-y-1.5">
+                    <div id="deactivateLeaderPasswordWrap" class="hidden space-y-1">
                         <label class="block text-[12px] font-semibold text-[#0F172A]">Kata Sandi Super Admin <span class="text-[#DC2626]">*</span></label>
                         <input type="password" id="deactivateAdminPasswordInput" name="admin_password"
                             oninput="validateDeactivateForm()"
                             placeholder="Masukkan kata sandi Anda"
-                            class="w-full h-[42px] text-[13px] px-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors">
+                            class="w-full h-[40px] text-[13px] px-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors">
                     </div>
 
                     <div class="space-y-1.5">
-                        <label class="block text-[12px] font-semibold text-[#0F172A]">
-                            <span class="block mb-1">Ketik ulang pernyataan <span class="text-[#DC2626]">*</span></span>
-                            <span id="deactivateExpectedStatement" class="block w-full font-mono text-[11px] text-[#DC2626] bg-[#FEF2F2] px-2.5 py-1.5 rounded-[8px] whitespace-nowrap overflow-x-auto"></span>
-                        </label>
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <label for="deactivateConfirmInput" class="text-[12px] font-semibold text-[#0F172A]">Ketik ulang pernyataan <span class="text-[#DC2626]">*</span></label>
+                            <span id="deactivateExpectedStatement" class="font-mono text-[11px] font-semibold text-[#DC2626] bg-[#FEF2F2] px-2.5 py-0.5 rounded-[7px] max-w-full truncate"></span>
+                        </div>
                         <input type="text" id="deactivateConfirmInput" name="confirmation_statement" required
                             oninput="validateDeactivateForm()"
                             placeholder="Ketik pernyataan konfirmasi di atas"
-                            class="w-full h-[42px] text-[13px] font-mono px-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors">
+                            class="w-full h-[40px] text-[13px] font-mono px-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors">
                     </div>
                 </div>
 
-                <div class="px-6 py-4 bg-white border-t border-[#F1F5F9] flex items-center justify-end gap-2.5">
+                <div class="px-6 py-3.5 bg-white border-t border-[#F1F5F9] flex items-center justify-end gap-2.5 shrink-0">
                     <button type="button" onclick="closeDeactivateUserModal()"
                         class="h-[40px] px-5 rounded-full bg-[#334155] hover:bg-[#1E293B] border-0 text-white font-semibold text-[12.5px] transition-colors cursor-pointer inline-flex items-center justify-center">
                         Batal
@@ -1680,7 +1673,7 @@
 
     <!-- MODAL AKTIFKAN KEMBALI AKUN PENGGUNA (CLEAN BORDERLESS DESIGN) -->
     <div id="reactivateUserModal" class="fixed inset-0 z-[99999] hidden items-center justify-center p-4 bg-[#061B44]/60 backdrop-blur-[2px] transition-opacity duration-200">
-        <div id="reactivateUserCard" class="bg-white rounded-[20px] max-w-md w-full border-0 shadow-[0_28px_70px_rgba(6,27,68,0.28)] overflow-hidden transform scale-95 opacity-0 transition-all duration-200">
+        <div id="reactivateUserCard" class="bg-white rounded-[20px] max-w-lg w-full border-0 shadow-[0_28px_70px_rgba(6,27,68,0.28)] overflow-hidden transform scale-95 opacity-0 transition-all duration-200">
             <div class="px-6 pt-5 pb-4 border-b border-[#F1F5F9] flex items-start justify-between gap-3 bg-white">
                 <div class="min-w-0">
                     <h3 class="font-outfit font-bold text-[17px] text-[#0F172A] truncate">Aktifkan Kembali Akun</h3>

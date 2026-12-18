@@ -72,10 +72,11 @@ RUN sed -ri -e 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.c
 
 WORKDIR /var/www/html
 
-# Salin source code backend
+# Salin source code backend (bersihkan sisa build lokal bila ada, lalu pakai hasil build Vite terbaru)
 COPY . /var/www/html
+RUN rm -rf /var/www/html/public/build
 
-# Salin hasil build Vite CSS/JS dari stage assets
+# Salin hasil build Vite CSS/JS terbaru dari stage assets
 COPY --from=assets /app/public/build /var/www/html/public/build
 
 # Salinan awal GeoJSON di luar public/, dipakai entrypoint untuk mengisi volume bersama

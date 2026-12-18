@@ -8,5 +8,8 @@ storage/framework/sessions/*
 storage/framework/views/*
 storage/logs/*
 public/storage
+public/build
 public/downloads/*.apk
 public/downloads/*.zip
+!public/downloads/SI-APPIK.APK
+!public/downloads/SI-APPIK.apk
