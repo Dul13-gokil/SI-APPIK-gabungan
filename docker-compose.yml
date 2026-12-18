@@ -57,7 +57,51 @@ x-app-env: &app-env
   UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-10}
 
 services:
+  # Menyesuaikan data PostgreSQL lama ke versi baru secara otomatis saat `docker compose up`.
+  # Idempoten: data sudah 19 -> lewati; volume kosong -> biarkan db initdb sendiri.
+  # pg_upgrade dijalankan sebelum db start, jadi tidak perlu perintah manual di server.
+  db-upgrade:
+    image: tianon/postgres-upgrade:17-to-19
+    volumes:
+      - db-data:/var/lib/postgresql
+    environment:
+      PGDATAOLD: /var/lib/postgresql
+      PGDATANEW: /var/lib/postgresql/19/docker
+      # PG17 tanpa data checksums; initdb PG18+ menyalakannya dan pg_upgrade menolak.
+      POSTGRES_INITDB_ARGS: --no-data-checksums
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        if [ -s "$$PGDATANEW/PG_VERSION" ]; then
+          echo "Data sudah PostgreSQL 19, upgrade dilewati."
+          exit 0
+        fi
+        if [ ! -s "$$PGDATAOLD/PG_VERSION" ]; then
+          echo "Volume kosong, PostgreSQL 19 akan melakukan initdb sendiri."
+          exit 0
+        fi
+        echo "Menjalankan pg_upgrade 17 -> 19 ..."
+        /usr/local/bin/docker-upgrade pg_upgrade           -b /usr/lib/postgresql/17/bin -B /usr/lib/postgresql/19/bin           -d "$$PGDATAOLD" -D "$$PGDATANEW"
+        # pg_upgrade tidak menyalin pg_hba.conf: cluster baru hanya mengizinkan socket
+        # lokal sehingga app/worker ditolak "no pg_hba.conf entry". Tambahkan akses
+        # jaringan docker seperti yang dilakukan image postgres saat initdb.
+        if ! grep -qE '^host[[:space:]]+all[[:space:]]+all[[:space:]]+all' "$$PGDATANEW/pg_hba.conf"; then
+          printf '\nhost all all all scram-sha-256\n' >> "$$PGDATANEW/pg_hba.conf"
+        fi
+        # Gambar upgrade memakai uid Debian (999); image alpine memakai 70.
+        chown -R 70:70 "$$PGDATAOLD"
+        chmod 700 "$$PGDATAOLD"
+        echo "Upgrade selesai."
+    restart: "no"
+    networks:
+      - si-appik-net
+    logging: *default-logging
+
   db:
+    depends_on:
+      db-upgrade:
+        condition: service_completed_successfully
     image: postgres:19-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE:-sik}

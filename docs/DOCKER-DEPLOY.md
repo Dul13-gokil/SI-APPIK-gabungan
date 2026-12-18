@@ -20,6 +20,10 @@ data dan foto disimpan di volume Docker.
 
 - PHP 8.5 (OPcache sudah menyatu, tidak lagi dipasang lewat docker-php-ext-install),
   Laravel 13.48, Node 26 untuk build aset, PostgreSQL 19, cloudflared latest.
+- Volume lama dari PostgreSQL 17 dinaikkan otomatis oleh service `db-upgrade`
+  (`tianon/postgres-upgrade:17-to-19`) sebelum `db` start, jadi `docker compose up -d`
+  cukup satu perintah. Butuh ruang disk ~2x ukuran data selama upgrade (mode copy),
+  dan otomatis dilewati bila data sudah versi 19 atau volume masih kosong.
 - PostgreSQL 18+ mengubah tata letak data: mount volume harus di
   /var/lib/postgresql (bukan /var/lib/postgresql/data) karena data disimpan
   di subfolder versi. Volume lama dari PG17 tidak bisa dipakai langsung;
