@@ -58,7 +58,7 @@ x-app-env: &app-env
 
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE:-sik}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
@@ -66,7 +66,9 @@ services:
       TZ: Asia/Makassar
       PGTZ: Asia/Makassar
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # Postgres 18+ menyimpan data di subfolder versi (mis. 19/docker). Mount harus
+      # di /var/lib/postgresql, bukan /var/lib/postgresql/data, atau initdb menolak jalan.
+      - db-data:/var/lib/postgresql
       # Dump SQL terbaru hanya dijalankan PostgreSQL SEKALI saat volume db-data masih kosong.
       # Restart/redeploy berikutnya tidak akan pernah menimpa data yang sudah ada.
       - ./backend/database/si-appik-latest.sql:/docker-entrypoint-initdb.d/01-si-appik.sql:ro

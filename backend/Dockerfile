@@ -1,5 +1,5 @@
 # Stage 1: Build precompiled Tailwind CSS / Vite assets
-FROM node:20-alpine AS assets
+FROM node:26-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -8,8 +8,8 @@ COPY resources ./resources
 COPY public ./public
 RUN npm run build
 
-# Stage 2: Production PHP 8.3 + Apache for Laravel 11/12 on Railway.app
-FROM php:8.3-apache
+# Stage 2: Production PHP 8.5 + Apache for Laravel 13 on Railway.app (OPcache sudah bawaan)
+FROM php:8.5-apache
 
 # Install dependencies sistem, ekstensi PHP & Python pendukung AI.
 # GD dikonfigurasi dengan JPEG: tanpa itu imagejpeg() tidak tersedia dan watermark
@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y \
     python3 \
     python3-pip \
     && docker-php-ext-configure gd --with-jpeg --with-freetype \
-    && docker-php-ext-install pdo pdo_mysql pdo_pgsql mbstring exif pcntl bcmath gd zip opcache \
+    && docker-php-ext-install pdo pdo_mysql pdo_pgsql mbstring exif pcntl bcmath gd zip \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Konfigurasi PHP OPcache untuk performa produksi maksimal

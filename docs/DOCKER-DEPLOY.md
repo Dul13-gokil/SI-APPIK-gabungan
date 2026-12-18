@@ -6,7 +6,7 @@ data dan foto disimpan di volume Docker.
 
 ```
 ┌─────────────────────────────┐      ┌──────────────────────────┐
-│ app  (php:8.3-apache)       │      │ db (postgres:18-alpine)  │
+│ app  (php:8.5-apache)       │      │ db (postgres:19-alpine)  │
 │ - Laravel + Vite build      │─────▶│ - database "sik"         │
 │ - python3 + opencv + numpy  │      │ - volume db-data         │
 │ - volume app-storage (foto) │      │ - port host 5433         │
@@ -15,6 +15,15 @@ data dan foto disimpan di volume Docker.
 ```
 
 ---
+
+## Versi stack (Desember 2026)
+
+- PHP 8.5 (OPcache sudah menyatu, tidak lagi dipasang lewat docker-php-ext-install),
+  Laravel 13.48, Node 26 untuk build aset, PostgreSQL 19, cloudflared latest.
+- PostgreSQL 18+ mengubah tata letak data: mount volume harus di
+  /var/lib/postgresql (bukan /var/lib/postgresql/data) karena data disimpan
+  di subfolder versi. Volume lama dari PG17 tidak bisa dipakai langsung;
+  migrasi wajib lewat pg_dump lalu pg_restore.
 
 ## 1. Prasyarat
 
