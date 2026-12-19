@@ -667,7 +667,7 @@
                         Regu Pelaksana <span class="text-[#DC2626]">*</span>
                     </label>
 
-                    @if(($dispatchMode ?? 'HYBRID') === 'SELF_CLAIM_ONLY')
+                    @if(in_array(($dispatchMode ?? 'HYBRID'), ['CLAIM', 'SELF_CLAIM_ONLY'], true))
                         <div class="p-3.5 rounded-[12px] bg-[#EEF3FA] text-[#1E4FA8] text-[12.5px] flex items-center gap-2 font-medium">
                             <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
                             <span>Tugas dibuka untuk klaim mandiri regu lapangan di aplikasi mobile.</span>
@@ -1456,12 +1456,15 @@
         if (!stack) {
             stack = document.createElement('div');
             stack.id = 'globalToastStack';
+            stack.setAttribute('aria-live', 'polite');
+            stack.setAttribute('aria-atomic', 'false');
             stack.className = 'fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none';
             document.body.appendChild(stack);
         }
 
         const toast = document.createElement('div');
         toast.className = 'global-toast pointer-events-auto flex items-start gap-3 bg-white border-0 shadow-[0_14px_38px_rgba(6,27,68,0.16)] border-l-[4px] border-l-[#1E4FA8] rounded-[12px] px-4 py-3 transition-all duration-300 opacity-0 translate-y-2';
+        toast.setAttribute('role', 'status');
         toast.innerHTML = `
             <div class="w-8 h-8 rounded-full bg-[#EEF3FA] text-[#1E4FA8] flex items-center justify-center shrink-0">
                 <i data-lucide="bell-ring" class="w-4 h-4"></i>

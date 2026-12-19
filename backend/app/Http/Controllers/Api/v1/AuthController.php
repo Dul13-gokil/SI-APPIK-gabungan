@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -70,7 +71,8 @@ class AuthController extends Controller
             'email.email'    => 'Format email tidak valid.',
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $email = strtolower(trim($request->email));
+        $user = User::where('email', $email)->first();
 
         // Respons seragam: status akun (tidak terdaftar, Warga, atau kedinasan) tidak boleh
         // dapat dibedakan dari luar. OTP hanya dibuat untuk akun Warga/Petugas.
@@ -172,29 +174,41 @@ class AuthController extends Controller
             'phone.unique'       => 'Nomor telepon ini sudah terdaftar dalam sistem oleh pengguna lain.',
         ]);
 
-        // Verifikasi kode OTP dengan hasil detail dan pembatasan 3 kali percobaan salah
-        $otpCheck = $this->otpService->verifyOtpWithResult($validated['email'], $validated['otp'], 'REGISTER');
-        if (!$otpCheck['valid']) {
-            return ApiResponse::error($otpCheck['message'], [], 422);
-        }
-
         $currentIp   = $request->ip();
         $currentUserAgent = $request->userAgent();
 
-        $user = User::create([
-            'name'                  => $validated['name'],
-            'email'                 => $validated['email'],
-            'phone'                 => $validated['phone'],
-            'password'              => Hash::make($validated['password']),
-            'role'                  => 'WARGA',
-            'region_id'             => $validated['region_id'] ?? null,
-            'is_anonymous'          => $validated['is_anonymous'] ?? false,
-            'last_login_ip'         => $currentIp,
-            'last_login_user_agent' => $currentUserAgent,
-            'last_login_at'         => now(),
-        ]);
+        $registration = DB::transaction(function () use ($validated, $currentIp, $currentUserAgent) {
+            $otpCheck = $this->otpService->verifyOtpWithResult($validated['email'], $validated['otp'], 'REGISTER');
+            if (!$otpCheck['valid']) {
+                return ['otp_check' => $otpCheck];
+            }
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+            $user = User::create([
+                'name'                  => $validated['name'],
+                'email'                 => $validated['email'],
+                'phone'                 => $validated['phone'],
+                'password'              => Hash::make($validated['password']),
+                'role'                  => 'WARGA',
+                'region_id'             => $validated['region_id'] ?? null,
+                'is_anonymous'          => $validated['is_anonymous'] ?? false,
+                'last_login_ip'         => $currentIp,
+                'last_login_user_agent' => $currentUserAgent,
+                'last_login_at'         => now(),
+            ]);
+
+            return [
+                'otp_check' => $otpCheck,
+                'user' => $user,
+                'token' => $user->createToken('auth-token')->plainTextToken,
+            ];
+        });
+
+        if (!$registration['otp_check']['valid']) {
+            return ApiResponse::error($registration['otp_check']['message'], [], 422);
+        }
+
+        $user = $registration['user'];
+        $token = $registration['token'];
 
         return ApiResponse::success([
             'user'  => $user,
@@ -351,7 +365,8 @@ class AuthController extends Controller
             'password.regex'     => 'Kata sandi baru harus kombinasi huruf besar, huruf kecil, dan angka.',
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $email = strtolower(trim($request->email));
+        $user = User::where('email', $email)->first();
         if (!$user) {
             return ApiResponse::error('Proses reset kata sandi tidak dapat dilanjutkan.', [], 422);
         }
@@ -378,27 +393,33 @@ class AuthController extends Controller
             );
         }
 
-        // Verifikasi kode OTP dengan hasil detail dan pembatasan 3 kali percobaan salah
-        $otpCheck = $this->otpService->verifyOtpWithResult($request->email, $request->otp, 'FORGOT_PASSWORD');
+        $otpCheck = null;
+        DB::transaction(function () use ($request, $email, $user, &$otpCheck): void {
+            $otpCheck = $this->otpService->verifyOtpWithResult($email, $request->otp, 'FORGOT_PASSWORD');
+            if ($otpCheck['valid']) {
+                app(\App\Services\PasswordSessionRevoker::class)->updatePassword($user, $request->password);
+            }
+        });
+
         if (!$otpCheck['valid']) {
             return ApiResponse::error($otpCheck['message'], [], 422);
         }
 
-        $user->password = Hash::make($request->password);
-        $user->save();
+        $user->refresh();
 
         // Kirim email peringatan kata sandi telah diubah dengan deteksi lokasi dinamis
-        $this->securityMailService->sendPasswordChangedAlert(
-            $user, 
-            $request->ip(), 
-            $request->userAgent(),
-            $request->input('latitude') ? (float)$request->input('latitude') : null,
-            $request->input('longitude') ? (float)$request->input('longitude') : null,
-            $request->input('client_location')
-        );
-
-        // Session Revocation: putuskan semua sesi aktif di seluruh perangkat
-        $user->tokens()->delete();
+        try {
+            $this->securityMailService->sendPasswordChangedAlert(
+                $user,
+                $request->ip(),
+                $request->userAgent(),
+                $request->input('latitude') ? (float)$request->input('latitude') : null,
+                $request->input('longitude') ? (float)$request->input('longitude') : null,
+                $request->input('client_location')
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal mengirim email pemberitahuan reset sandi: ' . $e->getMessage());
+        }
 
         return ApiResponse::success([
             'email' => $user->email,
@@ -428,22 +449,27 @@ class AuthController extends Controller
             return ApiResponse::error('Kata sandi saat ini yang Anda masukkan tidak sesuai.', [], 422);
         }
 
-        $user->password = Hash::make($validated['password']);
-        $user->save();
-
-        // Kirim email pemberitahuan kata sandi telah diubah dengan deteksi lokasi dinamis
-        $this->securityMailService->sendPasswordChangedAlert(
-            $user, 
-            $request->ip(), 
-            $request->userAgent(),
-            $request->input('latitude') ? (float)$request->input('latitude') : null,
-            $request->input('longitude') ? (float)$request->input('longitude') : null,
-            $request->input('client_location')
+        $currentToken = $user->currentAccessToken();
+        $preserveTokenId = $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken
+            ? (int) $currentToken->getKey()
+            : null;
+        app(\App\Services\PasswordSessionRevoker::class)->updatePassword(
+            $user,
+            $validated['password'],
+            $preserveTokenId
         );
 
-        // Session Revocation: cabut semua token aktif di perangkat lain
-        if ($currentToken = $user->currentAccessToken()) {
-            $user->tokens()->where('id', '!=', $currentToken->id)->delete();
+        try {
+            $this->securityMailService->sendPasswordChangedAlert(
+                $user->refresh(),
+                $request->ip(),
+                $request->userAgent(),
+                $request->input('latitude') ? (float)$request->input('latitude') : null,
+                $request->input('longitude') ? (float)$request->input('longitude') : null,
+                $request->input('client_location')
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Gagal mengirim email pemberitahuan perubahan sandi: ' . $e->getMessage());
         }
 
         return ApiResponse::success(null, 'Kata sandi berhasil diperbarui dan sesi perangkat lain telah dicabut demi keamanan.');

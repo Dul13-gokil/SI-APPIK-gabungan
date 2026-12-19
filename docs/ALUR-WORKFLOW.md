@@ -131,7 +131,7 @@ flowchart TD
 
 Aksi lain di tab yang sama:
 
-- `POST /operator/complaints/{id}/assign-team` — ubah/lepas regu selama `DISPATCHED`/`VERIFIED`; diblokir pada mode `SELF_CLAIM_ONLY`.
+- `POST /operator/complaints/{id}/assign-team` — ubah/lepas regu selama `DISPATCHED`/`VERIFIED`; diblokir pada mode `CLAIM`.
 - `POST /operator/complaints/{id}/reject` — alasan wajib, status -> `REJECTED`.
 
 ### 4.3 Pengerjaan lapangan (petugas)
@@ -140,7 +140,7 @@ Aksi lain di tab yang sama:
 
 1. Hanya dari `VERIFIED`, `DISPATCHED`, `REVISION_REQUIRED`.
 2. Mode `OPERATOR_ONLY`: harus sudah ditunjuk dan regu harus cocok, kalau tidak `403`.
-3. Mode `HYBRID`/`SELF_CLAIM_ONLY`: tugas yang sudah dipegang regu lain tidak boleh diambil (`403`).
+3. Mode `HYBRID`/`CLAIM`: tugas yang sudah dipegang regu lain tidak boleh diambil (`403`).
 4. Efek: status -> `IN_PROGRESS`, disposisi diisi `assigned_to`/`team_id` bila kosong, pelapor dinotifikasi.
 
 `POST /complaints/{id}/finish-work` (`WorkflowController.php:291`)
@@ -196,7 +196,9 @@ Mode penugasan (`system_settings.dispatch_mode`):
 | :--- | :--- |
 | `OPERATOR_ONLY` | Regu wajib ditunjuk operator; petugas tidak bisa klaim bebas |
 | `HYBRID` (default) | Operator menugaskan, tugas tanpa regu boleh diklaim regu mana pun |
-| `SELF_CLAIM_ONLY` | Operator tidak boleh menugaskan; regu mengklaim sendiri |
+| `CLAIM` | Operator tidak boleh menugaskan; regu mengklaim sendiri |
+
+Nilai legacy `SELF_CLAIM_ONLY` yang masih tersimpan tetap dipahami sebagai `CLAIM`.
 
 ---
 

@@ -36,7 +36,8 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=http://localhost:8080
 APP_PORT=8080
-APP_BIND=0.0.0.0
+APP_BIND=127.0.0.1
+SESSION_SECURE_COOKIE=true
 # Generate dengan: php -r "echo 'base64:'.base64_encode(random_bytes(32));"
 APP_KEY=base64:ISI_APP_KEY_ANDA
 
@@ -68,7 +69,7 @@ AI_CV_CONFIDENCE_THRESHOLD=0.55
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash-lite
 
-# Opsional: Cloudflare Tunnel (jika memakai profile tunnel)
+# Cloudflare Tunnel untuk aduan.aispektra.com
 TUNNEL_TOKEN=
 ```
 
@@ -83,10 +84,7 @@ Saat pertama kali dijalankan dengan volume `db-data` kosong, container `db` (Pos
 
 - **Portal Web:** `http://localhost:8080`
 - **Unduh APK Android:** `http://localhost:8080/download-apk`
-- **Aktifkan Cloudflare Tunnel (opsional):**
-  ```bash
-  docker compose --profile tunnel up -d
-  ```
+Cloudflare Tunnel ikut berjalan untuk domain `aduan.aispektra.com`; isi `TUNNEL_TOKEN` pada `.env`.
 
 ---
 

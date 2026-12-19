@@ -286,12 +286,12 @@ class WebTeamController extends Controller
     }
 
     /**
-     * Update Mode Penugasan Sistem (HYBRID, OPERATOR_ONLY, SELF_CLAIM_ONLY)
+     * Update Mode Penugasan Sistem (HYBRID, OPERATOR_ONLY, CLAIM)
      */
     public function updateDispatchMode(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'dispatch_mode' => 'required|in:HYBRID,OPERATOR_ONLY,SELF_CLAIM_ONLY',
+            'dispatch_mode' => 'required|in:HYBRID,OPERATOR_ONLY,CLAIM',
         ]);
 
         SystemSetting::set('dispatch_mode', $validated['dispatch_mode'], 'string', 'Mode Penugasan Regu Lapangan');
@@ -299,7 +299,7 @@ class WebTeamController extends Controller
         $labels = [
             'HYBRID'          => 'Hybrid (Disposisi Operator ke Regu Tertentu ATAU Terbuka untuk Klaim Regu)',
             'OPERATOR_ONLY'   => 'Disposisi Terarah Operator Saja (Setiap Laporan Wajib Ditunjuk Regu oleh Operator)',
-            'SELF_CLAIM_ONLY' => 'Klaim Bebas Mandiri Regu Saja (Regu Mengambil Tugas Sesuai Wilayah/Kesiapan)',
+            'CLAIM'           => 'Klaim Bebas Mandiri Regu Saja (Regu Mengambil Tugas Sesuai Wilayah/Kesiapan)',
         ];
 
         $modeLabel = $labels[$validated['dispatch_mode']] ?? $validated['dispatch_mode'];

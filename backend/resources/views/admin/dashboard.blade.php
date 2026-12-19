@@ -1052,15 +1052,15 @@
                         </span>
                     </label>
 
-                    <!-- Opsi 3: SELF_CLAIM_ONLY -->
-                    <label data-dispatch-card="SELF_CLAIM_ONLY" class="dispatch-mode-card relative flex items-start justify-between gap-3 p-4 rounded-[14px] border-0 cursor-pointer transition-colors {{ $dispatchMode === 'SELF_CLAIM_ONLY' ? 'bg-[#EEF3FA]' : 'bg-[#F8FAFC] hover:bg-[#F1F5F9]' }}">
+                    <!-- Opsi 3: CLAIM -->
+                    <label data-dispatch-card="CLAIM" class="dispatch-mode-card relative flex items-start justify-between gap-3 p-4 rounded-[14px] border-0 cursor-pointer transition-colors {{ in_array($dispatchMode, ['CLAIM', 'SELF_CLAIM_ONLY'], true) ? 'bg-[#EEF3FA]' : 'bg-[#F8FAFC] hover:bg-[#F1F5F9]' }}">
                         <div class="space-y-1 min-w-0">
                             <span class="font-outfit font-bold text-[13.5px] text-[#0F172A] block">Klaim Mandiri &bull; Terbuka</span>
                             <p class="text-[12px] text-[#475569] leading-relaxed">
                                 Regu lapangan mengambil tugas siap tangani secara mandiri.
                             </p>
                         </div>
-                        <input type="radio" name="dispatch_mode" value="SELF_CLAIM_ONLY" {{ $dispatchMode === 'SELF_CLAIM_ONLY' ? 'checked' : '' }} onchange="syncDispatchModeCards()" class="sr-only peer">
+                        <input type="radio" name="dispatch_mode" value="CLAIM" {{ in_array($dispatchMode, ['CLAIM', 'SELF_CLAIM_ONLY'], true) ? 'checked' : '' }} onchange="syncDispatchModeCards()" class="sr-only peer">
                         <span class="w-4 h-4 mt-0.5 rounded-full border-2 border-[#CBD5E1] bg-white peer-checked:border-[#1E4FA8] peer-checked:bg-[#1E4FA8] flex items-center justify-center shrink-0 transition" aria-hidden="true">
                             <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
                         </span>
@@ -4106,7 +4106,7 @@
             if (titleEl) titleEl.textContent = 'Mode 1: Khusus Operator (Komando Terpusat)';
             if (badgeEl) badgeEl.textContent = 'KOMANDO TERPUSAT';
             if (descEl) descEl.innerHTML = 'Setiap laporan yang valid <strong>wajib ditunjuk regunya</strong> secara manual oleh Operator dinas sebelum regu bisa memulai pengerjaan fisik di lapangan.';
-        } else if (mode === 'SELF_CLAIM_ONLY') {
+        } else if (mode === 'CLAIM') {
             if (titleEl) titleEl.textContent = 'Mode 3: Klaim Bebas Mandiri (Self-Service)';
             if (badgeEl) badgeEl.textContent = 'KLAIM MANDIRI';
             if (descEl) descEl.innerHTML = 'Laporan yang terverifikasi langsung masuk ke daftar antrean terbuka. Regu lapangan berhak mengambil tugas secara mandiri sesuai kesiapan alat dan lokasi.';

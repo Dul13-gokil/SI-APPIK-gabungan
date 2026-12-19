@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\OtpVerification;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -14,22 +16,34 @@ class OtpService
     public function generateOtp(string $email, string $purpose = 'REGISTER', int $validMinutes = 10): array
     {
         $normalizedEmail = strtolower(trim($email));
+        $lockKey = 'otp-generation:' . hash('sha256', $normalizedEmail . '|' . $purpose);
 
-        // Batalkan OTP aktif sebelumnya untuk email & tujuan yang sama
-        OtpVerification::where('email', $normalizedEmail)
-            ->where('purpose', $purpose)
-            ->whereNull('used_at')
-            ->update(['used_at' => now()]);
+        return Cache::lock($lockKey, 120)->block(15, function () use ($normalizedEmail, $purpose, $validMinutes) {
+            return $this->createAndSendOtp($normalizedEmail, $purpose, $validMinutes);
+        });
+    }
 
-        // Buat 6-digit kode OTP
-        $code = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+    private function createAndSendOtp(string $normalizedEmail, string $purpose, int $validMinutes): array
+    {
+        $otpData = DB::transaction(function () use ($normalizedEmail, $purpose, $validMinutes) {
+            OtpVerification::where('email', $normalizedEmail)
+                ->where('purpose', $purpose)
+                ->whereNull('used_at')
+                ->update(['used_at' => now()]);
 
-        $otp = OtpVerification::create([
-            'email'      => $normalizedEmail,
-            'code'       => $code,
-            'purpose'    => $purpose,
-            'expires_at' => now()->addMinutes($validMinutes),
-        ]);
+            $code = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+
+            $otp = OtpVerification::create([
+                'email'      => $normalizedEmail,
+                'code'       => $code,
+                'purpose'    => $purpose,
+                'expires_at' => now()->addMinutes($validMinutes),
+            ]);
+
+            return [$otp, $code];
+        });
+
+        [$otp, $code] = $otpData;
 
         $purposeLabel = match ($purpose) {
             'REGISTER'        => 'Pendaftaran Akun Warga',
@@ -105,58 +119,59 @@ class OtpService
         $normalizedEmail = strtolower(trim($email));
         $cleanCode       = trim($code);
 
-        // Cari OTP aktif terbaru untuk email & purpose ini (belum used_at dan belum expired)
-        $otp = OtpVerification::where('email', $normalizedEmail)
-            ->where('purpose', $purpose)
-            ->whereNull('used_at')
-            ->where('expires_at', '>=', now())
-            ->latest('id')
-            ->first();
+        return DB::transaction(function () use ($normalizedEmail, $cleanCode, $purpose, $consume) {
+            $otp = OtpVerification::where('email', $normalizedEmail)
+                ->where('purpose', $purpose)
+                ->whereNull('used_at')
+                ->where('expires_at', '>=', now())
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
 
-        if (!$otp) {
-            return [
-                'valid'   => false,
-                'message' => 'Kode OTP tidak ditemukan atau telah kedaluwarsa. Silakan minta kode OTP baru.',
-            ];
-        }
-
-        // Cek jika sudah melebihi batas percobaan sebelumnya
-        if ($otp->hasExceededAttempts(3)) {
-            $otp->markAsUsed();
-            return [
-                'valid'   => false,
-                'message' => 'Kode OTP telah dibatalkan karena salah sebanyak 3 kali. Silakan minta kode OTP baru demi keamanan akun Anda.',
-            ];
-        }
-
-        // Jika kode tidak cocok
-        if ($otp->code !== $cleanCode) {
-            $otp->increment('attempts');
-            $remaining = 3 - (int) $otp->attempts;
-
-            if ($remaining <= 0) {
-                $otp->markAsUsed();
+            if (!$otp) {
                 return [
                     'valid'   => false,
-                    'message' => 'Kode OTP salah sebanyak 3 kali dan telah dibatalkan demi keamanan. Silakan minta kode OTP baru.',
+                    'message' => 'Kode OTP tidak ditemukan atau telah kedaluwarsa. Silakan minta kode OTP baru.',
                 ];
             }
 
+            if ($otp->hasExceededAttempts(3)) {
+                $otp->markAsUsed();
+                return [
+                    'valid'   => false,
+                    'message' => 'Kode OTP telah dibatalkan karena salah sebanyak 3 kali. Silakan minta kode OTP baru demi keamanan akun Anda.',
+                ];
+            }
+
+            if ($otp->code !== $cleanCode) {
+                $otp->attempts = (int) $otp->attempts + 1;
+                $remaining = 3 - $otp->attempts;
+
+                if ($remaining <= 0) {
+                    $otp->used_at = now();
+                    $otp->save();
+                    return [
+                        'valid'   => false,
+                        'message' => 'Kode OTP salah sebanyak 3 kali dan telah dibatalkan demi keamanan. Silakan minta kode OTP baru.',
+                    ];
+                }
+
+                $otp->save();
+                return [
+                    'valid'   => false,
+                    'message' => "Kode OTP yang Anda masukkan salah. Sisa kesempatan mencoba: {$remaining} kali sebelum kode dibatalkan.",
+                ];
+            }
+
+            if ($consume) {
+                $otp->markAsUsed();
+            }
+
             return [
-                'valid'   => false,
-                'message' => "Kode OTP yang Anda masukkan salah. Sisa kesempatan mencoba: {$remaining} kali sebelum kode dibatalkan.",
+                'valid'   => true,
+                'message' => 'Kode OTP berhasil diverifikasi.',
             ];
-        }
-
-        // Jika kode valid, tandai sudah digunakan jika $consume bernilai true
-        if ($consume) {
-            $otp->markAsUsed();
-        }
-
-        return [
-            'valid'   => true,
-            'message' => 'Kode OTP berhasil diverifikasi.',
-        ];
+        });
     }
 
     /**

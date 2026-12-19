@@ -222,6 +222,7 @@ class ComplaintController extends Controller
 
         $perPage    = min(200, max(1, $request->integer('per_page', 20)));
         $complaints = $query->orderBy('updated_at', 'desc')->paginate($perPage);
+        $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
 
         return ApiResponse::success([
             'items'      => ComplaintResource::collection($complaints->items()),
@@ -234,7 +235,7 @@ class ComplaintController extends Controller
                 'waiting_verification_count' => $waitingVerificationActual,
                 'completed_count'            => $completedActual,
                 'my_active_tasks_count'      => $myActiveInProgressCount,
-                'dispatch_mode'              => \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID'),
+                'dispatch_mode'              => $dispatchMode === 'SELF_CLAIM_ONLY' ? 'CLAIM' : $dispatchMode,
                 'my_team'                    => $currentTeam ? [
                     'id'                => $currentTeam->id,
                     'name'              => $currentTeam->name,
@@ -770,9 +771,15 @@ class ComplaintController extends Controller
         $fromStatus = $complaint->status;
 
         DB::transaction(function () use ($complaint, $user, $fromStatus, $note, $reason, $request) {
-            $complaint->update([
-                'status' => 'CANCELLED',
-            ]);
+            $affected = Complaint::whereKey($complaint->getKey())
+                ->where('status', $fromStatus)
+                ->update(['status' => 'CANCELLED']);
+
+            if ($affected !== 1) {
+                throw new \App\Domain\Complaints\Exceptions\InvalidStatusTransitionException(
+                    'Status laporan sudah berubah. Laporan tidak dapat dibatalkan; muat ulang data.'
+                );
+            }
 
             \App\Models\ComplaintStatusHistory::create([
                 'complaint_id' => $complaint->id,

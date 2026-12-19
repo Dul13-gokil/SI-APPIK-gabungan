@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
@@ -140,6 +141,7 @@ class WebAuthController extends Controller
             'password.confirmed'    => 'Konfirmasi kata sandi baru tidak sesuai.',
         ]);
 
+        $validated['email'] = strtolower(trim($validated['email']));
         $user = User::where('email', $validated['email'])->first();
         if (!$user) {
             return response()->json([
@@ -156,7 +158,14 @@ class WebAuthController extends Controller
         }
 
         $otpService = app(\App\Services\OtpService::class);
-        $otpCheck = $otpService->verifyOtpWithResult($validated['email'], $validated['otp'], 'FORGOT_PASSWORD');
+        $otpCheck = null;
+        DB::transaction(function () use ($otpService, $validated, $user, &$otpCheck): void {
+            $otpCheck = $otpService->verifyOtpWithResult($validated['email'], $validated['otp'], 'FORGOT_PASSWORD');
+            if ($otpCheck['valid']) {
+                app(\App\Services\PasswordSessionRevoker::class)->updatePassword($user, $validated['password']);
+            }
+        });
+
         if (!$otpCheck['valid']) {
             return response()->json([
                 'status'  => 'error',
@@ -164,8 +173,7 @@ class WebAuthController extends Controller
             ], 422);
         }
 
-        $user->password = Hash::make($validated['password']);
-        $user->save();
+        $user->refresh();
 
         try {
             app(\App\Services\SecurityMailService::class)->sendPasswordChangedAlert(

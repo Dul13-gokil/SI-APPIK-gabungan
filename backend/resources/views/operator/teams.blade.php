@@ -66,14 +66,14 @@
                     </span>
                 </label>
 
-                <label class="op-dispatch-mode-card relative flex items-start justify-between gap-3 p-4 rounded-[14px] border-0 cursor-pointer transition-colors {{ $dispatchMode === 'SELF_CLAIM_ONLY' ? 'bg-[#EEF3FA]' : 'bg-[#F8FAFC] hover:bg-[#F1F5F9]' }}">
+                <label data-dispatch-card="CLAIM" class="op-dispatch-mode-card relative flex items-start justify-between gap-3 p-4 rounded-[14px] border-0 cursor-pointer transition-colors {{ in_array($dispatchMode, ['CLAIM', 'SELF_CLAIM_ONLY'], true) ? 'bg-[#EEF3FA]' : 'bg-[#F8FAFC] hover:bg-[#F1F5F9]' }}">
                     <div class="space-y-1 min-w-0">
                         <span class="font-outfit font-bold text-[13.5px] text-[#0F172A] block">Klaim Mandiri &bull; Terbuka</span>
                         <p class="text-[12px] text-[#475569] leading-relaxed">
                             Regu lapangan mengambil tugas siap tangani secara mandiri.
                         </p>
                     </div>
-                    <input type="radio" name="dispatch_mode" value="SELF_CLAIM_ONLY" {{ $dispatchMode === 'SELF_CLAIM_ONLY' ? 'checked' : '' }} onchange="syncOpDispatchModeCards()" class="sr-only peer">
+                    <input type="radio" name="dispatch_mode" value="CLAIM" {{ in_array($dispatchMode, ['CLAIM', 'SELF_CLAIM_ONLY'], true) ? 'checked' : '' }} onchange="syncOpDispatchModeCards()" class="sr-only peer">
                     <span class="w-4 h-4 mt-0.5 rounded-full border-2 border-[#CBD5E1] bg-white peer-checked:border-[#1E4FA8] peer-checked:bg-[#1E4FA8] flex items-center justify-center shrink-0 transition" aria-hidden="true">
                         <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
                     </span>

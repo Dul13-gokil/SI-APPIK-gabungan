@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class WebOperatorController extends Controller
@@ -345,7 +346,7 @@ class WebOperatorController extends Controller
     {
         $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
 
-        if ($dispatchMode === 'SELF_CLAIM_ONLY') {
+        if (in_array($dispatchMode, ['CLAIM', 'SELF_CLAIM_ONLY'], true)) {
             return back()->with('error', "Mode penugasan saat ini adalah 'Klaim Mandiri Saja'. Penugasan langsung oleh Operator dinonaktifkan.");
         }
 
@@ -362,7 +363,18 @@ class WebOperatorController extends Controller
             return back()->with('error', "Laporan #{$complaint->public_code} sedang berstatus {$complaint->status} dan tidak dapat diubah regunya.");
         }
 
-        DB::transaction(function () use ($complaint, $validated) {
+        DB::transaction(function () use (&$complaint, $validated) {
+            $complaint = Complaint::with(['latestDisposition', 'category'])
+                ->whereKey($complaint->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!in_array($complaint->status, ['DISPATCHED', 'VERIFIED'], true)) {
+                throw ValidationException::withMessages([
+                    'team_id' => "Laporan #{$complaint->public_code} sudah berubah menjadi {$complaint->status} dan penugasannya tidak dapat diubah.",
+                ]);
+            }
+
             $team = !empty($validated['team_id']) ? \App\Models\Team::with('members.user')->find($validated['team_id']) : null;
             $assignedTo = $team?->leader_id ?? null;
             $previousTeamId = $complaint->latestDisposition?->team_id;

@@ -337,7 +337,7 @@ class WebReportController extends Controller
         };
         $periodSeg = $from ? \Carbon\Carbon::parse($from)->format('Y/m') : now('Asia/Makassar')->format('Y/m');
         $docPrefix = $mode === 'team' ? 'LAP-REGU' : 'LAP-PERSONIL';
-        $docNumber = $docPrefix . '/' . $periodSeg . '/' . str_pad((string) $tasks->count(), 3, '0', STR_PAD_LEFT);
+        $docNumber = $docPrefix . '/' . $periodSeg . '/' . str_pad((string) $tasks->count(), 3, '0', STR_PAD_LEFT) . '/' . strtoupper((string) \Illuminate\Support\Str::ulid());
 
         return view('reports.petugas_performance_print', compact(
             'mode', 'isAll', 'allTeamMetrics', 'allOfficerMetrics', 'periodLabel',
@@ -375,7 +375,7 @@ class WebReportController extends Controller
         $printerRoleLabel = 'Personil Lapangan';
         $periodSeg = $from ? \Carbon\Carbon::parse($from)->format('Y/m') : now('Asia/Makassar')->format('Y/m');
         $docPrefix = $mode === 'team' ? 'LAP-REGU' : 'LAP-PERSONIL';
-        $docNumber = $docPrefix . '/' . $periodSeg . '/' . str_pad((string) $tasks->count(), 3, '0', STR_PAD_LEFT);
+        $docNumber = $docPrefix . '/' . $periodSeg . '/' . str_pad((string) $tasks->count(), 3, '0', STR_PAD_LEFT) . '/' . strtoupper((string) \Illuminate\Support\Str::ulid());
 
         return view('reports.petugas_performance_print', compact(
             'mode', 'isAll', 'allTeamMetrics', 'allOfficerMetrics', 'periodLabel',

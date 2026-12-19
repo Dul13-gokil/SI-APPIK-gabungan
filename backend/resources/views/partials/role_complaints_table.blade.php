@@ -141,7 +141,7 @@
                                         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                                     </button>
                                 @elseif($mode === 'operator-dispatched')
-                                    @if(($dispatchMode ?? 'HYBRID') !== 'SELF_CLAIM_ONLY')
+                                    @if(!in_array(($dispatchMode ?? 'HYBRID'), ['CLAIM', 'SELF_CLAIM_ONLY'], true))
                                         @php $dispItem = $item->latestDisposition; @endphp
                                         <button type="button" onclick="openAssignTeamModal({{ $item->id }}, '{{ $item->public_code }}', '{{ addslashes($item->title) }}', '{{ $dispItem?->team_id ?? '' }}', '{{ addslashes($dispItem?->instruction ?? '') }}')"
                                             class="h-[30px] px-3.5 rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] text-white font-semibold text-[11.5px] inline-flex items-center transition-colors cursor-pointer whitespace-nowrap border-0">

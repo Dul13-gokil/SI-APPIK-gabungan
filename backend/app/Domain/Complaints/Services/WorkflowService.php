@@ -55,6 +55,19 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $worker, $oldStatus, $newStatus, $ip) {
+            $complaint = Complaint::with(['latestDisposition', 'category'])
+                ->whereKey($complaint->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($complaint->status !== $oldStatus) {
+                throw new InvalidStatusTransitionException(
+                    "Status laporan sudah berubah menjadi {$complaint->status}. Muat ulang data sebelum mencoba lagi."
+                );
+            }
+
+            $this->authorizer->assertCanStart($worker, $complaint);
+
             // Kunci baris regu supaya dua start-work paralel tidak sama-sama lolos cek kuota
             // (pengecekan di luar transaksi hanya membaca hitungan yang sama).
             if ($teamId = $worker?->currentTeam()?->id) {
@@ -153,6 +166,18 @@ class WorkflowService
         ComplaintStateMachine::validateTransition($oldStatus, $newStatus);
 
         DB::transaction(function () use ($complaint, $worker, $photos, $note, $latitude, $longitude, $oldStatus, $newStatus, $ip) {
+            $complaint = Complaint::with('latestDisposition')
+                ->whereKey($complaint->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($complaint->status !== $oldStatus) {
+                throw new InvalidStatusTransitionException(
+                    "Status laporan sudah berubah menjadi {$complaint->status}. Muat ulang data sebelum mencoba lagi."
+                );
+            }
+
+            $this->authorizer->assertCanFinish($worker, $complaint);
             $this->applyStatus($complaint, $oldStatus, $newStatus);
 
             if ($complaint->latestDisposition) {

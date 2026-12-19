@@ -210,26 +210,22 @@ echo "base64:$(openssl rand -base64 32)"
 echo "$(openssl rand -base64 24)"
 ```
 
-`APP_BIND=127.0.0.1` untuk VPS di belakang Caddy; pakai `0.0.0.0` bila PC ini yang dilayani
-Cloudflare Tunnel. Simpan `DB_PASSWORD` di password manager karena nilainya juga dipakai saat
-memulihkan cadangan.
+`APP_BIND=127.0.0.1` menjaga port aplikasi hanya terbuka pada localhost; container Tunnel
+mengakses aplikasi lewat jaringan Docker. Gunakan `0.0.0.0` hanya bila akses langsung dari
+jaringan memang diperlukan. Pada deployment HTTPS, pertahankan `SESSION_SECURE_COOKIE=true`.
+Simpan `DB_PASSWORD` di password manager karena nilainya juga dipakai saat memulihkan cadangan.
 
 ### 3.4 Jalankan layanan
 
 ```bash
 docker compose build            # membangun app dan scheduler
-docker compose up -d            # app, db, worker, scheduler
+docker compose up -d            # app, db, worker, scheduler, tunnel
 docker compose ps               # app dan db harus "healthy"
 
 # Akun pertama dibuat otomatis saat tabel users masih kosong (entrypoint menjalankan
 # db:seed sekali). Login awal: superadmin@gmail.com / password, lalu ganti sandi.
 
-# Khusus PC yang melayani domain lewat Cloudflare Tunnel (butuh TUNNEL_TOKEN di .env):
-docker compose --profile tunnel up -d
-
-# Agar tidak lupa setiap deploy, simpan pilihan profil di .env server:
-#   COMPOSE_PROFILES=tunnel
-# Setelah itu `docker compose up -d` biasa ikut menyalakan tunnel.
+# Tunnel selalu ikut dijalankan; TUNNEL_TOKEN harus diisi pada .env.
 curl -s -o /dev/null -w "%{http_code}
 " http://127.0.0.1:8080/up   # harus 200
 ```
@@ -329,8 +325,8 @@ foto lama tetap tampil. Terakhir, login aplikasi mobile memakai domain ini.
 Jangan langsung dimatikan. Jalankan keduanya beberapa hari, lalu:
 
 ```bash
-# di komputer lokal
-docker compose --profile tunnel down
+# di komputer lokal: hentikan tunnel lokal setelah VPS terverifikasi
+docker compose stop tunnel
 ```
 
 Volume `db-data` dan `app-storage` tetap ada, jadi data lokal masih bisa dipakai
@@ -338,8 +334,8 @@ sebagai cadangan terakhir.
 
 ### 3.11 Bila terjadi masalah (rollback)
 
-1. Kembalikan DNS ke CNAME tunnel lama dan nyalakan lagi tunnel di PC:
-   `docker compose --profile tunnel up -d`.
+1. Kembalikan DNS ke CNAME tunnel lama dan pastikan container `tunnel` aktif:
+   `docker compose up -d tunnel`.
 2. Data di VPS tidak hilang; perbaiki di sana lalu ulangi 3.7.
 
 ---

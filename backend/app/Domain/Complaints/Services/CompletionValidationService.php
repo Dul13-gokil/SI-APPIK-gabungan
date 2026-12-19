@@ -174,10 +174,19 @@ class CompletionValidationService
         }
 
         DB::transaction(function () use ($complaint, $actorId, $score) {
-            $complaint->update([
-                'status'                    => 'COMPLETED',
-                'completion_verified_by_ai' => true,
-            ]);
+            ComplaintStateMachine::validateTransition('WAITING_VERIFICATION', 'COMPLETED');
+            $affected = Complaint::whereKey($complaint->getKey())
+                ->where('status', 'WAITING_VERIFICATION')
+                ->update([
+                    'status'                    => 'COMPLETED',
+                    'completion_verified_by_ai' => true,
+                ]);
+
+            if ($affected !== 1) {
+                throw new \App\Domain\Complaints\Exceptions\InvalidStatusTransitionException(
+                    'Laporan tidak lagi menunggu validasi. Muat ulang data sebelum mencoba lagi.'
+                );
+            }
 
             $complaint->latestDisposition?->update(['status' => 'COMPLETED']);
             if ($complaint->latestDisposition) {
@@ -248,10 +257,19 @@ class CompletionValidationService
     private function markRevision(Complaint $complaint, ?int $actorId, string $reason): void
     {
         DB::transaction(function () use ($complaint, $actorId, $reason) {
-            $complaint->update([
-                'status'                    => 'REVISION_REQUIRED',
-                'completion_verified_by_ai' => false,
-            ]);
+            ComplaintStateMachine::validateTransition('WAITING_VERIFICATION', 'REVISION_REQUIRED');
+            $affected = Complaint::whereKey($complaint->getKey())
+                ->where('status', 'WAITING_VERIFICATION')
+                ->update([
+                    'status'                    => 'REVISION_REQUIRED',
+                    'completion_verified_by_ai' => false,
+                ]);
+
+            if ($affected !== 1) {
+                throw new \App\Domain\Complaints\Exceptions\InvalidStatusTransitionException(
+                    'Laporan tidak lagi menunggu validasi. Muat ulang data sebelum mencoba lagi.'
+                );
+            }
 
             $complaint->latestDisposition?->update(['status' => 'REVISION_REQUIRED']);
 

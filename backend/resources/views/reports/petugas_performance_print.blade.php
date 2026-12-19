@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan Kinerja {{ $mode === 'team' ? 'Regu Lapangan' : 'Personil Lapangan' }} — SI-APPIK</title>
+    <title>Laporan Kinerja {{ $mode === 'team' ? 'Regu Lapangan' : 'Personil Lapangan' }} | SI-APPIK</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon-siappik.svg') }}?v=7">
     <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('images/favicon-siappik.png') }}?v=7">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=7">

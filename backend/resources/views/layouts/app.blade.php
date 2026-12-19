@@ -1274,7 +1274,7 @@
 
     @if(!request()->routeIs('login') && (session('success') || session('info') || session('error') || (isset($errors) && $errors->any())))
     <!-- Floating Bottom-Right Toast Notification (V2 Flat Crisp Design, Auto-Dismiss 4s) -->
-    <div id="globalToastStack" class="fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
+    <div id="globalToastStack" aria-live="polite" aria-atomic="false" class="fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
         @if(session('success'))
         <div class="global-toast pointer-events-auto flex items-start gap-3 bg-white border-0 shadow-[0_14px_38px_rgba(6,27,68,0.16)] border-l-[4px] border-l-[#047857] rounded-[12px] px-4 py-3 transition-all duration-300"
              @if(str_contains((string) session('success'), 'Sandi sementara:')) data-persist="1" @endif>

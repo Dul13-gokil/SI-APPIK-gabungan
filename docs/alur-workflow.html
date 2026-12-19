@@ -147,7 +147,7 @@
         <li>Tab Verifikasi berisi laporan SUBMITTED. Pilih dinas, regu, instruksi, dan tenggat 1-30 hari (default 3).</li>
         <li>Status langsung menjadi DISPATCHED dan dibuat disposisi PENDING untuk regu.</li>
         <li>Bila regu dikosongkan, tugas terbuka untuk diklaim regu mana pun dan semua petugas dinotifikasi.</li>
-        <li>Mode penugasan menentukan: OPERATOR_ONLY, HYBRID (default), atau SELF_CLAIM_ONLY.</li>
+        <li>Mode penugasan menentukan: OPERATOR_ONLY, HYBRID (default), atau CLAIM.</li>
       </ul>
       <p class="meta"><b>Status:</b> <span class="pill p-sub">SUBMITTED</span> &rarr; <span class="pill p-dis">DISPATCHED</span> &nbsp; <b>Endpoint:</b> <span class="code">POST /operator/complaints/{id}/verify-dispatch</span></p>
     </div>
@@ -261,7 +261,7 @@
     <p>Operator menugaskan. Tugas tanpa regu boleh diklaim regu mana pun yang siap.</p>
   </div>
   <div class="note">
-    <h4>SELF_CLAIM_ONLY</h4>
+    <h4>CLAIM</h4>
     <p>Operator tidak boleh menugaskan. Regu mengklaim sendiri dari daftar tugas terbuka.</p>
   </div>
   <div class="note">

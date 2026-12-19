@@ -140,7 +140,15 @@ class WorkflowController extends Controller
 
 
         DB::transaction(function () use ($complaint, $validated, $oldStatus, $newStatus, $request) {
-            $complaint->update(['status' => $newStatus]);
+            $affected = Complaint::whereKey($complaint->getKey())
+                ->where('status', $oldStatus)
+                ->update(['status' => $newStatus]);
+
+            if ($affected !== 1) {
+                throw new \App\Domain\Complaints\Exceptions\InvalidStatusTransitionException(
+                    'Status laporan sudah berubah. Muat ulang data sebelum mencoba lagi.'
+                );
+            }
 
             ComplaintStatusHistory::create([
                 'complaint_id' => $complaint->id,

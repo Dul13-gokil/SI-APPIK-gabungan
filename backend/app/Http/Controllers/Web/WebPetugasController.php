@@ -52,7 +52,7 @@ class WebPetugasController extends Controller
             })->pluck('complaint_id')->unique();
 
             $dispatchMode = \App\Models\SystemSetting::get('dispatch_mode', 'HYBRID');
-            $allowSelfClaim = in_array($dispatchMode, ['HYBRID', 'SELF_CLAIM_ONLY'], true);
+            $allowSelfClaim = in_array($dispatchMode, ['HYBRID', 'CLAIM', 'SELF_CLAIM_ONLY'], true);
 
             // 1. Tugas Penugasan Baru (HANYA status DISPATCHED yang ditugaskan ke regu ini atau terbuka klaim mandiri)
             $dispatchedTasks = Complaint::with(['category', 'photos', 'latestDisposition.assignee', 'latestDisposition.team', 'citizen'])

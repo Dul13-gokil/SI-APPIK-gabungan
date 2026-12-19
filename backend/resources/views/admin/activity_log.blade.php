@@ -5,6 +5,12 @@
 @section('header_badge', 'Riwayat Audit & Jejak Mutasi Data')
 
 @section('content')
+<style>
+    #siappikDatePickerPopover button:focus-visible {
+        outline: 2px solid #1E3A8A;
+        outline-offset: 2px;
+    }
+</style>
 @php
     $todayStr = \Carbon\Carbon::now('Asia/Makassar')->locale('id')->isoFormat('dddd, D MMMM Y • HH:mm:ss') . ' WITA';
 
@@ -83,7 +89,8 @@
             <div class="relative w-full" data-siappik-datepicker data-placeholder="Dari tanggal" data-role="from">
                 <input type="hidden" name="from" value="{{ request('from') }}">
                 <button type="button"
-                        class="dp-trigger w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] focus:bg-[#EEF3FA] focus:outline-none text-left flex items-center justify-between gap-2 transition cursor-pointer">
+                        aria-haspopup="dialog" aria-expanded="false" aria-controls="siappikDatePickerPopover"
+                        class="dp-trigger w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] focus:bg-[#EEF3FA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2 text-left flex items-center justify-between gap-2 transition cursor-pointer">
                     <span class="dp-label truncate {{ request('from') ? 'text-[#0F172A] font-semibold' : 'text-[#64748B] font-normal' }}">
                         {{ request('from') ? \Carbon\Carbon::parse(request('from'))->format('d/m/Y') : 'Dari tanggal' }}
                     </span>
@@ -95,7 +102,8 @@
             <div class="relative w-full" data-siappik-datepicker data-placeholder="Sampai tanggal" data-role="to">
                 <input type="hidden" name="to" value="{{ request('to') }}">
                 <button type="button"
-                        class="dp-trigger w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] focus:bg-[#EEF3FA] focus:outline-none text-left flex items-center justify-between gap-2 transition cursor-pointer">
+                        aria-haspopup="dialog" aria-expanded="false" aria-controls="siappikDatePickerPopover"
+                        class="dp-trigger w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] focus:bg-[#EEF3FA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2 text-left flex items-center justify-between gap-2 transition cursor-pointer">
                     <span class="dp-label truncate {{ request('to') ? 'text-[#0F172A] font-semibold' : 'text-[#64748B] font-normal' }}">
                         {{ request('to') ? \Carbon\Carbon::parse(request('to'))->format('d/m/Y') : 'Sampai tanggal' }}
                     </span>
@@ -205,6 +213,8 @@
     popover.style.border = '0';
     popover.setAttribute('role', 'dialog');
     popover.setAttribute('aria-label', 'Pilih tanggal');
+    popover.setAttribute('aria-modal', 'true');
+    popover.setAttribute('tabindex', '-1');
     document.body.appendChild(popover);
 
     let activeWrap = null;
@@ -257,7 +267,7 @@
         popover.style.top = `${top}px`;
     }
 
-    function renderPopover() {
+    function renderPopover(focusSelector = null) {
         if (!activeWrap) return;
         const input = activeWrap.querySelector('input[type="hidden"]');
         const selectedIso = input ? input.value : '';
@@ -299,6 +309,7 @@
                 </div>
             `;
             positionPopover();
+            if (focusSelector) popover.querySelector(focusSelector)?.focus();
             return;
         }
 
@@ -340,11 +351,13 @@
             } else if (isToday) {
                 cls += 'bg-[#EEF3FA] text-[#1E4FA8] font-bold hover:bg-[#DDE7F6]';
             } else if (cell.muted) {
-                cls += 'text-[#CBD5E1] font-normal hover:bg-[#F8FAFC] hover:text-[#64748B]';
+                cls += 'text-[#64748B] font-normal hover:bg-[#F8FAFC] hover:text-[#0F172A]';
             } else {
                 cls += 'text-[#0F172A] font-medium hover:bg-[#F1F5F9] hover:text-[#1E4FA8]';
             }
-            return `<button type="button" data-dp-date="${cell.iso}" class="${cls}">${cell.d}</button>`;
+            const cellDate = parseIso(cell.iso);
+            const dateLabel = `${DAYS[new Date(cellDate.y, cellDate.m, cellDate.d).getDay()]} ${cellDate.d} ${MONTHS[cellDate.m]} ${cellDate.y}`;
+            return `<button type="button" data-dp-date="${cell.iso}" aria-label="${dateLabel}" aria-pressed="${isSelected}"${isToday ? ' aria-current="date"' : ''} class="${cls}">${cell.d}</button>`;
         }).join('');
 
         popover.innerHTML = `
@@ -381,6 +394,7 @@
             </div>
         `;
         positionPopover();
+        if (focusSelector) popover.querySelector(focusSelector)?.focus();
     }
 
     function openPicker(wrap) {
@@ -390,8 +404,10 @@
         }
         if (activeWrap) {
             activeWrap.querySelector('.dp-trigger')?.classList.remove('bg-[#EEF3FA]');
+            activeWrap.querySelector('.dp-trigger')?.setAttribute('aria-expanded', 'false');
         }
         activeWrap = wrap;
+        wrap.querySelector('.dp-trigger')?.setAttribute('aria-expanded', 'true');
         activeView = 'days';
         const input = wrap.querySelector('input[type="hidden"]');
         const parsed = parseIso(input ? input.value : '');
@@ -407,14 +423,18 @@
         popover.classList.remove('hidden');
         renderPopover();
         requestAnimationFrame(() => {
+            const selectedIso = input?.value;
+            const focusIso = selectedIso && parseIso(selectedIso) ? selectedIso : todayIso;
+            (popover.querySelector(`[data-dp-date="${focusIso}"]`) ?? popover.querySelector('[data-dp-date]'))?.focus();
             popover.classList.remove('opacity-0', 'scale-95');
             popover.classList.add('opacity-100', 'scale-100');
         });
     }
 
-    function closePicker() {
+    function closePicker(restoreFocus = false) {
         if (!activeWrap) return;
         activeWrap.querySelector('.dp-trigger')?.classList.remove('bg-[#EEF3FA]');
+        activeWrap.querySelector('.dp-trigger')?.setAttribute('aria-expanded', 'false');
         popover.classList.remove('opacity-100', 'scale-100');
         popover.classList.add('opacity-0', 'scale-95');
         const closingWrap = activeWrap;
@@ -423,6 +443,7 @@
             if (!activeWrap) popover.classList.add('hidden');
             closingWrap.querySelector('.dp-trigger')?.classList.remove('bg-[#EEF3FA]');
         }, 140);
+        if (restoreFocus) closingWrap.querySelector('.dp-trigger')?.focus();
     }
 
     popover.addEventListener('click', (e) => {
@@ -435,7 +456,7 @@
         if (dateIso) {
             input.value = dateIso;
             updateTriggerVisual(activeWrap);
-            closePicker();
+            closePicker(true);
             return;
         }
 
@@ -443,34 +464,34 @@
         if (monthIdx !== null) {
             viewMonth = Number(monthIdx);
             activeView = 'days';
-            renderPopover();
+            renderPopover('[data-dp-action="toggle-view"]');
             return;
         }
 
         const action = btn.getAttribute('data-dp-action');
         if (action === 'prev-month') {
             if (viewMonth === 0) { viewMonth = 11; viewYear--; } else { viewMonth--; }
-            renderPopover();
+            renderPopover(`[data-dp-action="${action}"]`);
         } else if (action === 'next-month') {
             if (viewMonth === 11) { viewMonth = 0; viewYear++; } else { viewMonth++; }
-            renderPopover();
+            renderPopover(`[data-dp-action="${action}"]`);
         } else if (action === 'prev-year') {
             viewYear--;
-            renderPopover();
+            renderPopover(`[data-dp-action="${action}"]`);
         } else if (action === 'next-year') {
             viewYear++;
-            renderPopover();
+            renderPopover(`[data-dp-action="${action}"]`);
         } else if (action === 'toggle-view') {
             activeView = activeView === 'days' ? 'months' : 'days';
-            renderPopover();
+            renderPopover(`[data-dp-action="${action}"]`);
         } else if (action === 'today') {
             input.value = todayIso;
             updateTriggerVisual(activeWrap);
-            closePicker();
+            closePicker(true);
         } else if (action === 'clear') {
             input.value = '';
             updateTriggerVisual(activeWrap);
-            closePicker();
+            closePicker(true);
         }
     });
 
@@ -492,7 +513,24 @@
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closePicker();
+        if (!activeWrap) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closePicker(true);
+            return;
+        }
+        if (e.key === 'Tab') {
+            const controls = [...popover.querySelectorAll('button:not([disabled])')];
+            const first = controls[0];
+            const last = controls[controls.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last?.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first?.focus();
+            }
+        }
     });
 
     window.addEventListener('resize', positionPopover);

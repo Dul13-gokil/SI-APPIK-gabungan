@@ -3,6 +3,27 @@
 Audit berbasis sumber dengan perbaikan yang sudah dijalankan pada stack Docker lokal.
 Belum di-commit, belum di-push, dan tidak ada endpoint produksi atau data warga yang diuji.
 
+## Pemeriksaan publik domain (2026-12-19)
+
+Pemeriksaan GET/HEAD non-mutatif pada `aduan.aispektra.com`:
+
+- HTTP dialihkan ke HTTPS; beranda dan `/up` menjawab 200.
+- `/admin` dan `/operator` tanpa sesi menjawab 302 menuju `/login`.
+- Cloudflare berada di depan origin; respons tidak mengekspos versi server aplikasi.
+- Cookie sesi memakai `Secure`, `HttpOnly`, dan `SameSite=Lax`; cookie XSRF memakai
+  `Secure` dan `SameSite=Lax`.
+- HSTS aktif dengan `max-age=15552000`; X-Frame-Options, X-Content-Type-Options,
+  Referrer-Policy, dan Permissions-Policy juga terkirim.
+- Content-Security-Policy belum terkirim. Perlu inventarisasi skrip inline dan CDN
+  sebelum mengaktifkannya agar halaman yang ada tidak rusak.
+- Probe awal menghasilkan Cloudflare 530/1033, kemudian probe berikutnya pulih ke 200.
+  Ini menunjukkan gangguan konektor Tunnel sementara; pantau status dan log `cloudflared`.
+
+Per dokumentasi Cloudflare, 1033 berarti jaringan Cloudflare tidak menemukan konektor
+`cloudflared` yang sehat. Lihat [panduan error tunnel 1033](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/troubleshoot-tunnels/common-errors/).
+Pemeriksaan ini tidak menguji akun terautentikasi, konfigurasi WAF, sertifikat origin,
+rate limit produksi, atau akses origin dari luar.
+
 ## Perbaikan yang sudah diuji
 
 - Penugasan individu tidak dapat direbut dalam mode HYBRID/CLAIM.
@@ -97,14 +118,18 @@ Dockerfile memakai nama `zz-hardening.conf` agar dimuat terakhir.
 
 ## Temuan yang belum diperbaiki / perlu validasi lanjutan
 
-1. Reset password: semua sesi web belum dicabut konsisten; reset web juga belum
-   mencabut token bearer. Perlu uji sesi lintas perangkat pada seluruh jalur reset.
+1. Reset sandi web dan API sekarang mencabut token Sanctum, merotasi `remember_token`,
+   dan menghapus sesi database dalam transaksi yang sama dengan perubahan sandi.
+   Uji lintas perangkat belum dijalankan.
 2. must_change_password belum menjadi gerbang server menyeluruh. Perlu sinkronisasi
    pengecualian setup/logout dan alur mobile agar pengguna tidak terkunci.
-3. Konsumsi OTP dan batas percobaan belum atomik terhadap request paralel;
-   kegagalan pengiriman email masih dapat dilaporkan sebagai terkirim.
-4. Penggantian regu dapat beradu dengan start/finish; updateStatus/cancel/keputusan
-   AI belum semuanya memakai mutasi bersyarat terhadap status terbaru.
+3. Generasi OTP memakai cache lock bersama; verifikasi mengunci baris OTP dan menjaga
+   batas percobaan secara transaksional. Registrasi/reset sandi menggabungkan konsumsi
+   OTP dengan efek database. Hasil kirim email tetap generik untuk mencegah enumerasi;
+   kegagalan SMTP perlu dipantau dari log.
+4. Start/finish, ubah regu, updateStatus, cancel, dan keputusan akhir AI kini mengunci
+   atau membandingkan status terbaru sebelum menulis. Uji balapan multi-koneksi PostgreSQL
+   belum dijalankan; jalur mutasi lain masih perlu ditinjau.
 5. GPS bukti bersifat opsional pada konfigurasi default; koordinat belum disimpan,
    pemeriksaan ruas panjang dilewati, tetapi audit dapat menyatakan radius lolos.
 6. Validasi AI masih membaca foto resolution_after historis, bukan hanya batch baru;
@@ -117,7 +142,8 @@ Dockerfile memakai nama `zz-hardening.conf` agar dimuat terakhir.
    setelah server commit. Kegagalan AI mobile dapat disamakan dengan foto invalid.
 10. Google audience kosong masih perlu dibuat fail-closed; konfigurasi deployment
     tidak diperiksa.
-11. Keselarasan mode CLAIM versus SELF_CLAIM_ONLY dan dispatch web/API belum selesai.
+11. Mode dispatch web, API, dan petugas kini memakai `CLAIM`; nilai tersimpan legacy
+    `SELF_CLAIM_ONLY` tetap diterima agar deployment lama tidak berubah perilaku.
 12. UI login Flutter: dua `Row` di `login_screen.dart` (sekitar baris 1253 dan 1276)
     overflow pada layar ponsel sempit (23–87 px). Belum diperbaiki karena itu
     perubahan tata letak, bukan keamanan; smoke test mencatatnya lewat
