@@ -363,7 +363,76 @@ class PerformanceMetricsService
             $ids = $hIds->merge($dIds)->unique();
         }
 
-        return Complaint::with(['category', 'rating', 'latestDisposition.team', 'statusHistories'])
+        return Complaint::with([
+                'category',
+                'region',
+                'user',
+                'citizen',
+                'rating',
+                'latestDisposition.team.leader',
+                'latestDisposition.assignee',
+                'statusHistories',
+            ])
+            ->whereIn('id', $ids)
+            ->latest('updated_at')
+            ->get();
+    }
+
+    /**
+     * Daftar inti seluruh laporan yang ditangani oleh seluruh regu atau seluruh personil lapangan.
+     */
+    public function getAllPrintableTasks(string $mode = 'team', ?string $from = null, ?string $to = null): Collection
+    {
+        if ($mode === 'team') {
+            $ids = Disposition::whereNotNull('team_id')
+                ->when($from, fn ($q) => $q->whereDate('created_at', '>=', $from))
+                ->when($to, fn ($q) => $q->whereDate('created_at', '<=', $to))
+                ->pluck('complaint_id')
+                ->unique()
+                ->values();
+        } else {
+            $officers = User::where('role', 'PETUGAS')->with('teams:id')->get(['id']);
+            $officerIds = $officers->pluck('id')->all();
+            $teamIds = $officers->flatMap(fn ($u) => $u->teams->pluck('id'))->unique()->values()->all();
+
+            $hIds = !empty($officerIds)
+                ? ComplaintStatusHistory::whereIn('changed_by', $officerIds)
+                    ->whereIn('to_status', ['IN_PROGRESS', 'WAITING_VERIFICATION'])
+                    ->when($from, fn ($q) => $q->whereDate('created_at', '>=', $from))
+                    ->when($to, fn ($q) => $q->whereDate('created_at', '<=', $to))
+                    ->pluck('complaint_id')
+                : collect();
+
+            $dIds = Disposition::query()
+                ->where(function ($q) use ($officerIds, $teamIds) {
+                    if (!empty($officerIds)) {
+                        $q->whereIn('assigned_to', $officerIds);
+                    }
+                    if (!empty($teamIds)) {
+                        $q->orWhereIn('team_id', $teamIds);
+                    }
+                })
+                ->when($from, fn ($q) => $q->whereDate('created_at', '>=', $from))
+                ->when($to, fn ($q) => $q->whereDate('created_at', '<=', $to))
+                ->pluck('complaint_id');
+
+            $ids = $hIds->merge($dIds)->unique()->values();
+        }
+
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        return Complaint::with([
+                'category',
+                'region',
+                'user',
+                'citizen',
+                'rating',
+                'latestDisposition.team.leader',
+                'latestDisposition.assignee',
+                'statusHistories',
+            ])
             ->whereIn('id', $ids)
             ->latest('updated_at')
             ->get();

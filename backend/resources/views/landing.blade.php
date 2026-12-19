@@ -473,7 +473,6 @@
                 <span class="md:hidden">Peta Sebaran Kerusakan</span>
                 <span class="hidden md:inline">Peta Sebaran Titik &amp; Ruas Kerusakan</span>
             </h2>
-            <p id="drawerFilterStatusText" class="hidden text-[13px] font-medium text-[#1E4FA8]"></p>
         </div>
 
         <!-- Unified Filter Row (High Stacking z-40 So Dropdown Always Floats Above Map & Drawer) -->
@@ -1381,22 +1380,55 @@
     }
 
     function showMapToast(message) {
-        let toast = document.getElementById('mapToast');
-        if (!toast) {
-            toast = document.createElement('div');
-            toast.id = 'mapToast';
-            toast.className = 'fixed top-24 left-1/2 -translate-x-1/2 z-[90] max-w-[92vw] px-4 py-3 rounded-[10px] bg-[#061B44] text-white text-xs font-semibold flex items-center gap-2.5 shadow-[0_14px_34px_rgba(5,20,48,0.28)] transition-all duration-300 smooth-ease opacity-0 pointer-events-none transform -translate-y-2';
-            document.body.appendChild(toast);
+        let stack = document.getElementById('globalToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'globalToastStack';
+            stack.className = 'fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none';
+            document.body.appendChild(stack);
         }
-        toast.innerHTML = `<span class="leading-snug">${escapeHtml(message)}</span>`;
-        toast.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
-        toast.classList.add('opacity-100', 'translate-y-0');
+
+        let toast = document.getElementById('mapToast');
+        if (toast) {
+            toast.remove();
+        }
+
+        toast = document.createElement('div');
+        toast.id = 'mapToast';
+        toast.className = 'global-toast pointer-events-auto flex items-start gap-3 bg-white border-0 shadow-[0_14px_38px_rgba(6,27,68,0.16)] border-l-[4px] border-l-[#1E4FA8] rounded-[12px] px-4 py-3 transition-all duration-300 opacity-0 translate-y-2';
+        toast.innerHTML = `
+            <div class="w-8 h-8 rounded-full bg-[#EEF3FA] text-[#1E4FA8] flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 16v-4"></path>
+                    <path d="M12 8h.01"></path>
+                </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-[12.5px] font-bold text-[#0F172A]">Informasi</p>
+                <p class="text-[11.5px] text-[#475569] mt-0.5 leading-snug">${escapeHtml(message)}</p>
+            </div>
+            <button type="button" onclick="this.closest('.global-toast')?.remove()" class="w-6 h-6 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] flex items-center justify-center shrink-0 cursor-pointer transition-colors" aria-label="Tutup">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        `;
+        stack.appendChild(toast);
+
+        requestAnimationFrame(() => {
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+        });
 
         clearTimeout(window._mapToastTimer);
         window._mapToastTimer = setTimeout(() => {
+            if (!toast) return;
             toast.classList.remove('opacity-100', 'translate-y-0');
-            toast.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
-        }, 3200);
+            toast.classList.add('opacity-0', 'translate-y-2');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
     }
 
     function applyFilters(shouldZoom = true, preservePage = false) {
@@ -1430,27 +1462,6 @@
         if (resetBtn) {
             resetBtn.classList.toggle('hidden', !hasAnyFilter);
             resetBtn.classList.toggle('inline-flex', hasAnyFilter);
-        }
-
-        const summaryEl = document.getElementById('drawerFilterStatusText');
-        const statusLabels = {
-            SUBMITTED: 'Terverifikasi',
-            DISPATCHED: 'Ditugaskan',
-            PROCESSING: 'Diproses',
-            COMPLETED: 'Selesai'
-        };
-        const summaryParts = [];
-        if (currentStatusFilter !== 'ALL' && statusLabels[currentStatusFilter]) summaryParts.push(statusLabels[currentStatusFilter]);
-        if (currentCategoryFilter && catNames[currentCategoryFilter]) summaryParts.push(catNames[currentCategoryFilter]);
-        if (currentDistrictFilter !== 'ALL') summaryParts.push(currentDistrictFilter.replace(/^Kecamatan\s*/i, 'Kec. '));
-        if (summaryEl) {
-            if (summaryParts.length > 0) {
-                summaryEl.textContent = `Filter aktif: ${summaryParts.join(' · ')}`;
-                summaryEl.classList.remove('hidden');
-            } else {
-                summaryEl.textContent = '';
-                summaryEl.classList.add('hidden');
-            }
         }
 
         let filtered = (reportsData || []).filter(r => !['REJECTED', 'DRAFT', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));

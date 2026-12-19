@@ -22,11 +22,6 @@ class WebOperatorController extends Controller
     {
         $activeTab = $request->input('tab', 'ready');
 
-        // Tab Validasi dihapus: validasi hasil kerja dilakukan AI saat pekerjaan selesai.
-        if ($activeTab === 'validation') {
-            $activeTab = 'inprogress';
-        }
-
         // 1. Antrean Verifikasi Laporan Masuk
         $pendingVerification = Complaint::with(['category', 'user', 'citizen', 'photos', 'aiAssessments'])
             ->whereIn('status', ['SUBMITTED'])
@@ -71,8 +66,9 @@ class WebOperatorController extends Controller
         $completedCount = Complaint::whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $dispatchedCount = Complaint::where('status', 'DISPATCHED')->count();
         $inProgressCount = Complaint::whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
-        $pendingCount = Complaint::whereIn('status', ['SUBMITTED'])->count();
+        $pendingCount = Complaint::whereIn('status', ['SUBMITTED', 'VERIFIED'])->count();
         $rejectedCount = Complaint::where('status', 'REJECTED')->count();
+        $cancelledCount = Complaint::where('status', 'CANCELLED')->count();
         $completionRate = $total > 0 ? round(($completedCount / $total) * 100, 1) : 0;
 
         $summary = [
@@ -84,6 +80,7 @@ class WebOperatorController extends Controller
             'ready'           => $readyToDispatch->count(),
             'waiting_verification' => $waitingValidation->count(),
             'rejected'        => $rejectedCount,
+            'cancelled'       => $cancelledCount,
             'completion_rate' => $completionRate,
             'critical_count'  => Complaint::where('priority_level', 'CRITICAL')->count(),
             'urgent_count'    => Complaint::whereIn('priority_level', ['HIGH', 'CRITICAL'])->count(),

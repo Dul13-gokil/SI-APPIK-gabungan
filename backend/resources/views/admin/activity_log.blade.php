@@ -80,10 +80,30 @@
                    class="w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] text-[#0F172A] placeholder:text-[#64748B] focus:bg-[#EEF3FA] focus:outline-none transition" />
             <input type="text" name="actor" value="{{ request('actor') }}" placeholder="Nama aktor / petugas..."
                    class="w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] text-[#0F172A] placeholder:text-[#64748B] focus:bg-[#EEF3FA] focus:outline-none transition" />
-            <input type="date" name="from" value="{{ request('from') }}"
-                   class="w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] text-[#0F172A] focus:bg-[#EEF3FA] focus:outline-none transition" />
-            <input type="date" name="to" value="{{ request('to') }}"
-                   class="w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] text-[#0F172A] focus:bg-[#EEF3FA] focus:outline-none transition" />
+            <div class="relative w-full" data-siappik-datepicker data-placeholder="Dari tanggal" data-role="from">
+                <input type="hidden" name="from" value="{{ request('from') }}">
+                <button type="button"
+                        class="dp-trigger w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] focus:bg-[#EEF3FA] focus:outline-none text-left flex items-center justify-between gap-2 transition cursor-pointer">
+                    <span class="dp-label truncate {{ request('from') ? 'text-[#0F172A] font-semibold' : 'text-[#64748B] font-normal' }}">
+                        {{ request('from') ? \Carbon\Carbon::parse(request('from'))->format('d/m/Y') : 'Dari tanggal' }}
+                    </span>
+                    <span class="flex items-center gap-1 shrink-0">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#1E4FA8]"></i>
+                    </span>
+                </button>
+            </div>
+            <div class="relative w-full" data-siappik-datepicker data-placeholder="Sampai tanggal" data-role="to">
+                <input type="hidden" name="to" value="{{ request('to') }}">
+                <button type="button"
+                        class="dp-trigger w-full h-[38px] text-xs rounded-full border-0 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] focus:bg-[#EEF3FA] focus:outline-none text-left flex items-center justify-between gap-2 transition cursor-pointer">
+                    <span class="dp-label truncate {{ request('to') ? 'text-[#0F172A] font-semibold' : 'text-[#64748B] font-normal' }}">
+                        {{ request('to') ? \Carbon\Carbon::parse(request('to'))->format('d/m/Y') : 'Sampai tanggal' }}
+                    </span>
+                    <span class="flex items-center gap-1 shrink-0">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#1E4FA8]"></i>
+                    </span>
+                </button>
+            </div>
             <button type="submit"
                     class="w-full h-[38px] rounded-full bg-[#1E4FA8] hover:bg-[#173F88] px-4 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition cursor-pointer">
                 <i data-lucide="filter" class="w-3.5 h-3.5"></i>
@@ -152,3 +172,331 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const MONTHS = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const toIso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+    const toDisplay = (iso) => {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+        const [y, m, d] = iso.split('-');
+        return `${d}/${m}/${y}`;
+    };
+    const parseIso = (iso) => {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+        const [y, m, d] = iso.split('-').map(Number);
+        return { y, m: m - 1, d };
+    };
+
+    const todayObj = new Date();
+    const todayIso = toIso(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate());
+
+    const popover = document.createElement('div');
+    popover.id = 'siappikDatePickerPopover';
+    popover.className = 'fixed z-[999999] hidden w-[288px] rounded-[18px] bg-white shadow-[0_20px_50px_rgba(6,27,68,0.16)] p-4 select-none transition-all duration-150 opacity-0 scale-95';
+    popover.style.border = '0';
+    popover.setAttribute('role', 'dialog');
+    popover.setAttribute('aria-label', 'Pilih tanggal');
+    document.body.appendChild(popover);
+
+    let activeWrap = null;
+    let activeView = 'days'; // 'days' | 'months'
+    let viewYear = todayObj.getFullYear();
+    let viewMonth = todayObj.getMonth();
+
+    function getRangeValues() {
+        const fromInput = document.querySelector('[data-siappik-datepicker][data-role="from"] input[type="hidden"]');
+        const toInput = document.querySelector('[data-siappik-datepicker][data-role="to"] input[type="hidden"]');
+        return {
+            from: fromInput ? fromInput.value : '',
+            to: toInput ? toInput.value : '',
+        };
+    }
+
+    function updateTriggerVisual(wrap) {
+        const input = wrap.querySelector('input[type="hidden"]');
+        const label = wrap.querySelector('.dp-label');
+        const placeholder = wrap.getAttribute('data-placeholder') || 'Pilih tanggal';
+        if (input && input.value) {
+            label.textContent = toDisplay(input.value);
+            label.classList.remove('text-[#64748B]', 'font-normal');
+            label.classList.add('text-[#0F172A]', 'font-semibold');
+        } else {
+            label.textContent = placeholder;
+            label.classList.remove('text-[#0F172A]', 'font-semibold');
+            label.classList.add('text-[#64748B]', 'font-normal');
+        }
+    }
+
+    function positionPopover() {
+        if (!activeWrap) return;
+        const trigger = activeWrap.querySelector('.dp-trigger');
+        const rect = trigger.getBoundingClientRect();
+        const popW = 288;
+        const popH = popover.offsetHeight || 336;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        let left = rect.left;
+        if (left + popW > vw - 12) {
+            left = Math.max(12, vw - popW - 12);
+        }
+        let top = rect.bottom + 8;
+        if (top + popH > vh - 12 && rect.top > popH + 12) {
+            top = rect.top - popH - 8;
+        }
+        popover.style.left = `${left}px`;
+        popover.style.top = `${top}px`;
+    }
+
+    function renderPopover() {
+        if (!activeWrap) return;
+        const input = activeWrap.querySelector('input[type="hidden"]');
+        const selectedIso = input ? input.value : '';
+        const { from, to } = getRangeValues();
+        const hasValidRange = from && to && from <= to;
+
+        if (activeView === 'months') {
+            popover.innerHTML = `
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <button type="button" data-dp-action="prev-year" aria-label="Tahun sebelumnya"
+                        class="w-8 h-8 rounded-full bg-[#F1F5F9] hover:bg-[#EEF3FA] text-[#0F172A] hover:text-[#1E4FA8] inline-flex items-center justify-center transition cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <button type="button" data-dp-action="toggle-view"
+                        class="h-8 px-3 rounded-full bg-[#EEF3FA] text-[#1E4FA8] text-[13px] font-bold hover:bg-[#E0EBF9] transition cursor-pointer">
+                        ${viewYear}
+                    </button>
+                    <button type="button" data-dp-action="next-year" aria-label="Tahun berikutnya"
+                        class="w-8 h-8 rounded-full bg-[#F1F5F9] hover:bg-[#EEF3FA] text-[#0F172A] hover:text-[#1E4FA8] inline-flex items-center justify-center transition cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 mb-3">
+                    ${MONTHS_SHORT.map((mName, idx) => {
+                        const isCur = idx === viewMonth;
+                        return `<button type="button" data-dp-month="${idx}"
+                            class="h-9 rounded-[10px] text-xs transition cursor-pointer ${isCur ? 'bg-[#1E4FA8] text-white font-bold' : 'bg-[#F8FAFC] hover:bg-[#EEF3FA] text-[#0F172A] hover:text-[#1E4FA8] font-medium'}">${mName}</button>`;
+                    }).join('')}
+                </div>
+                <div class="pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between gap-2">
+                    <button type="button" data-dp-action="clear"
+                        class="h-8 px-3 rounded-full text-xs font-semibold text-[#64748B] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition cursor-pointer">
+                        Hapus
+                    </button>
+                    <button type="button" data-dp-action="today"
+                        class="h-8 px-3.5 rounded-full bg-[#EEF3FA] hover:bg-[#1E4FA8] text-[#1E4FA8] hover:text-white text-xs font-bold transition cursor-pointer">
+                        Hari Ini
+                    </button>
+                </div>
+            `;
+            positionPopover();
+            return;
+        }
+
+        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+        const cells = [];
+        for (let i = firstDay - 1; i >= 0; i--) {
+            const d = prevMonthDays - i;
+            const prevM = viewMonth === 0 ? 11 : viewMonth - 1;
+            const prevY = viewMonth === 0 ? viewYear - 1 : viewYear;
+            cells.push({ iso: toIso(prevY, prevM, d), d, muted: true });
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            cells.push({ iso: toIso(viewYear, viewMonth, d), d, muted: false });
+        }
+        let nextDay = 1;
+        while (cells.length % 7 !== 0 || cells.length < 42) {
+            const nextM = viewMonth === 11 ? 0 : viewMonth + 1;
+            const nextY = viewMonth === 11 ? viewYear + 1 : viewYear;
+            cells.push({ iso: toIso(nextY, nextM, nextDay), d: nextDay, muted: true });
+            nextDay++;
+        }
+
+        const gridHtml = cells.map((cell) => {
+            const isSelected = cell.iso === selectedIso;
+            const isToday = cell.iso === todayIso;
+            const isEndpoint = hasValidRange && (cell.iso === from || cell.iso === to);
+            const inRange = hasValidRange && cell.iso > from && cell.iso < to;
+
+            let cls = 'w-9 h-9 mx-auto rounded-full text-xs inline-flex items-center justify-center transition cursor-pointer ';
+            if (isSelected) {
+                cls += 'bg-[#1E4FA8] text-white font-bold shadow-[0_4px_12px_rgba(30,79,168,0.28)]';
+            } else if (isEndpoint) {
+                cls += 'bg-[#1E4FA8]/15 text-[#1E4FA8] font-bold hover:bg-[#1E4FA8]/25';
+            } else if (inRange) {
+                cls += 'bg-[#EEF3FA] text-[#0F172A] font-medium hover:bg-[#DDE7F6]';
+            } else if (isToday) {
+                cls += 'bg-[#EEF3FA] text-[#1E4FA8] font-bold hover:bg-[#DDE7F6]';
+            } else if (cell.muted) {
+                cls += 'text-[#CBD5E1] font-normal hover:bg-[#F8FAFC] hover:text-[#64748B]';
+            } else {
+                cls += 'text-[#0F172A] font-medium hover:bg-[#F1F5F9] hover:text-[#1E4FA8]';
+            }
+            return `<button type="button" data-dp-date="${cell.iso}" class="${cls}">${cell.d}</button>`;
+        }).join('');
+
+        popover.innerHTML = `
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <button type="button" data-dp-action="prev-month" aria-label="Bulan sebelumnya"
+                    class="w-8 h-8 rounded-full bg-[#F1F5F9] hover:bg-[#EEF3FA] text-[#0F172A] hover:text-[#1E4FA8] inline-flex items-center justify-center transition cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button type="button" data-dp-action="toggle-view"
+                    class="h-8 px-3 rounded-full hover:bg-[#EEF3FA] text-[#0F172A] hover:text-[#1E4FA8] text-[13px] font-bold inline-flex items-center gap-1 transition cursor-pointer">
+                    <span>${MONTHS[viewMonth]} ${viewYear}</span>
+                    <svg class="w-3.5 h-3.5 text-[#1E4FA8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <button type="button" data-dp-action="next-month" aria-label="Bulan berikutnya"
+                    class="w-8 h-8 rounded-full bg-[#F1F5F9] hover:bg-[#EEF3FA] text-[#0F172A] hover:text-[#1E4FA8] inline-flex items-center justify-center transition cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+            </div>
+            <div class="grid grid-cols-7 gap-y-1 mb-1.5 text-center">
+                ${DAYS.map((d) => `<div class="text-[10.5px] font-semibold text-[#64748B] py-1">${d}</div>`).join('')}
+            </div>
+            <div class="grid grid-cols-7 gap-y-0.5 text-center">
+                ${gridHtml}
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between gap-2">
+                <button type="button" data-dp-action="clear"
+                    class="h-8 px-3 rounded-full text-xs font-semibold text-[#64748B] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition cursor-pointer">
+                    Hapus
+                </button>
+                <button type="button" data-dp-action="today"
+                    class="h-8 px-3.5 rounded-full bg-[#EEF3FA] hover:bg-[#1E4FA8] text-[#1E4FA8] hover:text-white text-xs font-bold transition cursor-pointer">
+                    Hari Ini
+                </button>
+            </div>
+        `;
+        positionPopover();
+    }
+
+    function openPicker(wrap) {
+        if (activeWrap === wrap && !popover.classList.contains('hidden')) {
+            closePicker();
+            return;
+        }
+        if (activeWrap) {
+            activeWrap.querySelector('.dp-trigger')?.classList.remove('bg-[#EEF3FA]');
+        }
+        activeWrap = wrap;
+        activeView = 'days';
+        const input = wrap.querySelector('input[type="hidden"]');
+        const parsed = parseIso(input ? input.value : '');
+        if (parsed) {
+            viewYear = parsed.y;
+            viewMonth = parsed.m;
+        } else {
+            viewYear = todayObj.getFullYear();
+            viewMonth = todayObj.getMonth();
+        }
+
+        wrap.querySelector('.dp-trigger')?.classList.add('bg-[#EEF3FA]');
+        popover.classList.remove('hidden');
+        renderPopover();
+        requestAnimationFrame(() => {
+            popover.classList.remove('opacity-0', 'scale-95');
+            popover.classList.add('opacity-100', 'scale-100');
+        });
+    }
+
+    function closePicker() {
+        if (!activeWrap) return;
+        activeWrap.querySelector('.dp-trigger')?.classList.remove('bg-[#EEF3FA]');
+        popover.classList.remove('opacity-100', 'scale-100');
+        popover.classList.add('opacity-0', 'scale-95');
+        const closingWrap = activeWrap;
+        activeWrap = null;
+        setTimeout(() => {
+            if (!activeWrap) popover.classList.add('hidden');
+            closingWrap.querySelector('.dp-trigger')?.classList.remove('bg-[#EEF3FA]');
+        }, 140);
+    }
+
+    popover.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.target.closest('button');
+        if (!btn || !activeWrap) return;
+        const input = activeWrap.querySelector('input[type="hidden"]');
+
+        const dateIso = btn.getAttribute('data-dp-date');
+        if (dateIso) {
+            input.value = dateIso;
+            updateTriggerVisual(activeWrap);
+            closePicker();
+            return;
+        }
+
+        const monthIdx = btn.getAttribute('data-dp-month');
+        if (monthIdx !== null) {
+            viewMonth = Number(monthIdx);
+            activeView = 'days';
+            renderPopover();
+            return;
+        }
+
+        const action = btn.getAttribute('data-dp-action');
+        if (action === 'prev-month') {
+            if (viewMonth === 0) { viewMonth = 11; viewYear--; } else { viewMonth--; }
+            renderPopover();
+        } else if (action === 'next-month') {
+            if (viewMonth === 11) { viewMonth = 0; viewYear++; } else { viewMonth++; }
+            renderPopover();
+        } else if (action === 'prev-year') {
+            viewYear--;
+            renderPopover();
+        } else if (action === 'next-year') {
+            viewYear++;
+            renderPopover();
+        } else if (action === 'toggle-view') {
+            activeView = activeView === 'days' ? 'months' : 'days';
+            renderPopover();
+        } else if (action === 'today') {
+            input.value = todayIso;
+            updateTriggerVisual(activeWrap);
+            closePicker();
+        } else if (action === 'clear') {
+            input.value = '';
+            updateTriggerVisual(activeWrap);
+            closePicker();
+        }
+    });
+
+    document.querySelectorAll('[data-siappik-datepicker]').forEach((wrap) => {
+        updateTriggerVisual(wrap);
+        wrap.querySelector('.dp-trigger')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openPicker(wrap);
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!activeWrap) return;
+        if (!e.target || !e.target.isConnected) return;
+        if (!popover.contains(e.target) && !activeWrap.contains(e.target)) {
+            closePicker();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closePicker();
+    });
+
+    window.addEventListener('resize', positionPopover);
+    window.addEventListener('scroll', positionPopover, { passive: true });
+})();
+</script>
+@endpush

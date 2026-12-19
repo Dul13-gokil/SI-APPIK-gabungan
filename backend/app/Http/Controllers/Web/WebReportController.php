@@ -277,6 +277,7 @@ class WebReportController extends Controller
                 if ($reqScope === 'all' || ($reqTeamId <= 0 && $reqOfficerId <= 0)) {
                     $isAll = true;
                     $allTeamMetrics = $perfService->getFieldTeamMetrics($from, $to);
+                    $tasks = $perfService->getAllPrintableTasks('team', $from, $to);
                 } else {
                     if ($reqTeamId > 0) {
                         $team = \App\Models\Team::with('leader')->find($reqTeamId);
@@ -297,6 +298,7 @@ class WebReportController extends Controller
                 if ($reqScope === 'all' || $reqOfficerId <= 0) {
                     $isAll = true;
                     $allOfficerMetrics = $perfService->getFieldOfficerMetrics($from, $to);
+                    $tasks = $perfService->getAllPrintableTasks('individual', $from, $to);
                 } else {
                     $officer = \App\Models\User::where('role', 'PETUGAS')->with('teams.leader')->find($reqOfficerId);
                     $team = $officer?->teams?->first();
@@ -325,9 +327,22 @@ class WebReportController extends Controller
                 : collect();
         }
 
+        $printerName = $authUser?->name ?? 'Sistem SI-APPIK';
+        $printerRoleLabel = match (strtoupper((string) ($authUser?->role ?? ''))) {
+            'SUPERADMIN', 'ADMIN' => 'Super Administrator',
+            'KEPALA_DAERAH', 'BUPATI', 'DINAS' => 'Kepala Dinas',
+            'OPERATOR' => 'Operator Verifikasi PUPR',
+            'PETUGAS', 'PENGAWAS' => 'Personil Lapangan',
+            default => 'Pejabat Berwenang',
+        };
+        $periodSeg = $from ? \Carbon\Carbon::parse($from)->format('Y/m') : now('Asia/Makassar')->format('Y/m');
+        $docPrefix = $mode === 'team' ? 'LAP-REGU' : 'LAP-PERSONIL';
+        $docNumber = $docPrefix . '/' . $periodSeg . '/' . str_pad((string) $tasks->count(), 3, '0', STR_PAD_LEFT);
+
         return view('reports.petugas_performance_print', compact(
             'mode', 'isAll', 'allTeamMetrics', 'allOfficerMetrics', 'periodLabel',
-            'officer', 'team', 'individualMetric', 'teamMetric', 'teamMembers', 'tasks'
+            'officer', 'team', 'individualMetric', 'teamMetric', 'teamMembers', 'tasks',
+            'printerName', 'printerRoleLabel', 'docNumber'
         ));
     }
 
@@ -356,10 +371,16 @@ class WebReportController extends Controller
         $teamMembers = $teamId ? $perfService->getFieldOfficerMetrics($from, $to, $teamId) : [];
 
         $tasks = $perfService->getPetugasPrintableTasks($teamId, $officer->id, $mode, $from, $to);
+        $printerName = $officer->name;
+        $printerRoleLabel = 'Personil Lapangan';
+        $periodSeg = $from ? \Carbon\Carbon::parse($from)->format('Y/m') : now('Asia/Makassar')->format('Y/m');
+        $docPrefix = $mode === 'team' ? 'LAP-REGU' : 'LAP-PERSONIL';
+        $docNumber = $docPrefix . '/' . $periodSeg . '/' . str_pad((string) $tasks->count(), 3, '0', STR_PAD_LEFT);
 
         return view('reports.petugas_performance_print', compact(
             'mode', 'isAll', 'allTeamMetrics', 'allOfficerMetrics', 'periodLabel',
-            'officer', 'team', 'individualMetric', 'teamMetric', 'teamMembers', 'tasks'
+            'officer', 'team', 'individualMetric', 'teamMetric', 'teamMembers', 'tasks',
+            'printerName', 'printerRoleLabel', 'docNumber'
         ));
     }
 

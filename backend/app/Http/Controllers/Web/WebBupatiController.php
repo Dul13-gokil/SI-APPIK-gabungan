@@ -19,6 +19,7 @@ class WebBupatiController extends Controller
         $dispatched = Complaint::where('status', 'DISPATCHED')->count();
         $pending = Complaint::whereIn('status', ['SUBMITTED', 'VERIFIED'])->count();
         $rejected = Complaint::where('status', 'REJECTED')->count();
+        $cancelled = Complaint::where('status', 'CANCELLED')->count();
         $waitingVerification = Complaint::where('status', 'WAITING_VERIFICATION')->count();
 
         $completionRate = $total > 0 ? round(($completed / $total) * 100, 1) : 0;
@@ -31,6 +32,7 @@ class WebBupatiController extends Controller
             'pending'         => $pending,
             'waiting_verification' => $waitingVerification,
             'rejected'        => $rejected,
+            'cancelled'       => $cancelled,
             'completion_rate' => $completionRate,
             'critical_count'  => Complaint::where('priority_level', 'CRITICAL')->count(),
             'urgent_count'    => Complaint::whereIn('priority_level', ['HIGH', 'CRITICAL'])->count(),

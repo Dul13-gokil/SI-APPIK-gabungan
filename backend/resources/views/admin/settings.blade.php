@@ -12,17 +12,6 @@
 @endphp
 
 <div class="pt-6 pb-4 space-y-5">
-    @if(session('success'))
-        <div class="rounded-[14px] bg-[#ECFDF5] shadow-[0_4px_16px_rgba(4,120,87,0.08)] p-4 text-xs font-semibold text-[#047857]">{{ session('success') }}</div>
-    @endif
-    @if($errors->any())
-        <div class="rounded-[14px] bg-[#FEF2F2] shadow-[0_4px_16px_rgba(220,38,38,0.08)] p-4 text-xs font-semibold text-[#DC2626] space-y-1">
-            @foreach($errors->all() as $error)
-                <div>{{ $error }}</div>
-            @endforeach
-        </div>
-    @endif
-
     @if(! empty($settings['ai_last_failure_at']))
         <div class="rounded-[14px] bg-[#FEF2F2] shadow-[0_4px_16px_rgba(153,27,27,0.08)] p-4 text-xs font-medium text-[#991B1B]">
             Klasifikasi AI terakhir gagal pada {{ $settings['ai_last_failure_at'] }}.

@@ -38,7 +38,7 @@
                 'count' => $readyToDispatch->count(),
             ],
             'inprogress' => [
-                'title' => 'Daftar Aduan Dikerjakan',
+                'title' => 'Daftar Aduan Diproses',
                 'badge' => 'Pemantauan Pengerjaan Fisik Lapangan',
                 'count' => $inProgress->count(),
             ],
@@ -1124,7 +1124,7 @@
         if (unifiedCard) unifiedCard.classList.toggle('hidden', !isListTab);
         if (filterBar) filterBar.classList.toggle('hidden', !isListTab);
         if (paginationBar) paginationBar.classList.toggle('hidden', !isListTab);
-        const opTabTitles = { ready: 'Daftar Penugasan', verify: 'Antrean Verifikasi', dispatched: 'Daftar Aduan Ditugaskan', inprogress: 'Daftar Aduan Dikerjakan', validation: 'Daftar Menunggu Validasi', archive: 'Daftar Arsip Aduan' };
+        const opTabTitles = { ready: 'Daftar Penugasan', verify: 'Antrean Verifikasi', dispatched: 'Daftar Aduan Ditugaskan', inprogress: 'Daftar Aduan Diproses', validation: 'Daftar Menunggu Validasi', archive: 'Daftar Arsip Aduan' };
         const opHeaderBadges = { ready: 'Penugasan (Verifikasi Otomatis AI)', verify: 'Verifikasi & Telaah Aduan Masuk', dispatched: 'Monitoring Penugasan Regu Lapangan', inprogress: 'Pemantauan Pengerjaan Fisik Lapangan', validation: 'Uji Mutu & Verifikasi Hasil Perbaikan', archive: 'Riwayat Aduan Selesai & Ditolak', 'regions-gis': 'Peta Wilayah GIS', monitoring: 'Laporan Kinerja' };
         const opTabCounts = { ready: {{ $readyToDispatch->count() }}, verify: {{ $pendingVerification->count() }}, dispatched: {{ $dispatched->count() }}, inprogress: {{ $inProgress->count() }}, validation: {{ $waitingValidation->count() }}, archive: {{ $completed->count() }} };
         const opTitleEl = document.getElementById('operatorUnifiedTitle');
@@ -1451,24 +1451,40 @@
     }
 
     function showOperatorLiveToast(code, title) {
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        let stack = document.getElementById('globalToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'globalToastStack';
+            stack.className = 'fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none';
+            document.body.appendChild(stack);
+        }
+
         const toast = document.createElement('div');
-        toast.className = 'fixed bottom-6 right-6 z-[999999] max-w-sm p-4 rounded-[14px] bg-[#061B44] text-white shadow-[0_14px_38px_rgba(6,27,68,0.28)] flex items-start gap-3';
+        toast.className = 'global-toast pointer-events-auto flex items-start gap-3 bg-white border-0 shadow-[0_14px_38px_rgba(6,27,68,0.16)] border-l-[4px] border-l-[#1E4FA8] rounded-[12px] px-4 py-3 transition-all duration-300 opacity-0 translate-y-2';
         toast.innerHTML = `
-            <div class="w-8 h-8 rounded-full bg-[#1E4FA8] flex items-center justify-center shrink-0">
-                <i data-lucide="bell-ring" class="w-4 h-4 text-white"></i>
+            <div class="w-8 h-8 rounded-full bg-[#EEF3FA] text-[#1E4FA8] flex items-center justify-center shrink-0">
+                <i data-lucide="bell-ring" class="w-4 h-4"></i>
             </div>
-            <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-1">
-                    <span class="text-[10px] font-mono font-bold text-[#93C5FD]">#${code || 'ADUAN'}</span>
-                    <span class="text-[10px] text-white/60">Baru Saja</span>
-                </div>
-                <p class="text-xs font-bold text-white truncate mt-0.5">${title || 'Aduan Baru Masuk dari Warga'}</p>
-                <span class="text-[10px] text-[#34D399] font-medium block">Peta diperbarui otomatis</span>
+            <div class="flex-1 min-w-0">
+                <p class="text-[12.5px] font-bold text-[#0F172A]">Laporan Baru #${esc(code || 'ADUAN')}</p>
+                <p class="text-[11.5px] text-[#475569] mt-0.5 leading-snug">${esc(title || 'Aduan baru masuk dari warga. Peta diperbarui otomatis.')}</p>
             </div>
+            <button type="button" onclick="this.closest('.global-toast')?.remove()" class="w-6 h-6 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] flex items-center justify-center shrink-0 cursor-pointer transition-colors" aria-label="Tutup">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
         `;
-        document.body.appendChild(toast);
+        stack.appendChild(toast);
         if (window.lucide) lucide.createIcons({ root: toast });
-        setTimeout(() => toast.remove(), 6000);
+        requestAnimationFrame(() => {
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+        });
+        setTimeout(() => {
+            toast.classList.remove('opacity-100', 'translate-y-0');
+            toast.classList.add('opacity-0', 'translate-y-2');
+            setTimeout(() => toast.remove(), 300);
+        }, 5000);
     }
 
     async function refreshOperatorMapPoints() {

@@ -25,8 +25,9 @@ class WebSuperAdminController extends Controller
         $completedComplaints = $inScope()->whereIn('status', ['COMPLETED', 'CLOSED'])->count();
         $dispatchedComplaints = $inScope()->where('status', 'DISPATCHED')->count();
         $inProgressComplaints = $inScope()->whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED'])->count();
-        $pendingComplaints = $inScope()->whereIn('status', ['SUBMITTED'])->count();
+        $pendingComplaints = $inScope()->whereIn('status', ['SUBMITTED', 'VERIFIED'])->count();
         $rejectedComplaints = $inScope()->where('status', 'REJECTED')->count();
+        $cancelledComplaints = $inScope()->where('status', 'CANCELLED')->count();
         $waitingComplaints = $inScope()->where('status', 'WAITING_VERIFICATION')->count();
         $completionRate = $totalComplaints > 0 ? round(($completedComplaints / $totalComplaints) * 100, 1) : 0;
 
@@ -46,6 +47,7 @@ class WebSuperAdminController extends Controller
             'completed'            => $completedComplaints,
             'completed_count'      => $completedComplaints,
             'rejected'             => $rejectedComplaints,
+            'cancelled'            => $cancelledComplaints,
             'completion_rate'      => $completionRate,
             'total_operators'      => User::whereIn('role', ['OPERATOR', 'DINAS'])->count(),
             'total_field_workers'  => User::where('role', 'PETUGAS')->count(),

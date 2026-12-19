@@ -535,7 +535,7 @@
                         $operatorMenuItems = [
                             ['tab' => 'ready', 'label' => 'Penugasan', 'icon' => 'sparkles'],
                             ['tab' => 'dispatched', 'label' => 'Ditugaskan', 'icon' => 'send'],
-                            ['tab' => 'inprogress', 'label' => 'Dikerjakan', 'icon' => 'hammer'],
+                            ['tab' => 'inprogress', 'label' => 'Diproses', 'icon' => 'hammer'],
                             ['tab' => 'validation', 'label' => 'Validasi', 'icon' => 'shield-check'],
                             ['tab' => 'archive', 'label' => 'Arsip Aduan', 'icon' => 'archive'],
                             ['url' => route('operator.teams'), 'label' => 'Regu & Anggota', 'icon' => 'users', 'active' => 'operator.teams'],
@@ -1272,7 +1272,7 @@
     </script>
     @endif
 
-    @if(session('success') || session('info') || session('error') || (isset($errors) && $errors->any()))
+    @if(!request()->routeIs('login') && (session('success') || session('info') || session('error') || (isset($errors) && $errors->any())))
     <!-- Floating Bottom-Right Toast Notification (V2 Flat Crisp Design, Auto-Dismiss 4s) -->
     <div id="globalToastStack" class="fixed bottom-5 right-5 z-[999999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
         @if(session('success'))

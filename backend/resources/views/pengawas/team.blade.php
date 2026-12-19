@@ -24,20 +24,6 @@
         </div>
     @endif
 
-    @if(session('success'))
-        <div class="rounded-[14px] bg-[#ECFDF5] shadow-[0_4px_16px_rgba(4,120,87,0.08)] px-4 py-3 text-[13px] font-semibold text-[#047857]">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="rounded-[14px] bg-[#FEF2F2] shadow-[0_4px_16px_rgba(220,38,38,0.08)] px-4 py-3 text-[13px] font-semibold text-[#DC2626]">{{ session('error') }}</div>
-    @endif
-    @if($errors->any())
-        <div class="rounded-[14px] bg-[#FEF2F2] shadow-[0_4px_16px_rgba(220,38,38,0.08)] px-4 py-3 text-[13px] font-semibold text-[#DC2626] space-y-1">
-            @foreach($errors->all() as $error)
-                <div>{{ $error }}</div>
-            @endforeach
-        </div>
-    @endif
-
     @if(! $team)
         <div class="rounded-[16px] bg-white border-0 shadow-[0_6px_26px_rgba(15,23,42,0.05)] p-12 text-center space-y-2">
             <div class="w-12 h-12 rounded-full bg-[#EEF3FA] text-[#1E4FA8] flex items-center justify-center mx-auto">
