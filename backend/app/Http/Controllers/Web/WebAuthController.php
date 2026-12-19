@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendPasswordChangedAlert;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -228,20 +229,33 @@ class WebAuthController extends Controller
         $user->must_change_password = false;
         $user->save();
 
-        // Kirim email konfirmasi perubahan sandi dengan deteksi lokasi dinamis
+        // Kirim notifikasi keamanan di background agar penyimpanan sandi segera selesai.
         try {
-            app(\App\Services\SecurityMailService::class)->sendPasswordChangedAlert(
-                $user, 
+            SendPasswordChangedAlert::dispatch(
+                $user->id,
                 $request->ip(), 
                 $request->userAgent(),
                 $request->input('latitude') ? (float)$request->input('latitude') : null,
-                $request->input('longitude') ? (float)$request->input('longitude') : null
+                $request->input('longitude') ? (float)$request->input('longitude') : null,
             );
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("Gagal mengirim email ganti sandi first-login: " . $e->getMessage());
+            try {
+                \Illuminate\Support\Facades\Log::warning("Gagal memasukkan notifikasi ganti sandi ke antrean: " . $e->getMessage());
+            } catch (\Throwable) {
+                // Kegagalan kanal log tidak boleh membatalkan aktivasi akun yang sudah tersimpan.
+            }
         }
 
-        return back()->with('success', 'Aktivasi akun berhasil! Identitas dan kata sandi baru Anda telah aktif. Selamat bertugas di SI-APPIK!');
+        $dashboardRoute = match (strtoupper((string) $user->role)) {
+            'ADMIN', 'SUPERADMIN', 'KEPALA_DAERAH', 'BUPATI', 'DINAS' => 'admin.dashboard',
+            'OPERATOR' => 'operator.dashboard',
+            'PETUGAS', 'PENGAWAS' => 'petugas.dashboard',
+            'MONITORING' => 'monitoring.dashboard',
+            default => 'home',
+        };
+
+        return redirect()->route($dashboardRoute)
+            ->with('success', 'Aktivasi akun berhasil! Identitas dan kata sandi baru Anda telah aktif. Selamat bertugas di SI-APPIK!');
     }
 
     protected function redirectBasedOnRole($user): RedirectResponse

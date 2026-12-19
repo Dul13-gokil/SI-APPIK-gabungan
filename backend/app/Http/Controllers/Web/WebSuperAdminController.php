@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendStaffInvitationEmail;
 use App\Models\Category;
 use App\Models\Complaint;
 use App\Models\Department;
@@ -392,11 +393,12 @@ class WebSuperAdminController extends Controller
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
-            'phone'    => 'nullable|string|max:20|unique:users,phone',
+            'phone'    => ['nullable', 'string', 'regex:/^08[1-9][0-9]{7,10}$/', 'unique:users,phone'],
             'role'     => 'required|in:ADMIN,SUPERADMIN,KEPALA_DAERAH,BUPATI,OPERATOR,PETUGAS,PENGAWAS,DINAS,MONITORING,WARGA',
             'password' => ['nullable', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/[0-9]/'],
         ], [
             'phone.unique'  => 'Nomor handphone ini sudah terdaftar pada akun pengguna lain.',
+            'phone.regex'   => 'Nomor handphone harus berisi 10–13 digit angka dan diawali 08.',
             'password.min'  => 'Kata sandi minimal 8 karakter.',
             'password.regex'=> 'Kata sandi harus memuat huruf dan angka.',
         ]);
@@ -422,11 +424,10 @@ class WebSuperAdminController extends Controller
             }
         }
 
-        // Sandi: bila Super Admin mengisi sendiri, itulah yang dipakai (tanpa wajib ganti).
-        // Bila dibiarkan kosong, sistem membuat sandi sementara acak yang ditampilkan sekali
-        // dan wajib diganti saat login pertama.
+        // Sandi yang diisi admin dipakai apa adanya. Jika kosong, gunakan sandi awal
+        // yang ditampilkan pada form dan wajib diganti saat login pertama.
         $sandiDitetapkan = trim((string) ($validated['password'] ?? '')) !== '';
-        $defaultPassword = $sandiDitetapkan ? $validated['password'] : Str::password(10, symbols: false);
+        $defaultPassword = $sandiDitetapkan ? $validated['password'] : 'password';
 
         $user = User::create([
             'name'                 => $validated['name'],
@@ -440,9 +441,20 @@ class WebSuperAdminController extends Controller
         // Aturan 5: Kirim email pemberitahuan ke email pengguna jika ditambahkan sebagai PETUGAS atau OPERATOR
         if (in_array($validated['role'], ['PETUGAS', 'OPERATOR', 'DINAS', 'PENGAWAS', 'MONITORING'], true)) {
             try {
-                app(\App\Services\SecurityMailService::class)->sendStaffInvitationEmail($user, $validated['role'], $defaultPassword);
+                SendStaffInvitationEmail::dispatch(
+                    $user->id,
+                    $validated['role'],
+                    \Illuminate\Support\Facades\Crypt::encryptString($defaultPassword),
+                );
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("Gagal mengirim email undangan akun staf ke {$user->email}: " . $e->getMessage());
+                try {
+                    \Illuminate\Support\Facades\Log::warning('Gagal memasukkan email undangan staf ke antrean.', [
+                        'user_id' => $user->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                } catch (\Throwable) {
+                    // Akun sudah tersimpan; kegagalan antrean atau log tidak boleh mengubah hasilnya.
+                }
             }
         }
 
@@ -465,11 +477,12 @@ class WebSuperAdminController extends Controller
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email,' . $user->id,
-            'phone'    => 'nullable|string|max:20|unique:users,phone,' . $user->id,
+            'phone'    => ['nullable', 'string', 'regex:/^08[1-9][0-9]{7,10}$/', 'unique:users,phone,' . $user->id],
             'role'     => 'nullable|in:ADMIN,SUPERADMIN,KEPALA_DAERAH,BUPATI,OPERATOR,PETUGAS,PENGAWAS,DINAS,MONITORING,WARGA',
             'password' => ['nullable', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/[0-9]/'],
         ], [
             'phone.unique'   => 'Nomor handphone ini sudah terdaftar pada akun pengguna lain.',
+            'phone.regex'    => 'Nomor handphone harus berisi 10–13 digit angka dan diawali 08.',
             'password.min'   => 'Kata sandi minimal 8 karakter.',
             'password.regex' => 'Kata sandi harus memuat huruf dan angka.',
         ]);
@@ -652,19 +665,25 @@ class WebSuperAdminController extends Controller
             'ip'          => $request->ip(),
         ]);
 
-        // Kirim email pemberitahuan resmi ke pengguna
-        $mailSent = false;
+        // Kirim email di background agar perubahan akun tidak menunggu layanan email.
         try {
-            $mailSent = app(\App\Services\SecurityMailService::class)->sendAccountStatusChangedAlert($user, false, $reason);
+            \App\Jobs\SendAccountStatusChangedAlert::dispatch(
+                $user->id,
+                false,
+                \Illuminate\Support\Facades\Crypt::encryptString($reason),
+            );
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("Gagal mengirim email penonaktifan ke {$user->email}: " . $e->getMessage());
+            try {
+                \Illuminate\Support\Facades\Log::warning('Gagal memasukkan notifikasi status akun ke antrean.', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            } catch (\Throwable) {
+                // Status akun sudah tersimpan; kegagalan antrean/log tidak membatalkannya.
+            }
         }
 
-        $mailNote = $mailSent && config('mail.default') !== 'log'
-            ? "Notifikasi email resmi telah dikirim ke {$user->email}."
-            : "Email notifikasi tidak terkirim (periksa konfigurasi MAIL_MAILER / layanan email HTTP di Railway).";
-
-        return back()->with('success', "Akun {$user->name} berhasil dinonaktifkan. {$mailNote}");
+        return back()->with('success', "Akun {$user->name} berhasil dinonaktifkan. Notifikasi email diproses di latar belakang.");
     }
 
     public function reactivateUser(Request $request, int $id): RedirectResponse
@@ -689,22 +708,26 @@ class WebSuperAdminController extends Controller
             'ip'          => $request->ip(),
         ]);
 
-        $mailSent = false;
         try {
-            $mailSent = app(\App\Services\SecurityMailService::class)->sendAccountStatusChangedAlert(
-                $user,
+            \App\Jobs\SendAccountStatusChangedAlert::dispatch(
+                $user->id,
                 true,
-                $reason ?: 'Akun telah diaktifkan kembali oleh Super Administrator.'
+                \Illuminate\Support\Facades\Crypt::encryptString(
+                    $reason ?: 'Akun telah diaktifkan kembali oleh Super Administrator.'
+                ),
             );
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("Gagal mengirim email pengaktifan ke {$user->email}: " . $e->getMessage());
+            try {
+                \Illuminate\Support\Facades\Log::warning('Gagal memasukkan notifikasi status akun ke antrean.', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            } catch (\Throwable) {
+                // Status akun sudah tersimpan; kegagalan antrean/log tidak membatalkannya.
+            }
         }
 
-        $mailNote = $mailSent && config('mail.default') !== 'log'
-            ? "Notifikasi email resmi telah dikirim ke {$user->email}."
-            : "Email notifikasi tidak terkirim (periksa konfigurasi MAIL_MAILER / layanan email HTTP di Railway).";
-
-        return back()->with('success', "Akun {$user->name} berhasil diaktifkan kembali. {$mailNote}");
+        return back()->with('success', "Akun {$user->name} berhasil diaktifkan kembali. Notifikasi email diproses di latar belakang.");
     }
 
     public function resetUserPassword(Request $request, int $id): RedirectResponse

@@ -479,23 +479,23 @@
         <div class="relative z-40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div id="mapStatusTabs" class="flex flex-nowrap lg:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">
                 <button type="button" data-map-status="ALL" onclick="filterMapByStatus('ALL', false)"
-                    class="map-status-tab h-[36px] sm:h-[40px] px-3.5 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-semibold transition-all duration-200 cursor-pointer bg-[#1E4FA8] text-white shadow-[0_4px_12px_rgba(30,79,168,0.22)] inline-flex items-center justify-center whitespace-nowrap shrink-0 outline-none focus:outline-none">
+                    class="map-status-tab h-[44px] px-3.5 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-semibold transition-all duration-200 cursor-pointer bg-[#1E4FA8] text-white shadow-[0_4px_12px_rgba(30,79,168,0.22)] inline-flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2">
                     Semua
                 </button>
                 <button type="button" data-map-status="SUBMITTED" onclick="filterMapByStatus('SUBMITTED', false)"
-                    class="map-status-tab h-[36px] sm:h-[40px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 outline-none focus:outline-none">
+                    class="map-status-tab h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2">
                     <span class="w-2 h-2 rounded-full bg-[#A16207] shrink-0"></span>Terverifikasi
                 </button>
                 <button type="button" data-map-status="DISPATCHED" onclick="filterMapByStatus('DISPATCHED', false)"
-                    class="map-status-tab h-[36px] sm:h-[40px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 outline-none focus:outline-none">
+                    class="map-status-tab h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2">
                     <span class="w-2 h-2 rounded-full bg-[#1E40AF] shrink-0"></span>Ditugaskan
                 </button>
                 <button type="button" data-map-status="PROCESSING" onclick="filterMapByStatus('PROCESSING', false)"
-                    class="map-status-tab h-[36px] sm:h-[40px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 outline-none focus:outline-none">
+                    class="map-status-tab h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2">
                     <span class="w-2 h-2 rounded-full bg-[#C2410C] shrink-0"></span>Diproses
                 </button>
                 <button type="button" data-map-status="COMPLETED" onclick="filterMapByStatus('COMPLETED', false)"
-                    class="map-status-tab h-[36px] sm:h-[40px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 outline-none focus:outline-none">
+                    class="map-status-tab h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-full text-[12px] sm:text-[12.5px] font-medium transition-all duration-200 cursor-pointer bg-white text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2">
                     <span class="w-2 h-2 rounded-full bg-[#047857] shrink-0"></span>Selesai
                 </button>
 
@@ -514,7 +514,7 @@
                 <input type="hidden" id="districtFilterSelect" value="ALL">
                 <div id="districtDropdownWrap" class="relative z-50 flex-1 lg:flex-initial lg:min-w-[248px]">
                     <button type="button" id="districtDropdownTrigger" onclick="toggleDistrictDropdown()" aria-haspopup="listbox" aria-expanded="false"
-                        class="w-full h-[40px] px-4 rounded-full bg-white border-0 shadow-[0_2px_10px_rgba(15,23,42,0.05)] text-[13px] font-semibold text-[#0F172A] flex items-center justify-between gap-3 transition-shadow duration-200 cursor-pointer outline-none focus:outline-none">
+                        class="w-full h-[44px] px-4 rounded-full bg-white border-0 shadow-[0_2px_10px_rgba(15,23,42,0.05)] text-[13px] font-semibold text-[#0F172A] flex items-center justify-between gap-3 transition-shadow duration-200 cursor-pointer focus-visible:ring-2 focus-visible:ring-[#1E3A8A] focus-visible:ring-offset-2">
                         <span id="districtDropdownLabel" class="truncate">Semua Kecamatan (15)</span>
                         <i id="districtDropdownChevron" data-lucide="chevron-down" class="w-4 h-4 text-[#1E4FA8] shrink-0 transition-transform duration-200"></i>
                     </button>
@@ -564,15 +564,25 @@
 
         <!-- Airy Split GIS Workspace: Clean Map Card (Left) + Paginated Report List Card (Right, 5 per Page) -->
         <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <!-- Panel Kiri: Clean Cartographic Map Canvas (Borderless + Soft Shadow) -->
-            <div data-reveal="scale" data-reveal-delay="140" class="lg:col-span-8 relative h-[380px] lg:h-[560px] rounded-[16px] overflow-hidden bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-                <div id="gisMap" class="w-full h-full relative z-10"></div>
+            <div class="lg:col-span-8 flex min-w-0 flex-col gap-3">
+                <!-- Panel Kiri: Clean Cartographic Map Canvas -->
+                <div data-reveal="scale" data-reveal-delay="140" class="relative h-[380px] sm:h-[440px] lg:h-[520px] rounded-[16px] overflow-hidden bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+                    <div id="gisMap" class="w-full h-full relative z-10"></div>
 
-                <div id="mapLoading" class="absolute inset-0 bg-[#061B44]/10 flex items-center justify-center z-30 pointer-events-none transition-opacity duration-300">
-                    <div class="bg-white px-5 py-3 rounded-full shadow-[0_6px_20px_rgba(15,23,42,0.10)] flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
-                        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-[#1E4FA8]"></i>
-                        <span>Memuat titik persebaran laporan...</span>
+                    <div id="mapLoading" class="absolute inset-0 bg-[#061B44]/10 flex items-center justify-center z-30 pointer-events-none transition-opacity duration-300">
+                        <div class="bg-white px-5 py-3 rounded-full shadow-[0_6px_20px_rgba(15,23,42,0.10)] flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
+                            <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-[#1E4FA8]"></i>
+                            <span>Memuat titik persebaran laporan...</span>
+                        </div>
                     </div>
+                    <div id="mapLoadError" class="hidden absolute inset-x-3 bottom-3 z-30 rounded-xl bg-white p-3 shadow-lg text-sm text-[#334155]" role="status">
+                        Peta belum dapat memuat data. <button type="button" onclick="loadMapData()" class="ml-1 font-semibold text-[#1E3A8A] underline underline-offset-2">Coba lagi</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[12px] text-[#334155]" aria-label="Legenda peta">
+                    <span class="inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[#A16207] ring-2 ring-white shadow" aria-hidden="true"></span>Titik kerusakan</span>
+                    <span class="inline-flex items-center gap-2"><span class="w-7 border-t-2 border-dashed border-[#1E40AF]" aria-hidden="true"></span>Ruas kerusakan</span>
+                    <span class="text-[#475569]">Warna penanda mengikuti status pada filter di atas.</span>
                 </div>
             </div>
 
@@ -1114,23 +1124,34 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        initMap();
         syncFilterPanelBodyState();
         setupSearch();
-
-        if (isReportsLoaded) {
-            window.landingComplaintsMap = {};
-            reportsData.forEach(r => { window.landingComplaintsMap[r.id] = r; });
-            applyFilters(false);
-            hideMapLoading();
+        const mapSection = document.getElementById('mapSectionContainer');
+        let mapStarted = false;
+        const startMap = () => {
+            if (mapStarted) return;
+            mapStarted = true;
+            initMap();
+            if (isReportsLoaded) {
+                window.landingComplaintsMap = {};
+                reportsData.forEach(r => { window.landingComplaintsMap[r.id] = r; });
+                applyFilters(false);
+                hideMapLoading();
+            } else {
+                loadMapData();
+            }
+        };
+        if (mapSection && 'IntersectionObserver' in window) {
+            const mapObserver = new IntersectionObserver(entries => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    startMap();
+                    mapObserver.disconnect();
+                }
+            }, { rootMargin: '320px 0px' });
+            mapObserver.observe(mapSection);
         } else {
-            loadMapData();
+            startMap();
         }
-
-        setTimeout(() => {
-            hideMapLoading();
-            if (map) map.invalidateSize();
-        }, 600);
 
         window.addEventListener('resize', () => {
             if (window.innerWidth >= 768 && !isFilterBodyOpen) {
@@ -1147,8 +1168,8 @@
 
         map = L.map('gisMap', {
             zoomControl: false,
-            scrollWheelZoom: true,
-        }).setView([-3.50601, 120.88780], 11);
+            scrollWheelZoom: false,
+        }).setView([-3.26, 121.15], 9);
 
         L.control.zoom({ position: 'topleft' }).addTo(map);
 
@@ -1162,7 +1183,7 @@
         fetch('{{ asset("geojson/kolaka_utara.geojson") }}')
             .then(res => res.json())
             .then(geoJsonData => {
-                L.geoJSON(geoJsonData, {
+                const boundaryLayer = L.geoJSON(geoJsonData, {
                     interactive: false,
                     style: {
                         color: '#1E4FA8',
@@ -1172,6 +1193,11 @@
                         fillOpacity: 0.06
                     }
                 }).addTo(map);
+
+                const districtBounds = boundaryLayer.getBounds();
+                if (districtBounds.isValid()) {
+                    map.fitBounds(districtBounds, { padding: [32, 32], maxZoom: 10 });
+                }
             })
             .catch(() => {});
 
@@ -1188,6 +1214,8 @@
     }
 
     async function loadMapData() {
+        const errorEl = document.getElementById('mapLoadError');
+        if (errorEl) errorEl.classList.add('hidden');
         try {
             const resp = await fetch('{{ url("/api/v1/dashboard/map") }}');
             if (resp.ok) {
@@ -1203,9 +1231,12 @@
                         window._refreshActiveSearch();
                     }
                 }
+            } else {
+                throw new Error(`HTTP ${resp.status}`);
             }
         } catch (err) {
             console.error('Gagal memuat data titik peta:', err);
+            if (errorEl) errorEl.classList.remove('hidden');
         } finally {
             isReportsLoaded = true;
             hideMapLoading();
@@ -1579,16 +1610,31 @@
 
         if (!items || items.length === 0) {
             renderDrawerPagination(0);
+            const hasActiveFilters = currentStatusFilter !== 'ALL'
+                || currentDistrictFilter !== 'ALL'
+                || currentCategoryFilter !== null;
+            const emptyTitle = hasActiveFilters ? 'Tidak ada aduan yang cocok' : 'Belum ada aduan aktif';
+            const emptyMessage = hasActiveFilters
+                ? 'Ubah filter wilayah, bidang, atau status untuk melihat aduan lainnya.'
+                : 'Aduan aktif di Kabupaten Kolaka Utara akan muncul di peta ini.';
             container.innerHTML = `
-                <div class="py-12 px-5 text-center space-y-2.5 bg-white">
-                    <h4 class="font-outfit font-bold text-sm text-[#0F172A]">Tidak Ada Titik Aduan</h4>
-                    <p class="text-xs text-[#475569] max-w-[240px] mx-auto leading-relaxed">
-                        Tidak ada laporan yang sesuai dengan filter wilayah, bidang, atau status saat ini.
-                    </p>
-                    <button type="button" onclick="resetAllFilters()"
-                        class="mt-2 px-4 py-2 rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] text-white text-xs font-semibold transition-all duration-200 cursor-pointer">
-                        Tampilkan Semua Titik
-                    </button>
+                <div class="h-full min-h-[260px] lg:min-h-0 px-6 py-8 flex flex-col items-center justify-center text-center bg-white">
+                    <div class="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF3FA] text-[#1E4FA8]" aria-hidden="true">
+                        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 10.2c0 5.1-8 11.3-8 11.3S4 15.3 4 10.2a8 8 0 1 1 16 0Z"/>
+                            <circle cx="12" cy="10" r="2.5"/>
+                            <path d="M18.5 4.5h3M20 3v3"/>
+                        </svg>
+                    </div>
+                    <p class="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E4FA8]">Peta Aduan Kolaka Utara</p>
+                    <h4 class="font-outfit font-bold text-[15px] text-[#0F172A]">${emptyTitle}</h4>
+                    <p class="mt-2 max-w-[260px] text-[12px] leading-relaxed text-[#475569]">${emptyMessage}</p>
+                    ${hasActiveFilters ? `
+                        <button type="button" onclick="resetAllFilters()"
+                            class="mt-5 min-h-11 px-4 rounded-xl bg-[#1E4FA8] hover:bg-[#163E8A] text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4FA8]">
+                            Hapus semua filter
+                        </button>
+                    ` : ''}
                 </div>
             `;
             return;

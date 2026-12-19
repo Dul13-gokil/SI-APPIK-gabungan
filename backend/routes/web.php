@@ -76,7 +76,7 @@ Route::post('/profile/first-login-setup', [WebAuthController::class, 'completeFi
 Route::get('/download-apk', [WebAuthController::class, 'downloadApk'])->name('download.apk');
 
 // 3. Panel Super Admin & Monitoring Kepala Dinas
-Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEPALA_DAERAH,BUPATI,DINAS'])->group(function () {
+Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEPALA_DAERAH,BUPATI,DINAS', 'first-login'])->group(function () {
     Route::get('/', [WebSuperAdminController::class, 'index'])->name('admin.dashboard');
 
     // Aksi mutasi data & manajemen penuh: hanya Super Admin / Admin (Kepala Dinas hanya monitoring read-only).
@@ -113,7 +113,7 @@ Route::prefix('admin')->middleware(['auth', 'active', 'role:SUPERADMIN,ADMIN,KEP
 });
 
 // 4. Pusat Kendali Operator Dinas
-Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADMIN,ADMIN'])->group(function () {
+Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADMIN,ADMIN', 'first-login'])->group(function () {
     Route::get('/', [WebOperatorController::class, 'index'])->name('operator.dashboard');
     Route::post('/complaints/{id}/verify-dispatch', [WebOperatorController::class, 'verifyAndDispatch'])->name('operator.complaints.dispatch');
     Route::post('/complaints/{id}/reject', [WebOperatorController::class, 'reject'])->name('operator.complaints.reject');
@@ -132,7 +132,7 @@ Route::prefix('operator')->middleware(['auth', 'active', 'role:OPERATOR,SUPERADM
 });
 
 // 5. Dashboard Eksekutif Kepala Daerah (Bupati)
-Route::prefix('bupati')->middleware(['auth', 'active', 'role:KEPALA_DAERAH,BUPATI,SUPERADMIN,ADMIN,DINAS'])->group(function () {
+Route::prefix('bupati')->middleware(['auth', 'active', 'role:KEPALA_DAERAH,BUPATI,SUPERADMIN,ADMIN,DINAS', 'first-login'])->group(function () {
     Route::get('/', [WebBupatiController::class, 'index'])->name('bupati.dashboard');
 });
 
@@ -140,14 +140,14 @@ Route::prefix('bupati')->middleware(['auth', 'active', 'role:KEPALA_DAERAH,BUPAT
 // Sengaja tanpa login dan tanpa sidebar: perangkat dipasang di ruang kendali dan
 // dibuka sekali. Yang tampil hanya agregat + data publik aduan (tanpa identitas pelapor).
 Route::prefix('monitoring')
-    ->middleware(['auth', 'active', 'role:MONITORING,SUPERADMIN,ADMIN,KEPALA_DAERAH,DINAS'])
+    ->middleware(['auth', 'active', 'role:MONITORING,SUPERADMIN,ADMIN,KEPALA_DAERAH,DINAS', 'first-login'])
     ->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\WebMonitoringController::class, 'index'])->name('monitoring.dashboard');
         Route::get('/data', [\App\Http\Controllers\Web\WebMonitoringController::class, 'data'])->name('monitoring.data');
     });
 
 // 6. Portal Petugas Lapangan
-Route::prefix('petugas')->middleware(['auth', 'active', 'role:PETUGAS,PENGAWAS,SUPERADMIN,ADMIN'])->group(function () {
+Route::prefix('petugas')->middleware(['auth', 'active', 'role:PETUGAS,PENGAWAS,SUPERADMIN,ADMIN', 'first-login'])->group(function () {
     Route::get('/', [WebPetugasController::class, 'index'])->name('petugas.dashboard');
     Route::post('/complaints/{id}/start', [WebPetugasController::class, 'startWork'])->name('petugas.complaints.start');
     Route::post('/complaints/{id}/finish', [WebPetugasController::class, 'finishWork'])->name('petugas.complaints.finish');

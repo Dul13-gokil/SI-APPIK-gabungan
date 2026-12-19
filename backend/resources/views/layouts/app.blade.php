@@ -515,6 +515,10 @@
                     @php
                         // Satu daftar menu panel admin. Kepala Dinas memakai daftar yang sama
                         // persis, hanya tanpa Manajemen Akun, Log Aktivitas & Pengaturan Sistem.
+                        $sidebarUser = auth()->user();
+                        $canAccessFieldTeamPage = $sidebarUser->isSuperAdmin()
+                            || (in_array(strtoupper((string) $sidebarUser->role), ['PETUGAS', 'PENGAWAS'], true)
+                                && $sidebarUser->currentTeam() !== null);
                         $sidebarComplaintCount = \App\Models\Complaint::whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED'])->count();
                         $menuPanelAdmin = [
                             ['tab' => 'users-management', 'label' => 'Kelola Akun & Pengguna', 'icon' => 'users'],
@@ -546,7 +550,7 @@
                             ['tab' => 'assigned', 'label' => 'Penugasan', 'icon' => 'send'],
                             ['tab' => 'tasks', 'label' => 'Dikerjakan', 'icon' => 'hard-hat'],
                             ['tab' => 'history', 'label' => 'Tugas Selesai', 'icon' => 'check-circle'],
-                            (auth()->user()->isSuperAdmin() || auth()->user()->isPetugas() || auth()->user()->isPengawas() || auth()->user()->leadsTeam())
+                            $canAccessFieldTeamPage
                                 ? ['url' => route('pengawas.team'), 'label' => 'Regu & Anggota', 'icon' => 'users', 'active' => 'pengawas.team']
                                 : null,
                             ['tab' => 'spatial', 'label' => 'Peta Wilayah GIS', 'icon' => 'map-pin'],
@@ -1141,16 +1145,13 @@
                         </span>
                     </div>
                     <p class="text-[11.5px] text-[#64748B] mt-0.5 truncate">
-                        Lengkapi nomor WhatsApp dan buat kata sandi baru Anda
+                        Lengkapi identitas dan buat kata sandi baru untuk melanjutkan
                     </p>
                 </div>
-                <button type="button" onclick="document.getElementById('firstLoginLogoutForm').submit()" class="w-9 h-9 rounded-full bg-[#334155] hover:bg-[#1E293B] text-white flex items-center justify-center transition cursor-pointer shrink-0" aria-label="Tutup">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
             </div>
 
             <!-- Modal Form Body -->
-            <form method="POST" action="{{ route('profile.first-login.setup') }}">
+            <form id="firstLoginSetupForm" method="POST" action="{{ route('profile.first-login.setup') }}">
                 @csrf
                 <div class="p-6 space-y-4 bg-white">
                     @if($errors->any())
@@ -1201,52 +1202,89 @@
                                     Sandi Baru <span class="text-[#DC2626]">*</span>
                                 </label>
                                 <div class="relative">
-                                    <input type="password" name="password" id="setupNewPassInput" required minlength="8"
+                                    <input type="password" name="password" id="setupNewPassInput" required minlength="8" autocomplete="new-password"
+                                        aria-describedby="setupNewPassHelp setupNewPassError"
                                         placeholder="Min. 8 karakter (A-Z, a-z, 0-9)"
                                         class="w-full pl-3 pr-9 py-2.5 text-xs rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] focus:bg-white text-[#0F172A] focus:border-[#0F3D4C] focus:outline-none transition">
                                     <button type="button" onclick="toggleSetupPass('setupNewPassInput', 'eyeIconSetup1')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#64748B] hover:text-[#0F172A] cursor-pointer">
                                         <i id="eyeIconSetup1" data-lucide="eye" class="w-4 h-4"></i>
                                     </button>
                                 </div>
+                                <p id="setupNewPassHelp" class="mt-1 text-[10.5px] leading-relaxed text-[#475569]">Minimal 8 karakter, mengandung huruf besar, huruf kecil, dan angka.</p>
+                                <p id="setupNewPassError" class="hidden mt-1 text-[11px] font-semibold text-[#B91C1C]" role="alert"></p>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-[#0F172A] mb-1.5">
                                     Ulangi Sandi <span class="text-[#DC2626]">*</span>
                                 </label>
                                 <div class="relative">
-                                    <input type="password" name="password_confirmation" id="setupConfirmPassInput" required minlength="8"
+                                    <input type="password" name="password_confirmation" id="setupConfirmPassInput" required minlength="8" autocomplete="new-password"
+                                        aria-describedby="setupConfirmPassError"
                                         placeholder="Ulangi sandi baru"
                                         class="w-full pl-3 pr-9 py-2.5 text-xs rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] focus:bg-white text-[#0F172A] focus:border-[#0F3D4C] focus:outline-none transition">
                                     <button type="button" onclick="toggleSetupPass('setupConfirmPassInput', 'eyeIconSetup2')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-[#64748B] hover:text-[#0F172A] cursor-pointer">
                                         <i id="eyeIconSetup2" data-lucide="eye" class="w-4 h-4"></i>
                                     </button>
                                 </div>
+                                <p id="setupConfirmPassError" class="hidden mt-1 text-[11px] font-semibold text-[#B91C1C]" role="alert"></p>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Footer Tombol -->
-                <div class="px-6 py-4 bg-white border-t border-[#F1F5F9] flex items-center justify-end gap-2.5">
-                    <button type="button" onclick="document.getElementById('firstLoginLogoutForm').submit()"
-                        class="h-[40px] px-5 rounded-full bg-[#334155] hover:bg-[#1E293B] border-0 text-white font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center">
-                        Nanti Saja
-                    </button>
+                <div class="px-6 py-4 bg-white border-t border-[#F1F5F9]">
                     <button type="submit"
-                        class="h-[40px] px-5 rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] border-0 text-white font-semibold text-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                        class="w-full h-[44px] px-5 rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] border-0 text-white font-semibold text-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]">
                         <i data-lucide="check" class="w-3.5 h-3.5"></i>
-                        <span>Simpan &amp; Aktifkan</span>
+                        <span>Simpan dan lanjutkan</span>
                     </button>
                 </div>
-            </form>
-
-            <!-- Form Logout Tersembunyi untuk Tombol Nanti Saja -->
-            <form id="firstLoginLogoutForm" action="{{ route('logout') }}" method="POST" class="hidden">
-                @csrf
             </form>
         </div>
     </div>
     <script>
+        (() => {
+            const form = document.getElementById('firstLoginSetupForm');
+            const password = document.getElementById('setupNewPassInput');
+            const confirmation = document.getElementById('setupConfirmPassInput');
+            const passwordError = document.getElementById('setupNewPassError');
+            const confirmationError = document.getElementById('setupConfirmPassError');
+            if (!form || !password || !confirmation || !passwordError || !confirmationError) return;
+
+            let attemptedSubmit = false;
+            const validatePasswords = () => {
+                const value = password.value;
+                const passwordIssues = [];
+                if (value.length < 8) passwordIssues.push('Sandi harus terdiri dari minimal 8 karakter.');
+                if (!/[A-Z]/.test(value)) passwordIssues.push('Tambahkan minimal satu huruf besar.');
+                if (!/[a-z]/.test(value)) passwordIssues.push('Tambahkan minimal satu huruf kecil.');
+                if (!/[0-9]/.test(value)) passwordIssues.push('Tambahkan minimal satu angka.');
+                if (value.trim().toLowerCase() === 'password') passwordIssues.push('Sandi baru tidak boleh sama dengan sandi awal.');
+
+                const confirmationIssue = confirmation.value && confirmation.value !== value
+                    ? 'Konfirmasi belum sama dengan sandi baru.'
+                    : '';
+                passwordError.textContent = passwordIssues.join(' ');
+                passwordError.classList.toggle('hidden', passwordIssues.length === 0);
+                confirmationError.textContent = confirmationIssue;
+                confirmationError.classList.toggle('hidden', !confirmationIssue);
+                password.setAttribute('aria-invalid', passwordIssues.length ? 'true' : 'false');
+                confirmation.setAttribute('aria-invalid', confirmationIssue ? 'true' : 'false');
+                return passwordIssues.length === 0 && !confirmationIssue;
+            };
+
+            form.addEventListener('submit', event => {
+                attemptedSubmit = true;
+                if (!validatePasswords()) {
+                    event.preventDefault();
+                    (passwordError.classList.contains('hidden') ? confirmation : password).focus();
+                }
+            });
+            password.addEventListener('input', () => { if (attemptedSubmit) validatePasswords(); });
+            confirmation.addEventListener('input', () => { if (attemptedSubmit) validatePasswords(); });
+        })();
+
         function toggleSetupPass(inputId, iconId) {
             const input = document.getElementById(inputId);
             const icon = document.getElementById(iconId);

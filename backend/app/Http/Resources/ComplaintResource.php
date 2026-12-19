@@ -18,11 +18,6 @@ class ComplaintResource extends JsonResource
         if ($this->user?->phone) {
             if ($canViewPrivateData) {
                 $displayPhone = $this->user->phone;
-            } else if (!$this->is_anonymous) {
-                $rawPhone = $this->user->phone;
-                $displayPhone = (strlen($rawPhone) > 7)
-                    ? substr($rawPhone, 0, 4) . '****' . substr($rawPhone, -3)
-                    : substr($rawPhone, 0, 2) . '****';
             }
         }
 
@@ -45,44 +40,44 @@ class ComplaintResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'user_id' => ($this->is_anonymous && ! $canViewPrivateData) ? null : $this->user_id,
+            'user_id' => $canViewPrivateData ? $this->user_id : null,
             'public_code' => $this->public_code,
             'title' => $this->title,
-            'description' => $this->description,
-            'address' => $this->address,
-            'latitude' => (float) $this->latitude,
-            'longitude' => (float) $this->longitude,
+            'description' => $canViewPrivateData ? $this->description : null,
+            'address' => $canViewPrivateData ? $this->address : null,
+            'latitude' => $canViewPrivateData ? (float) $this->latitude : round((float) $this->latitude, 3),
+            'longitude' => $canViewPrivateData ? (float) $this->longitude : round((float) $this->longitude, 3),
             'status' => $this->status,
-            'assigned_to' => $latestDisp?->assigned_to,
-            'assigned_officer_id' => $latestDisp?->assigned_to,
-            'team_id' => $latestDisp?->team_id,
+            'assigned_to' => $canViewPrivateData ? $latestDisp?->assigned_to : null,
+            'assigned_officer_id' => $canViewPrivateData ? $latestDisp?->assigned_to : null,
+            'team_id' => $canViewPrivateData ? $latestDisp?->team_id : null,
             'team_name' => $latestDisp?->team?->name,
             'team_code' => $latestDisp?->team?->code,
-            'team_leader_name' => $latestDisp?->team?->leader?->name,
+            'team_leader_name' => $canViewPrivateData ? $latestDisp?->team?->leader?->name : null,
             'team_leader_phone' => $isInternal ? $latestDisp?->team?->leader?->phone : null,
             'team_members_count' => $latestDisp?->team?->members()->count() ?? 0,
             'team' => $latestDisp?->team ? [
-                'id' => $latestDisp->team->id,
+                'id' => $canViewPrivateData ? $latestDisp->team->id : null,
                 'name' => $latestDisp->team->name,
                 'code' => $latestDisp->team->code,
                 'district' => $latestDisp->team->district,
-                'leader_name' => $latestDisp->team->leader?->name,
+                'leader_name' => $canViewPrivateData ? $latestDisp->team->leader?->name : null,
                 'leader_phone' => $isInternal ? $latestDisp->team->leader?->phone : null,
                 'members_count' => $latestDisp->team->members()->count(),
-                'members' => $latestDisp->team->users->map(fn($u) => [
+                'members' => $canViewPrivateData ? $latestDisp->team->users->map(fn($u) => [
                     'id' => $u->id,
                     'name' => $u->name,
                     'role' => $u->pivot?->role ?? 'MEMBER',
-                ]),
+                ]) : [],
             ] : null,
             'damage_type' => $this->damage_type ?? 'minor',
             'damage_type_label' => ($this->damage_type === 'major') ? 'Kerusakan Ruas' : 'Kerusakan Titik',
             'road_length' => $this->road_length,
             'road_condition' => $this->road_condition,
             'technical_estimation' => $this->technical_estimation,
-            'end_latitude' => $this->end_latitude ? (float) $this->end_latitude : null,
-            'end_longitude' => $this->end_longitude ? (float) $this->end_longitude : null,
-            'route_coordinates' => $this->route_coordinates,
+            'end_latitude' => $this->end_latitude ? ($canViewPrivateData ? (float) $this->end_latitude : round((float) $this->end_latitude, 3)) : null,
+            'end_longitude' => $this->end_longitude ? ($canViewPrivateData ? (float) $this->end_longitude : round((float) $this->end_longitude, 3)) : null,
+            'route_coordinates' => $canViewPrivateData ? $this->route_coordinates : null,
             'priority_score' => (float) $this->priority_score,
             'priority_level' => $this->priority_level,
             'ai_category' => $this->ai_category,
@@ -93,15 +88,15 @@ class ComplaintResource extends JsonResource
                 'id' => $this->category_id,
                 'name' => $this->category?->name,
             ],
-            'reporter' => ($this->is_anonymous && !$canViewPrivateData)
-                ? ['id' => null, 'name' => 'Warga Anonim', 'phone' => null]
+            'reporter' => !$canViewPrivateData
+                ? ['id' => null, 'name' => 'Warga', 'phone' => null]
                 : [
                     'id' => $this->user?->id,
                     'name' => $this->user?->name ?? 'Warga Masyarakat',
                     'phone' => $displayPhone,
                 ],
-            'reporter_name' => ($this->is_anonymous && !$canViewPrivateData)
-                ? 'Warga Anonim'
+            'reporter_name' => !$canViewPrivateData
+                ? 'Warga'
                 : ($this->user?->name ?? 'Warga Masyarakat'),
             'reporter_phone' => $displayPhone,
             'is_anonymous' => (bool) $this->is_anonymous,
@@ -110,10 +105,10 @@ class ComplaintResource extends JsonResource
             'has_supported'  => $user ? $this->supports()->where('user_id', $user->id)->exists() : false,
             'rating' => $this->rating ? [
                 'rating'     => (int) $this->rating->rating,
-                'comment'    => $this->rating->comment,
+                'comment'    => $canViewPrivateData ? $this->rating->comment : null,
                 'created_at' => $this->rating->created_at?->toIso8601String(),
             ] : null,
-            'photos' => $this->photos->where('type', 'evidence_before')->values()->map(function ($p) use ($host) {
+            'photos' => $canViewPrivateData ? $this->photos->where('type', 'evidence_before')->values()->map(function ($p) use ($host) {
                 $url = $p->storage_key ? "{$host}/storage/" . ltrim($p->storage_key, '/') : $p->url;
                 return [
                     'id'      => $p->id,
@@ -121,8 +116,8 @@ class ComplaintResource extends JsonResource
                     'caption' => $p->caption ?? 'Foto Bukti Kerusakan',
                     'type'    => $p->type,
                 ];
-            }),
-            'completion_photos' => $this->photos->where('type', 'resolution_after')->values()->map(function ($p) use ($host) {
+            }) : [],
+            'completion_photos' => $canViewPrivateData ? $this->photos->where('type', 'resolution_after')->values()->map(function ($p) use ($host) {
                 $url = $p->storage_key ? "{$host}/storage/" . ltrim($p->storage_key, '/') : $p->url;
                 return [
                     'id'      => $p->id,
@@ -130,14 +125,14 @@ class ComplaintResource extends JsonResource
                     'caption' => $p->caption ?? 'Foto Hasil Pengerjaan',
                     'type'    => $p->type,
                 ];
-            }),
+            }) : [],
             'latest_disposition' => $latestDisp ? [
-                'id'             => $latestDisp->id,
-                'department_id'  => $latestDisp->department_id,
-                'team_id'        => $latestDisp->team_id,
+                'id'             => $canViewPrivateData ? $latestDisp->id : null,
+                'department_id'  => $canViewPrivateData ? $latestDisp->department_id : null,
+                'team_id'        => $canViewPrivateData ? $latestDisp->team_id : null,
                 'team_name'      => $latestDisp->team?->name,
-                'assigned_to'    => $latestDisp->assigned_to,
-                'assignee_name'  => $latestDisp->assignee?->name ?? ($latestDisp->team ? $latestDisp->team->name : 'Pengawas Lapangan'),
+                'assigned_to'    => $canViewPrivateData ? $latestDisp->assigned_to : null,
+                'assignee_name'  => $canViewPrivateData ? ($latestDisp->assignee?->name ?? ($latestDisp->team ? $latestDisp->team->name : 'Pengawas Lapangan')) : null,
                 'assignee_phone' => $isInternal ? $latestDisp->assignee?->phone : null,
                 'instruction'    => $isInternal ? $latestDisp->instruction : null,
                 'deadline'       => $deadlineStr,

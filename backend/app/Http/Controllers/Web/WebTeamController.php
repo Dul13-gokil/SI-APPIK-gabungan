@@ -28,11 +28,12 @@ class WebTeamController extends Controller
         $validated = $request->validate([
             'name'  => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'phone' => ['nullable', 'string', 'max:20', 'unique:users,phone'],
+            'phone' => ['nullable', 'string', 'regex:/^08[1-9][0-9]{7,10}$/', 'unique:users,phone'],
             'role'  => 'nullable|in:LEADER,MEMBER',
         ], [
             'email.unique' => 'Email tersebut sudah dipakai akun lain.',
             'phone.unique' => 'Nomor HP tersebut sudah terdaftar.',
+            'phone.regex'  => 'Nomor handphone harus berisi 10–13 digit angka dan diawali 08.',
         ]);
 
         $this->authorizeTeam($team);

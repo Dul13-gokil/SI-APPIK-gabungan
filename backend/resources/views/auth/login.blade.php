@@ -3,7 +3,7 @@
 @section('title', 'SI-APPIK - Login Portal')
 
 @section('content')
-<div class="min-h-screen lg:h-screen lg:overflow-hidden grid grid-cols-1 lg:grid-cols-2 bg-[#EEF3FA]">
+<div class="login-page min-h-screen lg:h-screen lg:overflow-hidden grid grid-cols-1 lg:grid-cols-2 bg-[#EEF3FA]">
 
     <!-- Sisi Kiri Desktop: Panel Visual Kabupaten (Deep Midnight Navy #061B44 Scrim — Selaras Hero Landing) -->
     <aside class="hidden lg:flex flex-col justify-between bg-[#061B44] px-14 py-10 text-white h-full overflow-hidden relative">
@@ -34,49 +34,43 @@
         </div>
 
         <style>
-            @keyframes loginKenBurnsInOut {
-                0%   { transform: scale(1.07) translate3d(0, 0, 0); }
-                50%  { transform: scale(1.015) translate3d(-0.8%, -0.4%, 0); }
-                100% { transform: scale(1.07) translate3d(0, 0, 0); }
-            }
             @keyframes loginCardEnter {
                 0%   { opacity: 0; transform: translate3d(0, 18px, 0); }
                 100% { opacity: 1; transform: translate3d(0, 0, 0); }
             }
             #loginHeroSlideshow .login-slide {
                 opacity: 0;
-                transform: scale(1.09);
-                filter: blur(4px);
-                transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1), filter 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+                transition: opacity 1.2s ease-in-out;
             }
             #loginHeroSlideshow .login-slide.active-slide {
                 opacity: 1;
-                filter: blur(0px);
-                animation: loginKenBurnsInOut 13s ease-in-out infinite;
             }
             .login-enter-anim {
                 animation: loginCardEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
             }
+            .login-page :is(a, button, input, [tabindex]):focus-visible {
+                outline: 3px solid #3B82F6;
+                outline-offset: 3px;
+            }
             @media (prefers-reduced-motion: reduce) {
                 #loginHeroSlideshow .login-slide,
-                #loginHeroSlideshow .login-slide.active-slide,
                 .login-enter-anim {
                     animation: none !important;
-                    filter: none !important;
                     transform: none !important;
                 }
+                #loginHeroSlideshow .login-slide { transition: none !important; }
             }
         </style>
         <script>
             document.addEventListener('DOMContentLoaded', () => {
                 const slides = document.querySelectorAll('#loginHeroSlideshow .login-slide');
-                if (slides.length < 2) return;
+                if (slides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                 let current = 0;
                 setInterval(() => {
                     slides[current].classList.remove('active-slide');
                     current = (current + 1) % slides.length;
                     slides[current].classList.add('active-slide');
-                }, 5500);
+                }, 8000);
             });
         </script>
 
@@ -280,7 +274,7 @@
 
                     <div class="space-y-1.5">
                         <label for="email" class="block text-[13px] font-semibold text-[#0F172A]">
-                            Email atau Username
+                            Email atau Nomor HP
                         </label>
                         <div class="relative group">
                             <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#64748B] group-focus-within:text-[#1E4FA8] transition-colors">
@@ -288,7 +282,7 @@
                             </div>
                             <input id="email" name="email" type="text" autocomplete="username" required
                                 value="{{ old('email', app()->environment('local', 'development') ? 'operator@kabupaten.go.id' : '') }}"
-                                placeholder="contoh: operator@kabupaten.go.id"
+                                placeholder="Masukkan email atau nomor HP"
                                 class="block w-full h-[48px] pl-11 pr-4 text-sm text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors duration-200">
                         </div>
 

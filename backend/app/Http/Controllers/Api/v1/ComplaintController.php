@@ -974,14 +974,17 @@ class ComplaintController extends Controller
     public function timeline(int $id): JsonResponse
     {
         $complaint = Complaint::findOrFail($id);
+        $user = request()->user() ?? AuthController::resolveUser(request());
+        $isInternal = $user && in_array(strtoupper($user->role), ['ADMIN', 'SUPERADMIN', 'OPERATOR', 'DINAS', 'PETUGAS', 'PENGAWAS', 'BUPATI', 'KEPALA_DAERAH'], true);
+        $canViewPrivateData = $isInternal || ($user && $user->id === $complaint->user_id);
         $histories = $complaint->statusHistories()->with('user')->get();
 
         return ApiResponse::success($histories->map(fn($h) => [
             'id'          => $h->id,
             'from_status' => $h->from_status,
             'to_status'   => $h->to_status,
-            'note'        => $h->note,
-            'changed_by'  => $h->user?->name ?? 'Sistem',
+            'note'        => $canViewPrivateData ? $h->note : null,
+            'changed_by'  => $canViewPrivateData ? ($h->user?->name ?? 'Sistem') : 'Petugas SI-APPIK',
             'created_at'  => $h->created_at->toIso8601String(),
         ]));
     }

@@ -109,6 +109,8 @@ class DashboardController extends Controller
      */
     public function map(Request $request): JsonResponse
     {
+        $user = $request->user() ?? \App\Http\Controllers\Api\v1\AuthController::resolveUser($request);
+        $isInternal = $user && in_array(strtoupper($user->role), ['ADMIN', 'SUPERADMIN', 'OPERATOR', 'DINAS', 'PETUGAS', 'PENGAWAS', 'BUPATI', 'KEPALA_DAERAH'], true);
         $query = Complaint::query()->with([
             'category:id,name',
             'user:id,name,phone',
@@ -117,10 +119,14 @@ class DashboardController extends Controller
             'latestDisposition.department:id,name',
             'latestDisposition.team.leader:id,name,phone',
             'photos:id,complaint_id,storage_key,type',
+            'region:id,district',
         ]);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
+            if (!$isInternal) {
+                $query->whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED']);
+            }
         } else {
             // Laporan yang ditolak, draft, atau dibatalkan tidak ditampilkan di peta publik
             $query->whereNotIn('status', ['REJECTED', 'DRAFT', 'CANCELLED']);
@@ -137,11 +143,9 @@ class DashboardController extends Controller
         $points = $query->select([
             'id', 'user_id', 'public_code', 'title', 'description', 'address', 'latitude', 'longitude',
             'damage_type', 'road_length', 'road_condition', 'end_latitude', 'end_longitude', 'route_coordinates',
-            'status', 'priority_level', 'priority_score', 'ai_category', 'category_id', 'created_at'
+            'status', 'priority_level', 'priority_score', 'ai_category', 'category_id', 'region_id', 'created_at',
+            'is_anonymous', 'updated_at'
         ])->get();
-
-        $user = $request->user() ?? \App\Http\Controllers\Api\v1\AuthController::resolveUser($request);
-        $isInternal = $user && in_array(strtoupper($user->role), ['ADMIN', 'SUPERADMIN', 'OPERATOR', 'DINAS', 'PETUGAS', 'PENGAWAS', 'BUPATI', 'KEPALA_DAERAH'], true);
 
         return ApiResponse::success($points->map(function ($p) use ($request, $isInternal) {
             $host = $request->getSchemeAndHttpHost();
@@ -162,19 +166,16 @@ class DashboardController extends Controller
             }
 
             $disp = $p->latestDisposition;
-            $isAnon = (bool) ($p->is_anonymous ?? false);
-            $citizenName = ($isAnon && !$isInternal) ? 'Warga Anonim' : ($p->user?->name ?? $p->citizen?->name ?? 'Warga Terdaftar');
+            $isAnon = (bool) $p->is_anonymous;
+            $citizenName = $isInternal
+                ? (($isAnon) ? 'Warga Anonim' : ($p->user?->name ?? $p->citizen?->name ?? 'Warga Terdaftar'))
+                : 'Warga';
             
             $rawPhone = $p->user?->phone ?? $p->citizen?->phone ?? null;
             if ($rawPhone && $isInternal) {
                 $citizenPhone = $rawPhone;
-            } elseif ($rawPhone && !$isAnon) {
-                $clean = preg_replace('/[^0-9]/', '', $rawPhone);
-                $citizenPhone = (strlen($clean) >= 3)
-                    ? str_repeat('*', max(strlen($clean) - 3, 6)) . substr($clean, -3)
-                    : '********';
             } else {
-                $citizenPhone = '********';
+                $citizenPhone = null;
             }
 
             $officerName = $disp?->assignee?->name ?? null;
@@ -182,7 +183,29 @@ class DashboardController extends Controller
             $departmentName = $disp?->department?->name ?? null;
             $formattedDate = $p->created_at ? $p->created_at->translatedFormat('d M Y, H:i') . ' WITA' : '-';
 
-            return [
+            $latitude = (float) $p->latitude;
+            $longitude = (float) $p->longitude;
+            $endLatitude = $p->end_latitude ? (float) $p->end_latitude : null;
+            $endLongitude = $p->end_longitude ? (float) $p->end_longitude : null;
+            $routeCoordinates = $p->route_coordinates;
+            if (!$isInternal) {
+                // Public markers are approximate; exact positions remain available to authorized staff.
+                $latitude = round($latitude, 3);
+                $longitude = round($longitude, 3);
+                $endLatitude = $endLatitude === null ? null : round($endLatitude, 3);
+                $endLongitude = $endLongitude === null ? null : round($endLongitude, 3);
+                $route = is_string($routeCoordinates) ? json_decode($routeCoordinates, true) : $routeCoordinates;
+                if (is_array($route)) {
+                    $roundCoordinates = function ($value) use (&$roundCoordinates) {
+                        if (!is_array($value)) return is_numeric($value) ? round((float) $value, 3) : $value;
+                        foreach ($value as $key => $part) $value[$key] = $roundCoordinates($part);
+                        return $value;
+                    };
+                    $routeCoordinates = $roundCoordinates($route);
+                }
+            }
+
+            $payload = [
                 'id' => $p->id,
                 'public_code' => $p->public_code,
                 'title' => $p->title,
@@ -191,27 +214,27 @@ class DashboardController extends Controller
                 'damage_type' => $p->damage_type ?? 'minor',
                 'road_length' => $p->road_length,
                 'road_condition' => $p->road_condition,
-                'end_latitude' => $p->end_latitude ? (float) $p->end_latitude : null,
-                'end_longitude' => $p->end_longitude ? (float) $p->end_longitude : null,
-                'route_coordinates' => $p->route_coordinates,
+                'end_latitude' => $endLatitude,
+                'end_longitude' => $endLongitude,
+                'route_coordinates' => $routeCoordinates,
                 'reporter_name' => $citizenName,
                 'citizen_name' => $citizenName,
                 'reporter_phone' => $citizenPhone,
                 'citizen_phone' => $citizenPhone,
                 'officer_name' => $officerName,
                 'assignee_name' => $officerName,
-                'officer_phone' => $officerPhone,
-                'assignee_phone' => $officerPhone,
+                'officer_phone' => $isInternal ? $officerPhone : null,
+                'assignee_phone' => $isInternal ? $officerPhone : null,
                 'technical_estimation' => $p->technical_estimation,
                 'department_name' => $departmentName,
                 'team_name' => $disp?->team?->name ?? null,
                 'team_code' => $disp?->team?->code ?? null,
-                'team_leader' => $disp?->team?->leader?->name ?? null,
-                'team_leader_phone' => $disp?->team?->leader?->phone ?? null,
+                'team_leader' => $isInternal ? ($disp?->team?->leader?->name ?? null) : null,
+                'team_leader_phone' => $isInternal ? ($disp?->team?->leader?->phone ?? null) : null,
                 'deadline' => $disp?->deadline ? \Illuminate\Support\Carbon::parse($disp->deadline)->locale('id')->isoFormat('D MMM Y') : null,
-                'instruction' => $disp?->instruction ?? null,
-                'latitude' => (float) $p->latitude,
-                'longitude' => (float) $p->longitude,
+                'instruction' => $isInternal ? ($disp?->instruction ?? null) : null,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
                 'status' => $p->status,
                 'priority_level' => $p->priority_level,
                 'priority_score' => (float) $p->priority_score,
@@ -226,6 +249,15 @@ class DashboardController extends Controller
                 'created_at_formatted' => $formattedDate,
                 'time_ago' => $p->created_at ? $p->created_at->diffForHumans() : '',
             ];
+            if (!$isInternal) {
+                unset($payload['description'], $payload['priority_score'], $payload['technical_estimation'], $payload['ai_category']);
+                $payload['address'] = $p->region?->district;
+                $payload['officer_name'] = $payload['assignee_name'] = null;
+                $payload['team_name'] = $payload['team_code'] = $payload['department_name'] = null;
+                $payload['deadline'] = null;
+                $payload['photo_url'] = $payload['completion_photo_url'] = $payload['photo_after_url'] = null;
+            }
+            return $payload;
         }));
     }
 

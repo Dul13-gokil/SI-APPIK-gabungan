@@ -1438,8 +1438,13 @@
                         </div>
                         <div class="space-y-1.5">
                             <label class="block text-[12px] font-semibold text-[#0F172A]">No. Handphone</label>
-                            <input type="text" name="phone" value="{{ old('phone') }}" placeholder="08xxxxxxxxxx"
+                            <input type="tel" name="phone" value="{{ old('phone') }}" inputmode="numeric" autocomplete="tel"
+                                maxlength="13" pattern="08[1-9][0-9]{7,10}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 13)"
+                                placeholder="08xxxxxxxxxx"
                                 class="w-full h-[42px] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] px-3.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors">
+                            @error('phone')
+                                <p class="text-[11px] font-medium text-[#B91C1C]" role="alert">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -1448,7 +1453,7 @@
                             <label class="block text-[12px] font-semibold text-[#0F172A]">Kata Sandi Awal (Opsional)</label>
                             <span class="text-[11px] text-[#64748B]">Default: <code class="font-mono font-semibold text-[#1E4FA8]">password</code></span>
                         </div>
-                        <input type="text" name="password" placeholder="Min. 8 karakter huruf & angka (kosongkan untuk acak)" autocomplete="new-password"
+                        <input type="text" name="password" placeholder="Kosongkan untuk memakai sandi awal password" autocomplete="new-password"
                             class="w-full h-[42px] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] px-3.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors">
                     </div>
                 </div>
@@ -1558,7 +1563,8 @@
                         </div>
                         <div class="space-y-1.5">
                             <label class="block text-[12px] font-semibold text-[#0F172A]">No. Handphone</label>
-                            <input type="text" id="editUserPhone" name="phone" placeholder="08xxxxxxxxxx"
+                            <input type="tel" id="editUserPhone" name="phone" inputmode="numeric" autocomplete="tel"
+                                maxlength="13" pattern="08[1-9][0-9]{7,10}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 13)" placeholder="08xxxxxxxxxx"
                                 class="w-full h-[42px] text-[13px] font-medium px-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#1E4FA8] focus:outline-none text-[#0F172A] transition-colors">
                         </div>
                     </div>
