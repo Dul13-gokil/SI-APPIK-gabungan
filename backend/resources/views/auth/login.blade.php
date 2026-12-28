@@ -52,6 +52,30 @@
                 outline: 3px solid #3B82F6;
                 outline-offset: 3px;
             }
+            /* Desktop (>= 1024px): kunci 1 layar penuh tanpa scroll maupun scrollbar.
+               Mobile (< 1024px): scroll & scrollbar berjalan alami bila tinggi HP tidak cukup. */
+            @media (min-width: 1024px) {
+                html, body {
+                    overflow: hidden !important;
+                    height: 100vh !important;
+                    overscroll-behavior: none !important;
+                    scrollbar-width: none !important;
+                    -ms-overflow-style: none !important;
+                }
+                html::-webkit-scrollbar,
+                body::-webkit-scrollbar,
+                .login-scroll-hidden::-webkit-scrollbar {
+                    display: none !important;
+                    width: 0 !important;
+                    height: 0 !important;
+                }
+                .login-scroll-hidden {
+                    overflow: hidden !important;
+                    overscroll-behavior: none !important;
+                    scrollbar-width: none !important;
+                    -ms-overflow-style: none !important;
+                }
+            }
             @media (prefers-reduced-motion: reduce) {
                 #loginHeroSlideshow .login-slide,
                 .login-enter-anim {
@@ -99,7 +123,7 @@
     </aside>
 
     <!-- Sisi Kanan Desktop & Single-Column Mobile: Area Formulir Login (#EEF3FA + Ornamen Kontur Topografi PUPR) -->
-    <main class="relative overflow-hidden flex flex-col items-center bg-[#EEF3FA] px-5 py-6 sm:px-10 lg:px-12 lg:py-8 min-h-screen lg:min-h-0 lg:h-full overflow-y-auto">
+    <main class="login-scroll-hidden relative overflow-x-hidden overflow-y-auto lg:overflow-hidden flex flex-col items-center bg-[#EEF3FA] px-5 py-6 sm:px-10 lg:px-12 lg:py-4 min-h-screen lg:min-h-0 lg:h-full">
         <!-- Original PUPR Topographic Contour Artwork (Top-Right & Bottom-Left — Selaras Landing Page, Zero Circles) -->
         <svg class="pointer-events-none select-none absolute -top-8 -right-8 w-[460px] h-[280px] z-0" viewBox="0 0 460 280" fill="none" aria-hidden="true">
             <defs>
@@ -132,7 +156,7 @@
             <polygon points="104,196 110,206 98,206" stroke="#1E4FA8" stroke-opacity="0.18" stroke-width="1.1" fill="none"/>
         </svg>
 
-        <div class="relative z-10 login-enter-anim w-full max-w-[440px] flex flex-col gap-5 my-auto">
+        <div class="relative z-10 login-enter-anim w-full max-w-[440px] flex flex-col gap-4 lg:gap-3.5 my-auto">
 
             <!-- Header Ringkas Khusus Mobile (Wordmark Logo SI-APPIK) -->
             <div class="lg:hidden flex flex-col items-center text-center pb-1">
@@ -141,7 +165,7 @@
 
             <!-- Baris Aksi Atas: Tombol Biru Kembali ke Beranda + Ikon Pilih Cepat Akun Petugas -->
             <div class="flex items-center justify-between gap-3 relative z-30">
-                <a href="{{ url('/') }}" class="inline-flex items-center gap-2 px-5 h-[40px] rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] active:scale-[0.98] text-xs font-semibold text-white transition-colors duration-200 outline-none focus:outline-none">
+                <a href="{{ url('/') }}" class="inline-flex items-center gap-2 px-5 h-[38px] rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] active:scale-[0.98] text-xs font-semibold text-white transition-colors duration-200 outline-none focus:outline-none">
                     <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-white"></i>
                     <span>Kembali ke Beranda</span>
                 </a>
@@ -244,18 +268,18 @@
             </div>
 
             <!-- Kartu Login Utama (Modern Minimalis Putih Bersih — Borderless + Soft Shadow) -->
-            <div class="bg-white rounded-[16px] border-0 shadow-[0_12px_38px_rgba(15,23,42,0.07)] p-7 sm:p-8 space-y-6">
-                <div class="space-y-1.5">
-                    <h2 class="font-outfit font-bold text-[24px] sm:text-[26px] text-[#0F172A] tracking-[-0.02em] leading-tight">
+            <div class="bg-white rounded-[16px] border-0 shadow-[0_12px_38px_rgba(15,23,42,0.07)] p-6 lg:p-6 space-y-4">
+                <div class="space-y-1">
+                    <h2 class="font-outfit font-bold text-[24px] lg:text-[23px] text-[#0F172A] tracking-[-0.02em] leading-tight">
                         Masuk ke Akun
                     </h2>
-                    <p class="text-[13px] text-[#64748B] leading-relaxed">
+                    <p class="text-[12.5px] text-[#64748B] leading-relaxed">
                         Gunakan akun Admin, Operator, Kepala Dinas, atau Personil Lapangan Dinas PUPR.
                     </p>
                 </div>
 
                 <!-- Form Input Kredensial -->
-                <form id="loginForm" method="POST" action="{{ route('login') }}" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+                <form id="loginForm" method="POST" action="{{ route('login') }}" onsubmit="handleLoginSubmit(event)" class="space-y-3.5">
                     @csrf
 
                     @if(session('success'))
@@ -283,7 +307,7 @@
                             <input id="email" name="email" type="text" autocomplete="username" required
                                 value="{{ old('email', app()->environment('local', 'development') ? 'operator@kabupaten.go.id' : '') }}"
                                 placeholder="Masukkan email atau nomor HP"
-                                class="block w-full h-[48px] pl-11 pr-4 text-sm text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors duration-200">
+                                class="block w-full h-[46px] lg:h-[42px] pl-11 pr-4 text-sm text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors duration-200">
                         </div>
 
                         <!-- Pemberitahuan Ringkas jika Akun Warga Terdeteksi (Borderless Clean) -->
@@ -309,7 +333,7 @@
                             <input id="password" name="password" type="password" required
                                 value="{{ app()->environment('local', 'development') ? 'password' : '' }}"
                                 placeholder="Masukkan kata sandi Anda"
-                                class="block w-full h-[48px] pl-11 pr-12 text-sm text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors duration-200">
+                                class="block w-full h-[46px] lg:h-[42px] pl-11 pr-12 text-sm text-[#0F172A] placeholder:text-[#94A3B8] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#1E4FA8] transition-colors duration-200">
                             <button type="button" id="togglePasswordBtn" onclick="toggleLoginPasswordVisibility()" aria-label="Tampilkan atau sembunyikan kata sandi"
                                 class="absolute inset-y-0 right-0 pr-4 flex items-center text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer">
                                 <i id="togglePasswordIcon" data-lucide="eye" class="w-4 h-4"></i>
@@ -343,13 +367,13 @@
                     </div>
 
                     <button type="submit" id="submitLoginBtn"
-                        class="w-full h-[48px] px-5 rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] active:scale-[0.99] text-white font-semibold text-[14.5px] transition-colors duration-200 flex items-center justify-center gap-2 cursor-pointer outline-none focus:outline-none">
+                        class="w-full h-[46px] lg:h-[42px] px-5 rounded-full bg-[#1E4FA8] hover:bg-[#163E8A] active:scale-[0.99] text-white font-semibold text-[14px] transition-colors duration-200 flex items-center justify-center gap-2 cursor-pointer outline-none focus:outline-none">
                         <span id="submitBtnText">Masuk</span>
                     </button>
                 </form>
 
                 <!-- Informasi Ringkas Warga (Borderless Soft Slate) -->
-                <div class="bg-[#F8FAFC] rounded-[12px] px-4 py-3 text-[12px] text-[#475569] leading-relaxed text-center">
+                <div class="bg-[#F8FAFC] rounded-[12px] px-4 py-2.5 text-[11.5px] text-[#475569] leading-relaxed text-center">
                     Akun warga? Pelaporan kerusakan dilakukan melalui aplikasi mobile SI-APPIK.
                 </div>
             </div>

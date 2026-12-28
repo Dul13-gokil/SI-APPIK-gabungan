@@ -29,7 +29,7 @@
 @endphp
 
 <!-- SECTION 1: CINEMATIC EDITORIAL HERO (Directional Light Scrim + Interactive Scene Switcher + Rolling KPI Dock) -->
-<section id="top" class="relative z-30 w-full bg-[#061B44] {{ auth()->check() ? 'pt-14 pb-10 min-h-[540px]' : 'pt-[112px] md:pt-[122px] pb-8 md:pb-11 min-h-[620px] md:min-h-[690px]' }} flex flex-col justify-between overflow-hidden">
+<section id="top" class="relative z-30 w-full bg-[#061B44] {{ auth()->check() ? 'pt-14 pb-9 md:pb-11' : 'pt-[96px] md:pt-[112px] pb-9 md:pb-11' }} min-h-screen supports-[height:100svh]:min-h-[100svh] flex flex-col justify-between overflow-hidden">
     <!-- Hero Atmospheric Background Slideshow (Cinematic Focus-Reveal + Directional Daylight Scrim) -->
     <div class="absolute inset-0 overflow-hidden pointer-events-none z-0">
         <div id="landingHeroSlideshow" class="absolute inset-0 will-change-transform">
@@ -95,14 +95,24 @@
             0%   { opacity: 0; transform: scaleY(0); }
             100% { opacity: 1; transform: scaleY(1); }
         }
+        @keyframes heroBarGrowX {
+            0%   { opacity: 0; transform: scaleX(0); }
+            100% { opacity: 1; transform: scaleX(1); }
+        }
         .hero-anim-eyebrow {
             opacity: 0;
             animation: heroFadeRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
         }
         .hero-anim-pillar {
             opacity: 0;
-            transform-origin: top center;
-            animation: heroBarGrowY 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+            transform-origin: center center;
+            animation: heroBarGrowX 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+        }
+        @media (min-width: 768px) {
+            .hero-anim-pillar {
+                transform-origin: top center;
+                animation-name: heroBarGrowY;
+            }
         }
         .hero-anim-title {
             opacity: 0;
@@ -250,16 +260,16 @@
         }
     </style>
 
-    <!-- Upper-Middle Editorial Headline (Ultra-Clean, Zero Right-Side Clutter) -->
-    <div class="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-6 xl:px-0 my-auto pt-4 pb-10 md:pt-4 md:pb-14">
-        <div class="max-w-[680px]">
-            <p class="hero-anim-eyebrow text-[13.5px] font-medium text-[#BFDBFE] tracking-[0.015em]">
+    <!-- Upper-Middle Editorial Headline (Centered on Mobile with Accent Bar Below, Left-Aligned on Desktop) -->
+    <div class="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-6 xl:px-0 my-auto pt-4 pb-8 md:pt-4 md:pb-14">
+        <div class="max-w-[680px] mx-auto md:mx-0 text-center md:text-left">
+            <p class="hero-anim-eyebrow text-[13px] sm:text-[13.5px] font-medium text-[#BFDBFE] tracking-[0.015em]">
                 Dinas Pekerjaan Umum dan Penataan Ruang (PUPR)
             </p>
 
-            <div class="mt-3.5 flex items-stretch gap-4 sm:gap-5">
-                <span class="hero-anim-pillar w-[5px] rounded-full bg-[#3B82F6] shrink-0" aria-hidden="true"></span>
-                <h1 class="hero-anim-title font-outfit font-bold text-[32px] leading-[1.14] sm:text-[44px] lg:text-[52px] lg:leading-[1.12] tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(5,20,48,0.45)]">
+            <div class="mt-3.5 flex flex-col-reverse items-center gap-4 md:flex-row md:items-stretch md:gap-5">
+                <span class="hero-anim-pillar h-[4px] w-[72px] rounded-full bg-[#3B82F6] shrink-0 md:h-auto md:w-[5px]" aria-hidden="true"></span>
+                <h1 class="hero-anim-title font-outfit font-bold text-[30px] leading-[1.16] sm:text-[42px] lg:text-[52px] lg:leading-[1.12] tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(5,20,48,0.45)]">
                     Layanan Pengaduan<br>Infrastruktur Kabupaten
                 </h1>
             </div>
@@ -271,7 +281,7 @@
         <div class="pt-5 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div class="grid grid-cols-3 sm:flex sm:items-center gap-3 sm:gap-11">
                 <button type="button" onclick="filterMapByStatus('ALL')" data-status="ALL"
-                    class="kpi-filter-box group text-left cursor-pointer border-0 outline-none focus:outline-none">
+                    class="kpi-filter-box group flex flex-col items-center sm:items-start text-center sm:text-left cursor-pointer border-0 outline-none focus:outline-none">
                     <span class="kpi-roller font-outfit font-bold text-[24px] sm:text-[28px] lg:text-[30px] tracking-[-0.02em] text-white group-hover:text-[#93C5FD] transition-colors block"
                         data-kpi-target="{{ str_pad((string) $totalActiveCount, 2, '0', STR_PAD_LEFT) }}"
                         data-kpi-order="0">{{ str_pad((string) $totalActiveCount, 2, '0', STR_PAD_LEFT) }}</span>
@@ -279,7 +289,7 @@
                 </button>
 
                 <button type="button" onclick="filterMapByStatus('PROCESSING')" data-status="PROCESSING"
-                    class="kpi-filter-box group text-left cursor-pointer border-0 outline-none focus:outline-none">
+                    class="kpi-filter-box group flex flex-col items-center sm:items-start text-center sm:text-left cursor-pointer border-0 outline-none focus:outline-none">
                     <span class="kpi-roller font-outfit font-bold text-[24px] sm:text-[28px] lg:text-[30px] tracking-[-0.02em] text-white group-hover:text-[#93C5FD] transition-colors block"
                         data-kpi-target="{{ str_pad((string) $processingCount, 2, '0', STR_PAD_LEFT) }}"
                         data-kpi-order="1">{{ str_pad((string) $processingCount, 2, '0', STR_PAD_LEFT) }}</span>
@@ -287,7 +297,7 @@
                 </button>
 
                 <button type="button" onclick="filterMapByStatus('COMPLETED')" data-status="COMPLETED"
-                    class="kpi-filter-box group text-left cursor-pointer border-0 outline-none focus:outline-none">
+                    class="kpi-filter-box group flex flex-col items-center sm:items-start text-center sm:text-left cursor-pointer border-0 outline-none focus:outline-none">
                     <span class="kpi-roller font-outfit font-bold text-[24px] sm:text-[28px] lg:text-[30px] tracking-[-0.02em] text-white group-hover:text-[#93C5FD] transition-colors block"
                         data-kpi-target="{{ str_pad((string) $completedCount, 2, '0', STR_PAD_LEFT) }}"
                         data-kpi-order="2">{{ str_pad((string) $completedCount, 2, '0', STR_PAD_LEFT) }}</span>
