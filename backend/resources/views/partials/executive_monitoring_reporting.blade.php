@@ -201,19 +201,17 @@
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
     <div class="lg:col-span-7 rounded-[16px] p-5 sm:p-6 bg-white shadow-[0_6px_26px_rgba(15,23,42,0.05)] flex flex-col justify-between space-y-4">
         @php
-            $stageSubmittedCount  = $allReports->where('status', 'SUBMITTED')->count();
-            $stageVerifiedCount   = $allReports->where('status', 'VERIFIED')->count();
+            $stageVerifiedCount   = $allReports->isNotEmpty() ? $allReports->whereIn('status', ['SUBMITTED', 'VERIFIED'])->count() : (int) ($summary['pending'] ?? 0);
             $stageDispatchedCount = $allReports->isNotEmpty() ? $allReports->where('status', 'DISPATCHED')->count() : (int) ($summary['dispatched'] ?? 0);
             $stageProcessingCount = $allReports->isNotEmpty() ? $allReports->whereIn('status', ['IN_PROGRESS', 'REVISION_REQUIRED', 'WAITING_VERIFICATION'])->count() : (int) (($summary['in_progress'] ?? 0) + ($summary['waiting_verification'] ?? 0));
             $stageCompletedCount  = $allReports->isNotEmpty() ? $allReports->whereIn('status', ['COMPLETED', 'CLOSED'])->count() : (int) ($summary['completed'] ?? 0);
             $stageRejectedCount   = $allReports->isNotEmpty() ? $allReports->where('status', 'REJECTED')->count() : (int) ($summary['rejected'] ?? 0);
             $stageCancelledCount  = $allReports->isNotEmpty() ? $allReports->where('status', 'CANCELLED')->count() : (int) ($summary['cancelled'] ?? 0);
             $stageReferredCount   = $allReports->where('status', 'REFERRED')->count();
-            $stageTotalCount      = $stageSubmittedCount + $stageVerifiedCount + $stageDispatchedCount + $stageProcessingCount + $stageCompletedCount + $stageRejectedCount + $stageCancelledCount + $stageReferredCount;
+            $stageTotalCount      = $stageVerifiedCount + $stageDispatchedCount + $stageProcessingCount + $stageCompletedCount + $stageRejectedCount + $stageCancelledCount + $stageReferredCount;
             $stageBase            = max(1, $stageTotalCount);
 
             $stageRows = [
-                ['label' => 'Menunggu Verifikasi', 'count' => $stageSubmittedCount, 'color' => '#EF4444'],
                 ['label' => 'Terverifikasi', 'count' => $stageVerifiedCount,   'color' => '#A16207'],
                 ['label' => 'Ditugaskan',    'count' => $stageDispatchedCount, 'color' => '#1E40AF'],
                 ['label' => 'Diproses',      'count' => $stageProcessingCount, 'color' => '#C2410C'],
@@ -465,7 +463,6 @@
                                 <thead class="bg-slate-100 text-black font-bold uppercase text-[8.5px] sm:text-[10px]">
                                     <tr>
                                         <th class="border border-slate-400 py-1.5 px-1.5 sm:px-2.5">Total</th>
-                                        <th class="border border-slate-400 py-1.5 px-1 sm:px-2 text-center">Menunggu Verifikasi</th>
                                         <th class="border border-slate-400 py-1.5 px-1 sm:px-2 text-center">Terverifikasi</th>
                                         <th class="border border-slate-400 py-1.5 px-1 sm:px-2 text-center">Ditugaskan</th>
                                         <th class="border border-slate-400 py-1.5 px-1 sm:px-2 text-center">Diproses</th>
@@ -478,7 +475,6 @@
                                 <tbody>
                                     <tr>
                                         <td class="border border-slate-400 py-2 px-1.5 sm:px-2.5 font-bold text-black">{{ $stageTotalCount }} (100%)</td>
-                                        <td class="border border-slate-400 py-2 px-1 sm:px-2 text-center font-semibold">{{ $stageSubmittedCount }}</td>
                                         <td class="border border-slate-400 py-2 px-1 sm:px-2 text-center font-semibold">{{ $stageVerifiedCount }}</td>
                                         <td class="border border-slate-400 py-2 px-1 sm:px-2 text-center font-semibold">{{ $stageDispatchedCount }}</td>
                                         <td class="border border-slate-400 py-2 px-1 sm:px-2 text-center font-semibold">{{ $stageProcessingCount }}</td>
@@ -731,8 +727,7 @@
                                     $atsTotal = max(1, (int) $stageTotalCount);
                                     $atsStatuses = [
                                         ['label' => 'Total Laporan Masuk', 'count' => $stageTotalCount],
-                                        ['label' => 'Menunggu Verifikasi (SUBMITTED)', 'count' => $stageSubmittedCount],
-                                        ['label' => 'Terverifikasi (VERIFIED)', 'count' => $stageVerifiedCount],
+                                        ['label' => 'Terverifikasi (SUBMITTED/VERIFIED)', 'count' => $stageVerifiedCount],
                                         ['label' => 'Ditugaskan (DISPATCHED)', 'count' => $stageDispatchedCount],
                                         ['label' => 'Diproses (IN_PROGRESS/REVISI/VALIDASI)', 'count' => $stageProcessingCount],
                                         ['label' => 'Selesai / Tuntas (COMPLETED/CLOSED)', 'count' => $stageCompletedCount],

@@ -688,18 +688,18 @@
                     <div class="max-w-[1280px] mx-auto px-4 sm:px-6 xl:px-0 h-[72px] md:h-[82px] flex items-center justify-between gap-4 relative">
                         <!-- Left Group: Wordmark Logo SI-APPIK + Compact Nav Links (Close Grouping like Reference) -->
                         <div class="flex items-center gap-8 lg:gap-11 h-full min-w-0">
-                            <a href="{{ url('/') }}#top" class="flex items-center rounded-[6px] shrink-0 group focus:outline-none">
+                            <a href="{{ url('/') }}" data-home-link="true" class="flex items-center rounded-[6px] shrink-0 group outline-none focus:outline-none">
                                 <img id="publicLogoWhite" src="{{ asset('images/logo-siappik-white.svg') }}?v=1" class="h-[42px] md:h-[46px] w-auto object-contain transition-opacity duration-200" alt="Logo SI-APPIK Dinas PUPR">
                                 <img id="publicLogoDark" src="{{ asset('images/logo-siappik-dark.svg') }}?v=1" class="hidden h-[42px] md:h-[46px] w-auto object-contain transition-opacity duration-200" alt="Logo SI-APPIK Dinas PUPR">
                             </a>
 
                             <!-- Desktop Nav Links -->
                             <nav id="publicDesktopNav" class="hidden md:flex items-center gap-6 lg:gap-7 h-full text-[14px] font-medium text-white/85" aria-label="Navigasi Utama">
-                                <a href="{{ url('/') }}#top" data-nav-target="top" class="public-nav-link relative inline-flex items-center font-semibold text-white transition-colors duration-200">Beranda</a>
-                                <a href="{{ url('/') }}#kategori-infrastruktur" data-nav-target="kategori-infrastruktur" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap">Bidang Layanan</a>
-                                <a href="{{ url('/') }}#mapSectionContainer" data-nav-target="mapSectionContainer" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap">Peta Sebaran</a>
-                                <a href="{{ url('/') }}#alur-penanganan" data-nav-target="alur-penanganan" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap">Alur Penanganan</a>
-                                <a href="{{ url('/') }}#download-app" data-nav-target="download-app" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap">Aplikasi Mobile</a>
+                                <a href="{{ url('/') }}" data-nav-target="top" data-home-link="true" class="public-nav-link relative inline-flex items-center font-semibold text-white transition-colors duration-200 outline-none focus:outline-none">Beranda</a>
+                                <a href="{{ url('/') }}#kategori-infrastruktur" data-nav-target="kategori-infrastruktur" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap outline-none focus:outline-none">Bidang Layanan</a>
+                                <a href="{{ url('/') }}#mapSectionContainer" data-nav-target="mapSectionContainer" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap outline-none focus:outline-none">Peta Sebaran</a>
+                                <a href="{{ url('/') }}#alur-penanganan" data-nav-target="alur-penanganan" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap outline-none focus:outline-none">Alur Penanganan</a>
+                                <a href="{{ url('/') }}#download-app" data-nav-target="download-app" class="public-nav-link relative inline-flex items-center hover:text-white transition-colors duration-200 whitespace-nowrap outline-none focus:outline-none">Aplikasi Mobile</a>
                             </nav>
                         </div>
 
@@ -741,7 +741,7 @@
                     <!-- Mobile Dropdown Menu (Pure Clean White Drawer — Matching Reference) -->
                     <div id="publicMobileMenu" class="md:hidden overflow-hidden bg-white shadow-[0_20px_44px_rgba(6,27,68,0.16)] px-6 transition-all duration-300 smooth-ease" style="max-height: 0px; opacity: 0; padding-top: 0px; padding-bottom: 0px; transform: translateY(-6px);">
                         <nav class="space-y-1" aria-label="Menu Mobile">
-                            <a href="{{ url('/') }}#top" data-nav-target="top" onclick="closePublicMobileMenu()" class="public-mobile-link block py-3 text-[15.5px] font-semibold text-[#1E4FA8] transition-colors duration-200">Beranda</a>
+                            <a href="{{ url('/') }}" data-nav-target="top" data-home-link="true" onclick="closePublicMobileMenu()" class="public-mobile-link block py-3 text-[15.5px] font-semibold text-[#1E4FA8] transition-colors duration-200 outline-none focus:outline-none">Beranda</a>
                             <a href="{{ url('/') }}#kategori-infrastruktur" data-nav-target="kategori-infrastruktur" onclick="closePublicMobileMenu()" class="public-mobile-link block py-3 text-[15.5px] font-medium text-[#0F172A] hover:text-[#1E4FA8] transition-colors duration-200">Bidang Layanan</a>
                             <a href="{{ url('/') }}#mapSectionContainer" data-nav-target="mapSectionContainer" onclick="closePublicMobileMenu()" class="public-mobile-link block py-3 text-[15.5px] font-medium text-[#0F172A] hover:text-[#1E4FA8] transition-colors duration-200">Peta Sebaran</a>
                             <a href="{{ url('/') }}#alur-penanganan" data-nav-target="alur-penanganan" onclick="closePublicMobileMenu()" class="public-mobile-link block py-3 text-[15.5px] font-medium text-[#0F172A] hover:text-[#1E4FA8] transition-colors duration-200">Alur Penanganan</a>
@@ -914,17 +914,38 @@
                         setActiveNav(currentId);
                     };
 
-                    document.querySelectorAll('.public-nav-link, .public-mobile-link').forEach(link => {
+                    const isHomePath = () => (window.location.pathname === '/' || window.location.pathname === '');
+                    const cleanHomeUrl = () => {
+                        if (history.replaceState) {
+                            history.replaceState(null, '', window.location.pathname + window.location.search);
+                        }
+                    };
+
+                    if (isHomePath() && window.location.hash === '#top') {
+                        cleanHomeUrl();
+                    }
+
+                    document.querySelectorAll('.public-nav-link, .public-mobile-link, [data-home-link="true"]').forEach(link => {
                         link.addEventListener('click', (e) => {
+                            const isHomeBtn = link.getAttribute('data-home-link') === 'true' || link.getAttribute('data-nav-target') === 'top';
+                            if (isHomeBtn && isHomePath()) {
+                                e.preventDefault();
+                                setActiveNav('top');
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                cleanHomeUrl();
+                                link.blur();
+                                return;
+                            }
                             const targetId = link.getAttribute('data-nav-target');
                             const targetEl = targetId ? document.getElementById(targetId) : null;
-                            if (targetEl && (window.location.pathname === '/' || window.location.pathname === '')) {
+                            if (targetEl && isHomePath()) {
                                 e.preventDefault();
                                 setActiveNav(targetId);
                                 targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                 if (history.replaceState) {
                                     history.replaceState(null, '', '#' + targetId);
                                 }
+                                link.blur();
                             } else if (targetId) {
                                 setActiveNav(targetId);
                             }
@@ -956,7 +977,7 @@
                         </div>
                     </div>
                     <div class="hidden md:flex items-center gap-7 text-[12.5px] font-normal text-[#475569]">
-                        <a href="{{ url('/') }}#top" class="hover:text-[#0F3D4C] transition">Beranda</a>
+                        <a href="{{ url('/') }}" data-home-link="true" class="hover:text-[#0F3D4C] transition">Beranda</a>
                         <a href="{{ url('/') }}#kategori-infrastruktur" class="hover:text-[#0F3D4C] transition">Bidang Layanan</a>
                         <a href="{{ url('/') }}#mapSectionContainer" class="hover:text-[#0F3D4C] transition">Peta Sebaran</a>
                         <a href="{{ url('/') }}#alur-penanganan" class="hover:text-[#0F3D4C] transition">Alur Penanganan</a>

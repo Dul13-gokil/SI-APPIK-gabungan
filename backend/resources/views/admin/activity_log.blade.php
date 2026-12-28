@@ -174,8 +174,50 @@
             </table>
         </div>
 
-        @if($logs->hasPages())
-            <div class="pt-2 border-t border-[#F1F5F9]">{{ $logs->links() }}</div>
+        @if($logs->total() > 0)
+            @php
+                $curPage = $logs->currentPage();
+                $lastPage = $logs->lastPage();
+                $btnBase = 'h-8 min-w-[32px] px-3 rounded-full border-0 text-[12px] font-semibold transition-colors inline-flex items-center justify-center';
+                $btnIdle = $btnBase . ' bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0]';
+                $btnActive = $btnBase . ' bg-[#1E4FA8] text-white';
+                $btnDisabled = 'h-8 px-3 rounded-full border-0 bg-[#F8FAFC] text-[#94A3B8] text-[12px] font-medium cursor-not-allowed inline-flex items-center justify-center';
+            @endphp
+            <div class="pt-3 border-t border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[12px]">
+                <span class="font-medium text-[#64748B]">
+                    Menampilkan {{ $logs->firstItem() }}–{{ $logs->lastItem() }} dari {{ $logs->total() }} catatan aktivitas
+                </span>
+                @if($lastPage > 1)
+                    <nav class="flex items-center gap-1.5 flex-wrap" aria-label="Navigasi halaman log aktivitas">
+                        @if($logs->onFirstPage())
+                            <span class="{{ $btnDisabled }}" aria-disabled="true">Sebelumnya</span>
+                        @else
+                            <a href="{{ $logs->previousPageUrl() }}" class="{{ $btnIdle }}">Sebelumnya</a>
+                        @endif
+
+                        @for($p = 1; $p <= $lastPage; $p++)
+                            @if($lastPage > 7 && $p > 2 && $p < $lastPage - 1 && abs($p - $curPage) > 1)
+                                @if($p === 3 || $p === $lastPage - 2)
+                                    <span class="px-1.5 text-[#475569]">…</span>
+                                @endif
+                                @continue
+                            @endif
+
+                            @if($p === $curPage)
+                                <span class="{{ $btnActive }}" aria-current="page">{{ $p }}</span>
+                            @else
+                                <a href="{{ $logs->url($p) }}" class="{{ $btnIdle }}">{{ $p }}</a>
+                            @endif
+                        @endfor
+
+                        @if($logs->hasMorePages())
+                            <a href="{{ $logs->nextPageUrl() }}" class="{{ $btnIdle }}">Berikutnya</a>
+                        @else
+                            <span class="{{ $btnDisabled }}" aria-disabled="true">Berikutnya</span>
+                        @endif
+                    </nav>
+                @endif
+            </div>
         @endif
     </div>
 </div>

@@ -335,9 +335,18 @@
             citizenPhotos = [item.photo_url];
         }
 
-        const rawOfficerPhotos = (Array.isArray(item.officer_photos) && item.officer_photos.length > 0)
-            ? item.officer_photos
-            : (item.completion_photo_url ? [item.completion_photo_url] : (item.photo_after_url ? [item.photo_after_url] : []));
+        let rawOfficerPhotos = [];
+        if (Array.isArray(item.officer_photos) && item.officer_photos.length > 0) {
+            rawOfficerPhotos = item.officer_photos;
+        } else if (Array.isArray(item.completion_photos) && item.completion_photos.length > 0) {
+            rawOfficerPhotos = item.completion_photos
+                .map(p => (typeof p === 'string' ? p : (p.url || (p.storage_key ? '/storage/' + p.storage_key : ''))))
+                .filter(Boolean);
+        } else if (item.completion_photo_url) {
+            rawOfficerPhotos = [item.completion_photo_url];
+        } else if (item.photo_after_url) {
+            rawOfficerPhotos = [item.photo_after_url];
+        }
 
         const isValidatedCompleted = (st === 'COMPLETED' || st === 'CLOSED' || st === 'RESOLVED');
         const officerPhotos = (isValidatedCompleted && rawOfficerPhotos.length > 0)
@@ -399,9 +408,12 @@
         // Unit Penanganan
         const handledByEl = document.getElementById('landingModalHandledBy');
         if (handledByEl) {
-            if (item.team_name) handledByEl.textContent = `${item.team_name}, Dinas PUPR`;
-            else if (item.assignee_name || item.officer_name) handledByEl.textContent = `${item.assignee_name || item.officer_name}, Dinas PUPR`;
-            else handledByEl.textContent = 'Menunggu Penugasan Regu, Dinas PUPR';
+            const resolvedTeam = item.team_name || item.latest_disposition?.team_name || item.team?.name || null;
+            const resolvedDept = item.department_name || 'Dinas PUPR';
+            if (resolvedTeam) handledByEl.textContent = `${resolvedTeam}, ${resolvedDept}`;
+            else if (item.assignee_name || item.officer_name) handledByEl.textContent = `${item.assignee_name || item.officer_name}, ${resolvedDept}`;
+            else if (isValidatedCompleted) handledByEl.textContent = `Tim Penanganan, ${resolvedDept}`;
+            else handledByEl.textContent = `Menunggu Penugasan Regu, ${resolvedDept}`;
         }
 
         // Lokasi + Google Maps Link

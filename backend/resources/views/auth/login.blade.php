@@ -48,9 +48,14 @@
             .login-enter-anim {
                 animation: loginCardEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
             }
-            .login-page :is(a, button, input, [tabindex]):focus-visible {
-                outline: 3px solid #3B82F6;
-                outline-offset: 3px;
+            .login-page :is(a, button, [tabindex]):focus-visible {
+                outline: 2px solid #1E4FA8;
+                outline-offset: 2px;
+            }
+            .login-page input:focus,
+            .login-page input:focus-visible {
+                outline: none !important;
+                box-shadow: none;
             }
             /* Desktop (>= 1024px): kunci 1 layar penuh tanpa scroll maupun scrollbar.
                Mobile (< 1024px): scroll & scrollbar berjalan alami bila tinggi HP tidak cukup. */

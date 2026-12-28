@@ -108,7 +108,7 @@ class ComplaintResource extends JsonResource
                 'comment'    => $canViewPrivateData ? $this->rating->comment : null,
                 'created_at' => $this->rating->created_at?->toIso8601String(),
             ] : null,
-            'photos' => $canViewPrivateData ? $this->photos->where('type', 'evidence_before')->values()->map(function ($p) use ($host) {
+            'photos' => $this->photos->where('type', 'evidence_before')->values()->map(function ($p) use ($host) {
                 $url = $p->storage_key ? "{$host}/storage/" . ltrim($p->storage_key, '/') : $p->url;
                 return [
                     'id'      => $p->id,
@@ -116,16 +116,18 @@ class ComplaintResource extends JsonResource
                     'caption' => $p->caption ?? 'Foto Bukti Kerusakan',
                     'type'    => $p->type,
                 ];
-            }) : [],
-            'completion_photos' => $canViewPrivateData ? $this->photos->where('type', 'resolution_after')->values()->map(function ($p) use ($host) {
-                $url = $p->storage_key ? "{$host}/storage/" . ltrim($p->storage_key, '/') : $p->url;
-                return [
-                    'id'      => $p->id,
-                    'url'     => $url,
-                    'caption' => $p->caption ?? 'Foto Hasil Pengerjaan',
-                    'type'    => $p->type,
-                ];
-            }) : [],
+            }),
+            'completion_photos' => ($canViewPrivateData || in_array($this->status, ['COMPLETED', 'CLOSED'], true))
+                ? $this->photos->where('type', 'resolution_after')->values()->map(function ($p) use ($host) {
+                    $url = $p->storage_key ? "{$host}/storage/" . ltrim($p->storage_key, '/') : $p->url;
+                    return [
+                        'id'      => $p->id,
+                        'url'     => $url,
+                        'caption' => $p->caption ?? 'Foto Hasil Pengerjaan',
+                        'type'    => $p->type,
+                    ];
+                })
+                : [],
             'latest_disposition' => $latestDisp ? [
                 'id'             => $canViewPrivateData ? $latestDisp->id : null,
                 'department_id'  => $canViewPrivateData ? $latestDisp->department_id : null,

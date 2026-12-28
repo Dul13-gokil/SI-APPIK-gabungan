@@ -858,7 +858,7 @@ class WebSuperAdminController extends Controller
             $query->whereDate('created_at', '<=', $request->input('to'));
         }
 
-        $logs = $query->paginate(50)->withQueryString();
+        $logs = $query->paginate(10)->withQueryString();
 
         return view('admin.activity_log', compact('logs'));
     }

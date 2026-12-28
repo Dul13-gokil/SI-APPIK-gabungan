@@ -151,6 +151,15 @@ class DashboardController extends Controller
             $host = $request->getSchemeAndHttpHost();
 
             $beforePhoto = $p->photos->where('type', 'evidence_before')->first() ?? $p->photos->first();
+            $beforePhotos = $p->photos->where('type', 'evidence_before')->values()->map(function ($photo) use ($host) {
+                return $photo->storage_key ? "{$host}/storage/" . ltrim($photo->storage_key, '/') : $photo->url;
+            })->filter()->values()->all();
+            if (empty($beforePhotos) && $beforePhoto) {
+                $fallbackBefore = $beforePhoto->storage_key ? "{$host}/storage/" . ltrim($beforePhoto->storage_key, '/') : $beforePhoto->url;
+                if ($fallbackBefore) {
+                    $beforePhotos = [$fallbackBefore];
+                }
+            }
             $afterPhoto = in_array($p->status, ['COMPLETED', 'CLOSED'], true)
                 ? $p->photos->where('type', 'resolution_after')->sortByDesc('id')->first()
                 : null;
@@ -242,6 +251,7 @@ class DashboardController extends Controller
                 'category_id' => $p->category_id,
                 'category_name' => $p->category?->name ?? 'Infrastruktur',
                 'photo_url' => $photoUrl,
+                'photos' => $beforePhotos,
                 'completion_photo_url' => $completionPhotoUrl,
                 'photo_after_url' => $completionPhotoUrl,
                 'created_at' => $formattedDate,
@@ -253,9 +263,7 @@ class DashboardController extends Controller
                 unset($payload['description'], $payload['priority_score'], $payload['technical_estimation'], $payload['ai_category']);
                 $payload['address'] = $p->region?->district;
                 $payload['officer_name'] = $payload['assignee_name'] = null;
-                $payload['team_name'] = $payload['team_code'] = $payload['department_name'] = null;
                 $payload['deadline'] = null;
-                $payload['photo_url'] = $payload['completion_photo_url'] = $payload['photo_after_url'] = null;
             }
             return $payload;
         }));

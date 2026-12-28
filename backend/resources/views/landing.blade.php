@@ -574,25 +574,18 @@
 
         <!-- Airy Split GIS Workspace: Clean Map Card (Left) + Paginated Report List Card (Right, 5 per Page) -->
         <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <div class="lg:col-span-8 flex min-w-0 flex-col gap-3">
-                <!-- Panel Kiri: Clean Cartographic Map Canvas -->
-                <div data-reveal="scale" data-reveal-delay="140" class="relative h-[380px] sm:h-[440px] lg:h-[520px] rounded-[16px] overflow-hidden bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-                    <div id="gisMap" class="w-full h-full relative z-10"></div>
+            <!-- Panel Kiri: Clean Cartographic Map Canvas (Simetris sejajar dengan Daftar Aduan Aktif) -->
+            <div data-reveal="scale" data-reveal-delay="140" class="lg:col-span-8 relative h-[380px] sm:h-[440px] lg:h-[560px] rounded-[16px] overflow-hidden bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+                <div id="gisMap" class="w-full h-full relative z-10"></div>
 
-                    <div id="mapLoading" class="absolute inset-0 bg-[#061B44]/10 flex items-center justify-center z-30 pointer-events-none transition-opacity duration-300">
-                        <div class="bg-white px-5 py-3 rounded-full shadow-[0_6px_20px_rgba(15,23,42,0.10)] flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
-                            <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-[#1E4FA8]"></i>
-                            <span>Memuat titik persebaran laporan...</span>
-                        </div>
-                    </div>
-                    <div id="mapLoadError" class="hidden absolute inset-x-3 bottom-3 z-30 rounded-xl bg-white p-3 shadow-lg text-sm text-[#334155]" role="status">
-                        Peta belum dapat memuat data. <button type="button" onclick="loadMapData()" class="ml-1 font-semibold text-[#1E3A8A] underline underline-offset-2">Coba lagi</button>
+                <div id="mapLoading" class="absolute inset-0 bg-[#061B44]/10 flex items-center justify-center z-30 pointer-events-none transition-opacity duration-300">
+                    <div class="bg-white px-5 py-3 rounded-full shadow-[0_6px_20px_rgba(15,23,42,0.10)] flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
+                        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-[#1E4FA8]"></i>
+                        <span>Memuat titik persebaran laporan...</span>
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[12px] text-[#334155]" aria-label="Legenda peta">
-                    <span class="inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[#A16207] ring-2 ring-white shadow" aria-hidden="true"></span>Titik kerusakan</span>
-                    <span class="inline-flex items-center gap-2"><span class="w-7 border-t-2 border-dashed border-[#1E40AF]" aria-hidden="true"></span>Ruas kerusakan</span>
-                    <span class="text-[#475569]">Warna penanda mengikuti status pada filter di atas.</span>
+                <div id="mapLoadError" class="hidden absolute inset-x-3 bottom-3 z-30 rounded-xl bg-white p-3 shadow-lg text-sm text-[#334155]" role="status">
+                    Peta belum dapat memuat data. <button type="button" onclick="loadMapData()" class="ml-1 font-semibold text-[#1E3A8A] underline underline-offset-2">Coba lagi</button>
                 </div>
             </div>
 
@@ -806,7 +799,7 @@
             <div class="md:col-span-3 space-y-3.5">
                 <h4 class="font-outfit font-semibold text-[13.5px] text-white">Navigasi</h4>
                 <ul class="space-y-2.5 text-[13px] text-white/75">
-                    <li><a href="{{ url('/') }}#top" class="hover:text-[#60A5FA] transition">Beranda</a></li>
+                    <li><a href="{{ url('/') }}" data-home-link="true" class="hover:text-[#60A5FA] transition">Beranda</a></li>
                     <li><a href="{{ url('/') }}#kategori-infrastruktur" class="hover:text-[#60A5FA] transition">Bidang Layanan</a></li>
                     <li><a href="{{ url('/') }}#mapSectionContainer" class="hover:text-[#60A5FA] transition">Peta Sebaran</a></li>
                     <li><a href="{{ url('/') }}#alur-penanganan" class="hover:text-[#60A5FA] transition">Alur Penanganan</a></li>
